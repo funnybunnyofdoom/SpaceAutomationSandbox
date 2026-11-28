@@ -167,6 +167,66 @@ public sealed class SalvageTests
     }
 
     [Fact]
+    public void A_repair_ship_mends_a_damaged_ship_beside_it_and_the_station_it_docks_at()
+    {
+        // #151: repair drones mend other craft: the nearest damaged one in reach, from its own stock.
+        var (sector, _, _, yard) = Game();
+        var design = Salvager("repair_drones");
+        var far = sector.GetPosition(sector.Stars[0].Id) + new Vector2D(0, -3_100_000);
+        var mender = new CraftState(sector.AllocateCraftId(), "Mender", design, design.ComputeStats(Catalog), far, 0);
+        sector.AddCraft(mender);
+        var hurtDesign = TestData.StarterShip();
+        var hurt = new CraftState(sector.AllocateCraftId(), "Hurt", hurtDesign, hurtDesign.ComputeStats(Catalog), far + new Vector2D(60, 0), 0);
+        sector.AddCraft(hurt);
+        var pos = hurtDesign.Cells.First(c => c.PartId == "hull").Pos;
+        sector.DebugDamagePart(hurt.Id, pos, 0.5);
+        mender.Inventory.Add("metal", 3_000);
+        mender.Inventory.Add("composites", 500);
+        mender.Inventory.Add("slag", 500);
+        var mass = sector.ComputeMassLedger().TotalKg;
+        Run(sector, 30 * Minute, () => hurt.PartHealth.Count == 0);
+        Assert.True(hurt.PartHealth.Count == 0, $"{hurt.RepairStatus} / {mender.RepairStatus} / op {mender.CrewShortReason} gap {hurt.Position.DistanceTo(mender.Position) - hurt.CollisionRadiusM - mender.CollisionRadiusM}");
+        Assert.True(mender.Inventory["metal"] < 3_000);
+        Assert.Equal(mass, sector.ComputeMassLedger().TotalKg);
+
+        // Out of reach: left alone.
+        hurt.Position = hurt.PreviousPosition = far + new Vector2D(5_000, 0);
+        sector.DebugDamagePart(hurt.Id, pos, 0.5);
+        Run(sector, 5 * Minute);
+        Assert.NotEmpty(hurt.PartHealth);
+    }
+
+    [Fact]
+    public void A_repair_ship_docked_at_a_damaged_station_mends_it_from_the_station_stock()
+    {
+        // #151: like the creator's warp gate: a station that isn't a shipyard, mended by a repair ship docked at it, from its stock.
+        var (sector, _, _, _) = Game();
+        var stationDesign = new ShipDesign("depot", "Depot", new[]
+        {
+            new DesignCell(new GridPos(0, -1), "docking_port"), new DesignCell(new GridPos(0, 0), "hull"),
+            new DesignCell(new GridPos(1, 0), "storage_silo"), new DesignCell(new GridPos(-1, 0), "solar_panel"),
+        });
+        var far = sector.GetPosition(sector.Stars[0].Id) + new Vector2D(0, -3_100_000);
+        var station = new CraftState(sector.AllocateCraftId(), "Depot", stationDesign, stationDesign.ComputeStats(Catalog), far, 0) { LegacyFreePower = true };
+        sector.AddCraft(station);
+        Assert.False(station.IsShipyard);
+        station.Inventory.Add("metal", 3_000);
+        station.Inventory.Add("composites", 500);
+        station.Inventory.Add("slag", 500);
+        var design = Salvager("repair_drones");
+        var mender = new CraftState(sector.AllocateCraftId(), "Mender", design, design.ComputeStats(Catalog), far + new Vector2D(0, -40), 0);
+        sector.AddCraft(mender);
+        sector.RestoreDock(mender.Id, station.Id, sector.FreePorts(station)[0]);
+        var hull = new GridPos(0, 0);
+        sector.DebugDamagePart(station.Id, hull, 0.4);
+        var mass = sector.ComputeMassLedger().TotalKg;
+        Run(sector, 30 * Minute, () => station.PartHealth.Count == 0);
+        Assert.Empty(station.PartHealth);
+        Assert.True(station.Inventory["metal"] < 3_000); // from the station's stock: the mender carries none
+        Assert.Equal(mass, sector.ComputeMassLedger().TotalKg);
+    }
+
+    [Fact]
     public void Field_repairs_dont_rebuild_missing_parts()
     {
         var (sector, _, _, _) = Game();

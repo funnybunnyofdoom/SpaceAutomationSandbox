@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc3 (2026-11-28)
+
+- Repair drones mend other craft, not only their own: the station or ship they're docked at (a warp gate, say), others docked there, and any damaged craft of yours within 150 m. Materials come from the repair ship's hold or the station it's docked at.
+- The Stations area of the HUD opens however short the screen: it takes the room there is and scrolls. The goal list folds first, then the target area to its heading, before Stations gives up its rows.
+
 ## 1.0.0-rc2 (2026-11-28)
 
 - Click a material in the cargo panel, a shipyard's bill, the planner or any other list of materials to see where it comes from: the surveyed bodies that hold it, nearest first; what makes it, and from what (click an ingredient to follow the chain); civilizations that sell it; and what it's used for. When no surveyed body holds it, the card says where to look.

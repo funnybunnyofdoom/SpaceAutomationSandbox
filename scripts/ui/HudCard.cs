@@ -20,6 +20,7 @@ public partial class HudCard : PanelContainer
     private readonly string _title;
     private readonly Func<bool> _isCollapsed;
     private readonly VBoxContainer _rows;
+    private readonly ScrollContainer _scroll;
     private readonly Button _header;
     private readonly DesignPicture _picture = new();
     private readonly TextureRect _icon = UiTheme.Icon("", 32);
@@ -30,6 +31,12 @@ public partial class HudCard : PanelContainer
 
     /// <summary>Only the heading shows: there's no room (#96).</summary>
     public bool Squeezed { get; set; }
+
+    /// <summary>
+    /// The most its rows may take, in pixels, or null for all they need (#150): when the column is short the card keeps the room there
+    /// is and its rows scroll, rather than closing.
+    /// </summary>
+    public float? RowsLimit { get; set; }
 
     public HudCard(string title, Func<bool> isCollapsed, Action toggled)
     {
@@ -50,9 +57,11 @@ public partial class HudCard : PanelContainer
         };
         _header.Pressed += () => { toggled(); Set(_data); };
         top.AddChild(_header);
-        _rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        _rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rows.AddThemeConstantOverride("separation", 3);
-        box.AddChild(_rows);
+        _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
+        _scroll.AddChild(_rows);
+        box.AddChild(_scroll);
     }
 
     public HudCard() : this("", () => false, () => { }) { }
@@ -72,8 +81,12 @@ public partial class HudCard : PanelContainer
         var icon = data.Icon is null ? null : UiIcons.Get(data.Icon);
         _icon.Visible = !closed && data.Design is null && icon is not null;
         if (_icon.Texture != icon) _icon.Texture = icon;
-        _rows.Visible = !closed && data.Rows.Count > 0;
+        _rows.Visible = _scroll.Visible = !closed && data.Rows.Count > 0;
         if (closed) return;
+        // All the rows, or as many as the limit allows with a scroll bar for the rest.
+        _scroll.VerticalScrollMode = RowsLimit is null ? ScrollContainer.ScrollMode.Disabled : ScrollContainer.ScrollMode.Auto;
+        var height = RowsLimit ?? 0;
+        if (!Mathf.IsEqualApprox(_scroll.CustomMinimumSize.Y, height)) _scroll.CustomMinimumSize = new Vector2(0, height);
         while (_views.Count < data.Rows.Count)
         {
             var view = new InfoRow();
@@ -84,7 +97,7 @@ public partial class HudCard : PanelContainer
     }
 
     /// <summary>The height this card needs at a width, worked out from its text (its layout may not have run yet).</summary>
-    public float HeightAt(float width, bool squeezed)
+    public float HeightAt(float width, bool squeezed, float? rowsLimit = null)
     {
         if (!Visible) return 0;
         var headerSize = GetThemeFontSize("font_size", "HudHeader");
@@ -92,7 +105,16 @@ public partial class HudCard : PanelContainer
         var font = GetThemeDefaultFont();
         var height = 18 + Mathf.Max(font.GetHeight(headerSize) + 6, !closed && _data.Design is not null ? 40 : !closed && _data.Icon is not null ? 32 : 0);
         if (closed) return height;
+        return height + Mathf.Min(RowsHeight(width), rowsLimit ?? float.MaxValue);
+    }
+
+    /// <summary>What all its rows need at a width.</summary>
+    public float RowsHeight(float width)
+    {
+        if (!Visible || _isCollapsed()) return 0;
+        var font = GetThemeDefaultFont();
         var size = GetThemeFontSize("font_size", "HudText");
+        var height = 0f;
         foreach (var row in _data.Rows)
             height += 3 + (row.Fraction is not null ? size + 6 : font.GetMultilineStringSize(row.Text, HorizontalAlignment.Left, width - 44, size).Y + 2);
         return height;

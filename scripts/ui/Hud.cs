@@ -118,7 +118,8 @@ public partial class Hud : Control
         _stations.Set(sections.Stations);
         _target.Set(sections.Target);
         _goals.Set(sections.Goals);
-        // On a short screen the two columns would meet (#96): goals give way first, then the stations, then the target.
+        // On a short screen the two columns would meet (#96): goals give way first, then the stations scroll in the room left (#150),
+        // closing only when there's no room for a couple of rows, then the target.
         if (Size.Y <= 0 || Time.GetTicksMsec() < _nextSqueezeMs) return;
         _nextSqueezeMs = Time.GetTicksMsec() + 250;
         Squeeze();
@@ -126,20 +127,36 @@ public partial class Hud : Control
 
     private ulong _nextSqueezeMs;
 
+    /// <summary>Below this the Stations rows aren't worth scrolling: the card shows only its heading.</summary>
+    private const float MinStationRowsPx = 30;
+
     private void Squeeze()
     {
         var width = CardWidth * _settings.TextScale;
-        var order = new[] { _goals, _stations, _target };
         var room = Size.Y - _left.Position.Y - Edge - _bottom.GetChild<Control>(1).GetCombinedMinimumSize().Y;
+        // Squeezed in order: goals, target, stations (#150: the stations scroll in what's left before they close).
         var squeezed = 0;
-        while (squeezed < order.Length && Needed() > room) squeezed++;
-        for (var i = 0; i < order.Length; i++) SetSqueezed(order[i], i < squeezed);
+        float? limit = null;
+        if (Needed() > room) squeezed = 1; // the goals
+        if (squeezed == 1 && Needed() > room) Limit();
+        if (squeezed == 1 && limit is null && Needed() > room) { squeezed = 2; Limit(); } // the target to its heading, for the stations' room
+        if (squeezed == 2 && limit is null && Needed() > room) squeezed = 3; // no room even then: the stations' heading only
+        if (_stations.RowsLimit != limit) { _stations.RowsLimit = limit; _stations.Set(_stations.Data); }
+        SetSqueezed(_goals, squeezed >= 1);
+        SetSqueezed(_target, squeezed >= 2);
+        SetSqueezed(_stations, squeezed >= 3);
+
+        void Limit()
+        {
+            var over = Needed() - room;
+            limit = over > 0 && _stations.RowsHeight(width) - over is var left && left >= MinStationRowsPx ? left : null;
+        }
 
         float Needed()
         {
             var total = 0f;
             foreach (var card in new[] { _status, _ship, _stations, _goals, _target })
-                if (card.Visible) total += 6 + card.HeightAt(width, System.Array.IndexOf(order, card) is >= 0 and var at && at < squeezed);
+                if (card.Visible) total += 6 + card.HeightAt(width, card == _goals ? squeezed >= 1 : card == _target ? squeezed >= 2 : card == _stations && squeezed >= 3, card == _stations ? limit : null);
             return total;
         }
     }
@@ -158,7 +175,10 @@ public partial class Hud : Control
         return panel;
     }
 
-    private bool IsCollapsed(string title) => _settings.HudCollapsed.Contains(title);
+    private bool IsCollapsed(string title) => !UnfoldAll && _settings.HudCollapsed.Contains(title);
+
+    /// <summary>Dev (<c>--hud-unfold</c>): every area open for a screenshot, without touching the saved settings.</summary>
+    public static bool UnfoldAll { get; set; }
 
     private void SetCollapsed(string title, bool collapsed)
     {

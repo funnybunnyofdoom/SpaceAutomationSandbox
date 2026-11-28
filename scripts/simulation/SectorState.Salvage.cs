@@ -240,15 +240,26 @@ public sealed partial class SectorState
 
     // --- Field repairs ---
 
+    /// <summary>Repair drones mend craft this close, hull to hull (#151).</summary>
+    public const double FieldRepairReachM = 150;
+
+    private readonly List<CraftState> _mendable = new();
+
     private void StepFieldRepairs()
     {
         if (Parts is null) return;
+        _mendable.Clear();
+        foreach (var c in _crafts) if (Mendable(c) && c.Transit is null) _mendable.Add(c);
+        if (_mendable.Count == 0 && !_crafts.Any(c => c.Stats.NanoRepairKgPerS > 0)) return;
         foreach (var craft in _crafts)
         {
             if (craft.IsWreck || (craft.Stats.RepairRateKgPerS <= 0 && craft.RobotsWorking <= 0 && craft.Stats.NanoRepairKgPerS <= 0) || !Operational(craft)) continue;
             CraftState? patient = Mendable(craft) || (craft.Stats.NanoRepairKgPerS > 0 && NeedsRepair(craft)) ? craft : null;
             if (patient is null)
                 foreach (var c in _crafts) if (c.DockedToCraftId == craft.Id && Mendable(c)) { patient = c; break; }
+            // Repair drones mend others too (#151): the station or ship it's docked at, others docked there, then the nearest in reach.
+            _craftsById.TryGetValue(craft.DockedToCraftId, out var host);
+            if (patient is null && craft.Stats.RepairRateKgPerS > 0 && craft.Transit is null) patient = OtherPatient(craft, host);
             // A shipyard mends with its fabricator (itself and what's docked at it).
             if (patient is null || craft.IsShipyard || (patient.IsDocked && _craftsById.TryGetValue(patient.DockedToCraftId, out var at) && at.IsShipyard)) continue;
             if (NextRepair(patient) is not { } next || (next.Missing && (patient != craft || craft.Stats.NanoRepairKgPerS <= 0))) continue; // only nanites rebuild what broke off (#83)
@@ -265,9 +276,14 @@ public sealed partial class SectorState
                 patient.RepairStatus = $"field repair of {part.Name} ({patient.RepairProgressKg / work * 100:0}%)";
                 if (patient.RepairProgressKg < work) continue;
             }
-            var shortfall = craft.Inventory.Shortfall(cost);
-            if (shortfall.Count > 0) { patient.RepairStatus = $"waiting: field repair of {part.Name} needs {Describe(shortfall)} more aboard {craft.Name}"; continue; }
-            craft.Inventory.TryRemove(cost);
+            // Materials from aboard, or from the station it's docked at (#151).
+            var store = craft.Inventory.Shortfall(cost).Count == 0 ? craft : host is not null && IsPlayers(host) && host.Inventory.Shortfall(cost).Count == 0 ? host : null;
+            if (store is null)
+            {
+                patient.RepairStatus = $"waiting: field repair of {part.Name} needs {Describe(craft.Inventory.Shortfall(cost))} more aboard {craft.Name}" + (host is not null ? $" or at {host.Name}" : "");
+                continue;
+            }
+            store.Inventory.TryRemove(cost);
             if (next.Missing) // its materials become the part again
             {
                 patient.RepairProgressKg = 0;
@@ -284,4 +300,24 @@ public sealed partial class SectorState
     }
 
     private static bool Mendable(CraftState craft) => craft.HealthList.Count > 0 && !craft.IsWreck && IsPlayers(craft);
+
+    /// <summary>Another craft for a repair ship to mend (#151): where it's docked, others docked there, else the nearest damaged craft in reach.</summary>
+    private CraftState? OtherPatient(CraftState craft, CraftState? host)
+    {
+        if (!IsPlayers(craft) || _mendable.Count == 0) return null;
+        if (host is not null)
+        {
+            if (Mendable(host) && !host.IsShipyard) return host;
+            foreach (var c in _mendable) if (c != craft && c.DockedToCraftId == host.Id && !host.IsShipyard) return c;
+        }
+        CraftState? best = null;
+        var bestGap = FieldRepairReachM;
+        foreach (var c in _mendable)
+        {
+            if (c == craft || c.IsShipyard || (c.IsDocked && _craftsById.TryGetValue(c.DockedToCraftId, out var at) && at.IsShipyard)) continue; // shipyards mend themselves and what's docked at them
+            var gap = c.Position.DistanceTo(craft.Position) - c.CollisionRadiusM - craft.CollisionRadiusM;
+            if (gap <= bestGap) { best = c; bestGap = gap; }
+        }
+        return best;
+    }
 }
