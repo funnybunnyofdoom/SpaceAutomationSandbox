@@ -1,12 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.0-rc2 (2026-11-28)
 
 - Mk3 and Mk4 research now come by branch: Advanced and Exotic mining, power, propulsion, logistics, habitation, field work and weaponry, so you choose what to upgrade first. Superconductors and Exotic engineering are the gateways. Games that had them keep every tier they opened.
 - Tech descriptions name every part they unlock.
-
-## 1.0.0-rc2 (2026-11-28)
-
 - The title screen's world now shows the game at work: every ship has a job (miners flying to the rocks, freighters between the yard and the station, gunships on guard). A meteor shower is under way, and the gunships shoot the rocks down. Ships that keep working take hits and go in for repairs, and the others shelter.
 - The ships and the station there are your own designs from the blueprint editor when you have some that work. It falls back to the built-in ones when you have none.
 
