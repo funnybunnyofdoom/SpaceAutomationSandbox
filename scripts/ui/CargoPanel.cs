@@ -258,7 +258,9 @@ public partial class CargoPanel : PanelContainer
         if (ids.Count == 0) _grid.AddChild(new Label { Text = "  (nothing held)", Modulate = Dim });
         foreach (var id in ids)
         {
-            var row = new HBoxContainer { TooltipText = MaterialName(id), MouseFilter = MouseFilterEnum.Pass };
+            var row = new HBoxContainer { TooltipText = $"{MaterialName(id)}: click for where it comes from", MouseFilter = MouseFilterEnum.Pass, MouseDefaultCursorShape = CursorShape.PointingHand };
+            var clicked = id;
+            row.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { row.AcceptEvent(); UiLinks.OpenMaterial(clicked); } }; // the material's card
             row.AddThemeConstantOverride("separation", 4);
             row.AddChild(UiTheme.Icon("mat_" + id));
             row.AddChild(new Label { Text = MaterialName(id), ThemeTypeVariation = "HudText", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis, CustomMinimumSize = new Vector2(92, 0), MouseFilter = MouseFilterEnum.Ignore });

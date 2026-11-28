@@ -11,6 +11,9 @@ namespace SpaceAutomationSandbox.UI;
 public static class UiLinks
 {
     public static Action<TargetRef> Open { get; set; } = _ => { };
+
+    /// <summary>Opens a material's card: where it comes from and what it's for.</summary>
+    public static Action<string> OpenMaterial { get; set; } = _ => { };
 }
 
 /// <summary>Buttons joining panels that belong together (#100): the one you're in is pressed.</summary>

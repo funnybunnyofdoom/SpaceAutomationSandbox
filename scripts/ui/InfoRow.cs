@@ -22,6 +22,7 @@ public partial class InfoRow : HBoxContainer
             AcceptEvent();
             _row?.Click?.Invoke();
             if (_row?.Link is { } link) UiLinks.Open(link);
+            else if (_row is { Click: null } && Material is { } material) UiLinks.OpenMaterial(material);
         };
         MouseEntered += () => Lit(true);
         MouseExited += () => Lit(false);
@@ -33,7 +34,10 @@ public partial class InfoRow : HBoxContainer
     }
 
     /// <summary>Clicking it (or choosing it with keys or a controller) does something.</summary>
-    public bool HasLink => _row is { Click: not null } or { Link: not null };
+    public bool HasLink => _row is { Click: not null } or { Link: not null } || Material is not null;
+
+    /// <summary>A row about a material (its icon is the material's) opens the material's card when clicked, unless it does something else.</summary>
+    private string? Material => _row is { Click: null, Link: null, Icon: var icon } && icon.StartsWith("mat_") ? icon[4..] : null;
 
     private void Lit(bool lit) => _label.SelfModulate = lit && HasLink ? UiTheme.Accent : Colors.White;
 
@@ -48,7 +52,7 @@ public partial class InfoRow : HBoxContainer
         if (row is null || row == _row) return;
         if (row.Icon != _row?.Icon) _icon.Texture = UiIcons.Get(row.Icon);
         if (row.Tip != _row?.Tip) TooltipText = row.Tip;
-        MouseDefaultCursorShape = row.Click is null && row.Link is null ? CursorShape.Arrow : CursorShape.PointingHand;
+        MouseDefaultCursorShape = row.Click is null && row.Link is null && !row.Icon.StartsWith("mat_") ? CursorShape.Arrow : CursorShape.PointingHand;
         _label.Visible = row.Fraction is null;
         _bar.Visible = row.Fraction is not null;
         if (row.Fraction is { } fraction) _bar.Set(fraction, row.Text, row.Severity, row.Marker);

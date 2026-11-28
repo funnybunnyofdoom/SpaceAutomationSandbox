@@ -14,6 +14,9 @@ public sealed record MaterialDefinition
 
     /// <summary>What a kg is worth in trade (#89), before each civilization's own taste; 0 if nobody wants it.</summary>
     public double Value { get; init; }
+
+    /// <summary>Where to look for it, for the material card when no surveyed body is known to hold it (e.g. "Only in some other star systems").</summary>
+    public string? Found { get; init; }
 }
 
 /// <summary>All known materials by stable ID, in file order (used for display order).</summary>

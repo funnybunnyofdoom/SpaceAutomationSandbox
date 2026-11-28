@@ -2,6 +2,7 @@
 
 ## 1.0.0-rc2 (2026-11-28)
 
+- Click a material in the cargo panel, a shipyard's bill, the planner or any other list of materials to see where it comes from: the surveyed bodies that hold it, nearest first; what makes it, and from what (click an ingredient to follow the chain); civilizations that sell it; and what it's used for. When no surveyed body holds it, the card says where to look.
 - Mk3 and Mk4 research now come by branch: Advanced and Exotic mining, power, propulsion, logistics, habitation, field work and weaponry, so you choose what to upgrade first. Superconductors and Exotic engineering are the gateways. Games that had them keep every tier they opened.
 - Tech descriptions name every part they unlock.
 - The title screen's world now shows the game at work: every ship has a job (miners flying to the rocks, freighters between the yard and the station, gunships on guard). A meteor shower is under way, and the gunships shoot the rocks down. Ships that keep working take hits and go in for repairs, and the others shelter.

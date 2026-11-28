@@ -131,6 +131,16 @@ public partial class Main : Node2D
     private TitleScreen? _title;
     private CreditsScreen? _credits; // #138
     private RecapPanel? _recap; // #146
+    private MaterialCard? _materialCard;
+
+    /// <summary>A material's card, beside the pointer: where it comes from and what it's for.</summary>
+    private void OpenMaterialCard(string materialId)
+    {
+        if (_catalog is null || !_catalog.Materials.Contains(materialId)) return;
+        if (_materialCard is null) { _materialCard = new MaterialCard(); _uiRoot.AddChild(_materialCard); }
+        _uiRoot.MoveChild(_materialCard, _uiRoot.GetChildCount() - 1);
+        _materialCard.Open(_catalog.Materials.Get(materialId).Name, materialId, _sector.MaterialSources(materialId, _player?.Position));
+    }
 
     private bool InMenu => _title is { Visible: true };
 
@@ -256,6 +266,7 @@ public partial class Main : Node2D
             _findPanel.Changed += () => _changedSinceSave = true;
             _uiRoot.AddChild(_findPanel);
             UiLinks.Open = OpenLink;
+            UiLinks.OpenMaterial = OpenMaterialCard; // where a material comes from
             _milestonesPanel = new MilestonesPanel(() => _sector) { Visible = false }; // #38
             _uiRoot.AddChild(_milestonesPanel);
             _debugPanel = new DebugPanel(() => _sector, () => _warp.Speed, SetGameSpeed, _catalog.Materials) { Visible = false };
@@ -354,6 +365,7 @@ public partial class Main : Node2D
         if (System.Array.IndexOf(args, "--open-editor") >= 0) OpenEditor();
         if (args.FirstOrDefault(a => a.StartsWith("--part-tip=")) is { } tipArg) _editor?.DevPoint(tipArg["--part-tip=".Length..]);
         if (System.Array.IndexOf(args, "--open-cargo") >= 0) _cargoPanel?.Open();
+        if (args.FirstOrDefault(a => a.StartsWith("--material-card=")) is { } card) Callable.From(() => OpenMaterialCard(card["--material-card=".Length..])).CallDeferred(); // dev: a material's card
         if (System.Array.IndexOf(args, "--open-shipyard") >= 0) _shipyardPanel?.Open();
         if (args.FirstOrDefault(a => a.StartsWith("--shipyard-design=")) is { } designArg && int.TryParse(designArg["--shipyard-design=".Length..], out var designIndex))
             _shipyardPanel?.SelectDesign(designIndex);
