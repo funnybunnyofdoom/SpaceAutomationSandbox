@@ -136,7 +136,9 @@ public class ResearchTests
         // The first system always has exotic ore (so the Mk3 path is open).
         Assert.Contains(sector.Bodies, b => sector.StarOf(b.Id)?.Id == firstStar!.Id && b.DepositsKg.ContainsKey("exotic_ore"));
         Assert.Contains(Catalog.Recipes.Recipes, r => r.InputsKg!.ContainsKey("exotic_ore") && r.OutputsKg!.ContainsKey("superconductors"));
-        Assert.Equal("superconductors", Catalog.Research.TechFor("thruster_mk3")!.Id);
+        Assert.Equal("advanced_propulsion", Catalog.Research.TechFor("thruster_mk3")!.Id);
+        Assert.True(Catalog.Research.TryGet("advanced_propulsion", out var branch));
+        Assert.Contains("superconductors", branch.Requires!);
     }
 
     [Theory]

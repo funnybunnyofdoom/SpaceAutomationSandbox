@@ -3,7 +3,7 @@
 Run from the repository root: python tools/data/make_part_tiers.py
 Tiers already in the file are left as they are (their numbers were tuned by hand). A new tier's main numbers are Mk I's times 2, 3 or 5
 (Mk IV at least 1.5 times Mk III), its power use 1.5, 1.9 or 2.6 times (Mk IV at least 1.3 times Mk III) and its mass 1.2, 1.35 or 1.6 times. Its bill keeps Mk I's mix, with
-superconductors from Mk III and exotic ore in Mk IV. Mk II comes with the part's usual tech, Mk III with Superconductors, Mk IV with Exotic engineering.
+superconductors from Mk III and exotic ore in Mk IV. Mk II comes with the part's usual tech, Mk III with its branch's Advanced tech, Mk IV with its Exotic one (the branch techs must exist).
 New parts are inserted one a line after the tier before them; the rest of the files is left as it is.
 """
 import json
@@ -26,6 +26,10 @@ FACTOR = {2: 2, 3: 3, 4: 5}
 POWER = {2: 1.5, 3: 1.9, 4: 2.6}
 MASS = {2: 1.2, 3: 1.35, 4: 1.6}
 NAMES = {2: "Mk2", 3: "Mk3", 4: "Mk4"}
+BRANCH = {"drill": "mining", "refinery": "mining", "solar_panel": "power", "battery": "power", "thruster": "propulsion", "cargo": "logistics",
+          "storage_silo": "logistics", "habitat": "habitation", "farm": "habitation", "robot_bay": "habitation", "research_lab": "habitation",
+          "salvage_arm": "fieldwork", "repair_drones": "fieldwork", "armour_plate": "weaponry", "autocannon": "weaponry", "laser": "weaponry",
+          "shield_generator": "weaponry", "fabricator": None}  # research branches for Mk3 and Mk4 (advanced_<branch>, exotic_<branch>)
 EXOTIC = {"id": "exotic_engineering", "name": "Exotic engineering", "cost": 600, "requires": ["superconductors", "heavy_fabrication"], "parts": [],
           "description": "Mk4 parts: five times Mk1, built with superconductors and exotic ore."}
 
@@ -139,7 +143,10 @@ def main():
             after = max(parts.index(by_id[t]) for t in [tier_id(base, k) for k in range(1, tier)] if t in by_id)
             parts.insert(after + 1, part)
             by_id[pid] = part
-            tech = MK2_TECH.get(base, "advanced_fabrication") if tier == 2 else "superconductors" if tier == 3 else "exotic_engineering"
+            branch = BRANCH.get(base)
+            tech = (MK2_TECH.get(base, "advanced_fabrication") if tier == 2
+                    else ("heavy_fabrication" if branch is None else "advanced_" + branch) if tier == 3
+                    else "exotic_engineering" if branch is None else "exotic_" + branch)
             if pid not in techs[tech]["parts"]: techs[tech]["parts"].append(pid)
             added.append(pid)
     write_parts(PARTS, parts, added)

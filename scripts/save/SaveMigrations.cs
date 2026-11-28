@@ -62,6 +62,7 @@ public static class SaveMigrations
         [40] = ("v41 gave civilizations' races traits and designs: civilizations met before play as they did", (_, _) => { }),
         [41] = ("v42 added megastructures: older games have none", (_, _) => { }),
         [42] = ("v43 added moving worlds: older games have none under way", (_, _) => { }),
+        [43] = ("v44 split Mk3 and Mk4 research into branches: a game that had researched Superconductors or Exotic engineering keeps every tier it opened", GrantTierBranches),
     };
 
     /// <summary>Versions this build can upgrade from, oldest first (for tests and docs).</summary>
@@ -120,6 +121,23 @@ public static class SaveMigrations
             craft["legacyFreePower"] = true;
             craft["storedEnergyKJ"] = Parts(craft, catalog).Sum(p => p.EnergyCapacityKJ);
         }
+    }
+
+    /// <summary>The Mk3 branches came out of Superconductors, the Mk4 ones out of Exotic engineering: whoever had those has the branches.</summary>
+    private static void GrantTierBranches(JsonObject root, PartCatalog catalog)
+    {
+        if (root["sector"]?["unlockedTech"] is not JsonArray unlocked) return;
+        var had = unlocked.Select(n => n?.GetValue<string>()).Where(id => id is not null).ToHashSet(StringComparer.Ordinal);
+        var stems = new[] { "mining", "power", "propulsion", "logistics", "habitation", "fieldwork", "weaponry" };
+        var all = new SortedSet<string>(had!, StringComparer.Ordinal);
+        foreach (var stem in stems)
+        {
+            if (had.Contains("superconductors")) all.Add("advanced_" + stem);
+            if (had.Contains("exotic_engineering")) all.Add("exotic_" + stem);
+        }
+        if (all.Count == had.Count) return;
+        unlocked.Clear();
+        foreach (var id in all) unlocked.Add(id);
     }
 
     private static void ExemptLegacyCraftFromCrew(JsonObject root, PartCatalog catalog)

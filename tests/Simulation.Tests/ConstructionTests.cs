@@ -86,7 +86,11 @@ public class ConstructionTests
                     Assert.InRange(now / before, 1.0, 1.6); // better for each kW, but not a leap
                 }
             }
-            Assert.Equal("exotic_engineering", catalog.Research.TechFor(chain[3].Id)!.Id);
+            // Mk3 and Mk4 come by branch: each needs Superconductors or Exotic engineering, and Mk4 needs its Mk3 branch.
+            var mk3 = catalog.Research.TechFor(chain[2].Id)!;
+            var mk4 = catalog.Research.TechFor(chain[3].Id)!;
+            Assert.Contains("superconductors", mk3.Requires!);
+            Assert.True(mk4.Id == "exotic_engineering" || mk4.Requires!.Contains("exotic_engineering") && mk4.Requires.Contains(mk3.Id), $"{chain[3].Id}: {mk4.Id}");
             Assert.True(chain[3].Bill.ToWholeKg().ContainsKey("exotic_ore"));
         }
     }

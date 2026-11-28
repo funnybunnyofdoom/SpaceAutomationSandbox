@@ -108,6 +108,26 @@ public class StorageAndMigrationTests
     }
 
     [Fact]
+    public void Version43Save_KeepsTheTiersSuperconductorsAndExoticEngineeringOpened()
+    {
+        var game = TestData.NewGame();
+        var root = JsonNode.Parse(SaveGameSerializer.ToJson(game.Sector, game.PlayerCraftId))!.AsObject();
+        root["schemaVersion"] = 43;
+        root["sector"]!["unlockedTech"] = new JsonArray("exotic_engineering", "superconductors", "warp_theory");
+        SaveMigrations.Migrate(root, Catalog);
+        var loaded = SaveGameSerializer.FromJson(root.ToJsonString(), Catalog).Sector;
+        Assert.All(new[] { "thruster_mk3", "storage_silo_mk3", "laser_mk3", "drill_mk4", "habitat_mk4", "fabricator_mk4" }, p => Assert.True(loaded.IsPartUnlocked(p), p));
+
+        var mk3Only = JsonNode.Parse(SaveGameSerializer.ToJson(game.Sector, game.PlayerCraftId))!.AsObject();
+        mk3Only["schemaVersion"] = 43;
+        mk3Only["sector"]!["unlockedTech"] = new JsonArray("superconductors");
+        SaveMigrations.Migrate(mk3Only, Catalog);
+        var partway = SaveGameSerializer.FromJson(mk3Only.ToJsonString(), Catalog).Sector;
+        Assert.True(partway.IsPartUnlocked("cargo_mk3"));
+        Assert.False(partway.IsPartUnlocked("cargo_mk4"));
+    }
+
+    [Fact]
     public void Version1Save_IsUpgradedThroughEveryStep()
     {
         var game = TestData.NewGame();
