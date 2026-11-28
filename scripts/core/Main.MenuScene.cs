@@ -10,7 +10,8 @@ namespace SpaceAutomationSandbox.Core;
 
 /// <summary>
 /// Menu artwork (#98): behind the title screen a small world of its own runs, a station over a planet with ships about, different each
-/// time. Nobody plays it and it's never saved. Saves get a picture, and menus the race's portrait.
+/// time. The ships are the player's own designs when there are some, all at work, and meteor showers come through: gunships shoot
+/// the rocks and damaged ships go in for repairs (#149). Nobody plays it and it's never saved. Saves get a picture, and menus the race's portrait.
 /// </summary>
 public partial class Main
 {
@@ -56,39 +57,53 @@ public partial class Main
         sector.DebugSurveyAll();
         var home = SectorGenerator.HomePlanet(sector);
         var yard = sector.GetCraft(game.ShipyardId);
+        yard.LegacyUnlimitedStorage = yard.LegacyFreePower = yard.LegacyNoCrew = true;
+        yard.Inventory.Add(new System.Collections.Generic.Dictionary<string, long> { ["metal"] = 400_000, ["electronics"] = 100_000, ["composites"] = 100_000 });
+        var (ships, stations) = MenuDesigns(random);
 
-        // A big station, low over the planet.
-        var design = MenuStation(random);
-        var station = new CraftState(sector.AllocateCraftId(), "Station", design, design.ComputeStats(_catalog!), Vector2D.Zero, random.Next(4) * Math.PI / 2) { LegacyNoCrew = true, LegacyFreePower = true };
+        // A big station low over the planet: one of yours, or one made up.
+        var design = stations.Count > 0 && random.Next(3) > 0 ? stations[random.Next(stations.Count)] : MenuStation(random);
+        var station = new CraftState(sector.AllocateCraftId(), design.Name, design, design.ComputeStats(_catalog!), Vector2D.Zero, random.Next(4) * Math.PI / 2)
+            { LegacyNoCrew = true, LegacyFreePower = true, LegacyUnlimitedStorage = true };
         sector.AddCraft(station);
         var angle = -Math.PI / 2 - 0.75 + 0.9 * random.NextDouble(); // the planet below, or below and to the right
-        Orbit(station, 215, angle);
+        Orbit(station, 215 + station.CollisionRadiusM, angle);
         _menuStation = station.Id;
         sector.PilotCraftId = station.Id; // everything near it is simulated in full
-        Orbit(yard, 430, angle + 0.012 + 0.01 * random.NextDouble());
+        Orbit(yard, 430 + station.CollisionRadiusM, angle + 0.012 + 0.01 * random.NextDouble());
 
-        // Ships passing by at their own pace, and miners leaving for the rocks.
+        // Every ship at work (#149): miners to the rocks, freighters between the yard and the station, gunships guarding it.
         var rocks = sector.Bodies.Where(b => b.IsMineable && b.Orbit?.Parent == home.Id && b.DepositsKg.Count > 0).ToList();
-        var stats = _starterDesign!.ComputeStats(_catalog!);
-        for (var i = 0; i < 16; i++)
+        var count = Math.Clamp(18 - ships.Sum(d => d.Cells.Count) / 400, 8, 18);
+        for (var i = 0; i < count; i++)
         {
-            var craft = new CraftState(sector.AllocateCraftId(), $"Ship {i}", _starterDesign, stats, station.Position, 0) { LegacyFreePower = true };
+            var shipDesign = ships[i % ships.Count];
+            var stats = shipDesign.ComputeStats(_catalog!);
+            var craft = new CraftState(sector.AllocateCraftId(), shipDesign.Name, shipDesign, stats, station.Position, 0)
+                { LegacyFreePower = true, LegacyNoCrew = true, KeepWorking = i % 4 != 0 }; // most work through the meteors; some shelter
             sector.AddCraft(craft);
-            var side = (random.NextDouble() - 0.5) * 900 / (home.RadiusM + 400);
-            if (i < 10 || rocks.Count == 0)
-            {
-                Orbit(craft, 180 + 420 * random.NextDouble(), angle + side);
-                craft.HeadingRad = craft.PreviousHeadingRad = angle + (random.Next(2) == 0 ? 0 : Math.PI); // along its orbit
-                continue;
-            }
+            var side = (random.NextDouble() - 0.5) * 1400 / (home.RadiusM + 400);
             var out_ = new Vector2D(Math.Cos(angle + side), Math.Sin(angle + side));
-            craft.Position = craft.PreviousPosition = sector.GetPosition(home.Id) + out_ * (home.RadiusM + 320 + 200 * random.NextDouble());
+            craft.Position = craft.PreviousPosition = sector.GetPosition(home.Id) + out_ * (home.RadiusM + 300 + station.CollisionRadiusM + 260 * random.NextDouble());
+            craft.HeadingRad = craft.PreviousHeadingRad = angle + side + Math.PI / 2 * (random.Next(2) == 0 ? 1 : -1);
             craft.Velocity = station.Velocity;
-            var rock = rocks[random.Next(rocks.Count)];
-            sector.StartJob(craft.Id, new MiningJob(rock.Id, rock.DepositsKg.Keys.First(), yard.Id, 0.25));
+            foreach (var drive in stats.DriveList)
+                foreach (var fuel in drive.KgPerS.Keys) craft.Inventory.Add(new System.Collections.Generic.Dictionary<string, long> { [fuel] = 5_000 });
+            var started = stats.WeaponList.Count > 0 ? sector.StartJob(craft.Id, new DefendJob(DefendMode.Guard, station.Id))
+                : stats.MiningRateKgPerS > 0 && rocks.Count > 0 && i % 3 != 2 ? sector.StartJob(craft.Id, Mine(rocks[random.Next(rocks.Count)]))
+                : stats.CargoCapacityKg > 0 ? sector.StartJob(craft.Id, new HaulJob(i % 2 == 0 ? yard.Id : station.Id, "metal", i % 2 == 0 ? station.Id : yard.Id, 2_000, 0))
+                : new ActionResult(false, "");
+            if (!started.Done) Orbit(craft, 180 + station.CollisionRadiusM + 420 * random.NextDouble(), angle + side); // nothing to do: it passes by
         }
-        for (var i = 0; i < 2 * FixedStepClock.TicksPerSecond; i++) sector.Step();
+        station.Inventory.Add(new System.Collections.Generic.Dictionary<string, long> { ["metal"] = 200_000 });
+        // A meteor shower under way from the start, a showier one than in play: run on till the first rocks arrive (#149).
+        sector.MeteorIntervalTicks = FixedStepClock.TicksPerSecond / 2;
+        sector.DebugHazard(HazardKind.MeteorShower, near: home.Id);
+        for (var i = 0; i < 24 * FixedStepClock.TicksPerSecond; i++) sector.Step();
+        _menuHazardAtS = 60;
         return sector;
+
+        MiningJob Mine(CelestialBodyState rock) => new(rock.Id, rock.DepositsKg.Keys.First(), yard.Id, 0.25);
 
         void Orbit(CraftState craft, double altitude, double at)
         {
@@ -96,6 +111,50 @@ public partial class Main
             // The angle is as of time zero.
             sector.PutOnRails(craft.Id, new CircularOrbit(home.Id, radius, SectorState.CircularOrbitPeriodS(home, radius, NewGame.ShipyardOrbitPeriodS), at));
         }
+    }
+
+    private double _menuHazardAtS;
+
+    /// <summary>
+    /// The designs the title's world is made of (#149): the player's own ships and stations from user://blueprints when there are any
+    /// that would work (every part known, valid, not huge), else the built-in ones; and a small gunship to guard against meteors if none
+    /// of theirs is armed.
+    /// </summary>
+    private (System.Collections.Generic.List<ShipDesign> Ships, System.Collections.Generic.List<ShipDesign> Stations) MenuDesigns(Random random)
+    {
+        var ships = new System.Collections.Generic.List<ShipDesign>();
+        var stations = new System.Collections.Generic.List<ShipDesign>();
+        foreach (var entry in BlueprintLibrary.List().Where(e => !e.IsBuiltIn))
+        {
+            ShipDesign design;
+            try { design = BlueprintLibrary.Load(entry); }
+            catch (Exception e) when (e is FormatException or System.Text.Json.JsonException) { continue; }
+            if (design.Cells.Count is < 3 or > 1500 || design.Cells.Any(c => !_catalog!.TryGet(c.PartId, out _))) continue;
+            var role = design.SuggestedRole(_catalog!);
+            if (design.Validate(_catalog!, role).Count > 0) continue;
+            if (role == DesignRole.Ship && design.ComputeStats(_catalog!).TotalThrustN > 0) ships.Add(design);
+            else if (role == DesignRole.Station && design.Cells.Count >= 60 && !design.ComputeStats(_catalog!).IsFixedStructure) stations.Add(design); // big enough to show, and not built on a surface
+        }
+        if (ships.Count == 0) ships.Add(_starterDesign!);
+        if (!ships.Any(d => d.ComputeStats(_catalog!).WeaponList.Count > 0) && MenuGunship() is { } gunship) { ships.Add(gunship); ships.Add(gunship); }
+        // Shuffled, so the roster differs each time.
+        for (var i = ships.Count - 1; i > 0; i--) { var j = random.Next(i + 1); (ships[i], ships[j]) = (ships[j], ships[i]); }
+        return (ships, stations);
+    }
+
+    /// <summary>A small laser gunship for the title, or null if the parts aren't there.</summary>
+    private ShipDesign? MenuGunship()
+    {
+        var cells = new[]
+        {
+            new DesignCell(new GridPos(0, -3), "laser"),
+            new DesignCell(new GridPos(-1, -2), "solar_panel"), new DesignCell(new GridPos(0, -2), "cockpit"), new DesignCell(new GridPos(1, -2), "solar_panel"),
+            new DesignCell(new GridPos(-1, -1), "point_defense"), new DesignCell(new GridPos(0, -1), "battery"), new DesignCell(new GridPos(1, -1), "point_defense"),
+            new DesignCell(new GridPos(-1, 0), "thruster"), new DesignCell(new GridPos(0, 0), "hull"), new DesignCell(new GridPos(1, 0), "thruster"),
+        };
+        if (cells.Any(c => !_catalog!.TryGet(c.PartId, out _))) return null;
+        var design = new ShipDesign("menu_gunship", "Picket", cells);
+        return design.Validate(_catalog!, DesignRole.Ship).Count == 0 ? design : null;
     }
 
     /// <summary>A station for the title: a spine with rings of habitats, tanks and solar wings.</summary>
@@ -133,6 +192,11 @@ public partial class Main
         var due = _warp.TicksDue(delta);
         for (var i = 0; i < due && System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds < 4; i++) _sector.Step();
         _menuS += delta;
+        if (_menuS >= _menuHazardAtS && _menuScene is { } scene && !scene.Hazards.Any(h => h.Kind == HazardKind.MeteorShower)) // #149
+        {
+            scene.DebugHazard(HazardKind.MeteorShower, near: SectorGenerator.HomePlanet(scene).Id);
+            _menuHazardAtS = _menuS + 30;
+        }
         _camera.Position = Vector2.Zero;
         var screen = GetViewportRect().Size;
         _pixelsPerMetre = screen.Y / 720f * (1.15f + 0.12f * (float)Math.Sin(_menuS * 0.05));
@@ -151,6 +215,9 @@ public partial class Main
         foreach (var craft in _sector.Crafts)
             if (view.Grow((float)craft.CollisionRadiusM * _pixelsPerMetre).HasPoint(ToPixels(InterpolatedPosition(craft)))) DrawCraft(craft);
         FlushBatch();
+        DrawCombat(); // guns at the meteors (#149)
+        DrawEffects(RenderTimeS);
+        DrawHazards(RenderTimeS);
     }
 
     // --- Pictures ---

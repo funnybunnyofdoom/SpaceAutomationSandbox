@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-rc2 (2026-11-28)
+
+- The title screen's world now shows the game at work: every ship has a job (miners flying to the rocks, freighters between the yard and the station, gunships on guard). A meteor shower is under way, and the gunships shoot the rocks down. Ships that keep working take hits and go in for repairs, and the others shelter.
+- The ships and the station there are your own designs from the blueprint editor when you have some that work. It falls back to the built-in ones when you have none.
+
 ## 1.0.0-rc1 (2026-11-26)
 
 The first release candidate of **Starjux**, a top-down 2D space construction and automation sandbox.

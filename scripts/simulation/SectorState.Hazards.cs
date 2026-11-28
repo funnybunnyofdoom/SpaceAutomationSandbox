@@ -74,6 +74,9 @@ public sealed partial class SectorState
     public const uint CometBodyIdBase = 2_000_000;
 
     private const int MeteorEveryTicks = 5 * FixedStepClock.TicksPerSecond;
+
+    /// <summary>Ticks between meteors in a shower: <see cref="MeteorEveryTicks"/>, or fewer for the title screen's world (#149). Not saved.</summary>
+    public int MeteorIntervalTicks { get; set; } = MeteorEveryTicks;
     private const int MeteorFlightS = 20;
     private const int FlareWearTicks = 30 * FixedStepClock.TicksPerSecond;
     private const double FlareWear = 0.1;
@@ -288,7 +291,7 @@ public sealed partial class SectorState
 
     private void StepShower(Hazard hazard)
     {
-        if ((Tick - hazard.StartTick) % MeteorEveryTicks != 0 || !_byId.TryGetValue(hazard.Body, out var planet)) return;
+        if ((Tick - hazard.StartTick) % Math.Max(1, MeteorIntervalTicks) != 0 || !_byId.TryGetValue(hazard.Body, out var planet)) return;
         var rng = new DeterministicRandom(hazard.Roll ^ ((ulong)Tick * 0x9E3779B97F4A7C15UL));
         if (rng.NextDouble() < 0.15) { FallMeteorite(hazard, planet, rng); return; }
         var craft = Choose(c => IsPlayers(c) && !c.IsWreck && !c.IsDocked && c.Transit is null && !c.Cruising && InMeteorZone(planet, c.Position));

@@ -1,6 +1,6 @@
 # Starjux
 
-**Version 1.0.0-rc1** (release candidate; see `CHANGELOG.md`). Copyright (c) 2026 funnybunnyofdoom, all rights reserved (`LICENSE`). Third-party assets and their licences are in `assets/ASSET_MANIFEST.md` and on the in-game credits screen.
+**Version 1.0.0-rc2** (release candidate; see `CHANGELOG.md`). Copyright (c) 2026 funnybunnyofdoom, all rights reserved (`LICENSE`). Third-party assets and their licences are in `assets/ASSET_MANIFEST.md` and on the in-game credits screen.
 
 A 2D top-down pixel-art space construction and automation sandbox: build ships and facilities from square-grid parts, fly to celestial bodies, mine them (they really lose mass), and automate fleets until your industry can dismantle planets. The repository, C# namespace and assembly keep the old working name `SpaceAutomationSandbox`.
 

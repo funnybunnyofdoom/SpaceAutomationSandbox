@@ -39,7 +39,8 @@ public partial class Main
     private void DrawHazards(double renderTimeS)
     {
         if (_sector.Hazards.Count == 0) return;
-        if ((_mapMode ? MapStar() : _player is { } p ? _sector.StarAt(p.Position) : null) is not { } star) return;
+        var watched = _player ?? (ShowsMenuScene ? _sector.Crafts.FirstOrDefault(c => c.Id == _menuStation) : null); // the title's world too (#149)
+        if ((_mapMode ? MapStar() : watched is { } p ? _sector.StarAt(p.Position) : null) is not { } star) return;
         var ui = _uiRoot.Scale.X;
         foreach (var hazard in _sector.Hazards.Where(h => h.Star == star.Id))
             switch (hazard.Kind)
