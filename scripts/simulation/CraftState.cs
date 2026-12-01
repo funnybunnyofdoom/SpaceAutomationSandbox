@@ -339,6 +339,15 @@ public sealed class CraftState
     /// <summary>The tick this craft asked to jump through the gate it's docked at (0 = not asking). Saved; it sets the queue order.</summary>
     public long JumpRequestTick { get; internal set; }
 
+    /// <summary>The tick its gate finishes charging and it jumps (#157); 0 when not charging. Saved.</summary>
+    public long JumpChargeEndTick { get; internal set; }
+
+    /// <summary>The tick it came out of a gate (#157), for the arrival to be drawn; not saved.</summary>
+    public long ArrivedTick { get; internal set; } = -1;
+
+    /// <summary>The gate it came out of, for the arrival to be drawn; not saved.</summary>
+    public CraftId ArrivedAt { get; internal set; } = CraftId.None;
+
     /// <summary>Jumps this craft has made (for display). Saved.</summary>
     public int Jumps { get; internal set; }
 

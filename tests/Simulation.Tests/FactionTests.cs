@@ -26,6 +26,7 @@ public sealed class FactionTests
             new(new GridPos(-1, 1), "battery_mk2"),
         };
         for (var i = 0; i < defenses; i++) cells.Add(new DesignCell(new GridPos(2 + i, 0), "gate_defense"));
+        if (defenses > 8) cells.Add(new DesignCell(new GridPos(1, -1), "storage_silo")); // room for its own stock, to build its twin
         return new ShipDesign("gate", "Gate", cells);
     }
 
@@ -41,6 +42,7 @@ public sealed class FactionTests
         var gate = sector.Crafts.Single(c => !before.Contains(c.Id));
         foreach (var (material, kg) in bill) sector.DebugAddStock(gate.Id, material, kg);
         gate.StoredEnergyKJ = gate.Stats.EnergyCapacityKJ;
+        gate.LegacyNoCrew = defenses > 8; // a big test gate would need crew
         return gate;
     }
 
@@ -72,6 +74,7 @@ public sealed class FactionTests
         Run(sector, () => sector.StarAt(ship.Position)!.Id != home, TicksPerMinute);
         var far = sector.GetCraft(near.GateLinkId);
         far.StoredEnergyKJ = far.Stats.EnergyCapacityKJ;
+        if (near.LegacyNoCrew) { far.LegacyNoCrew = true; Run(sector, () => false, TicksPerMinute / 60 * 2); } // its twin as crewless; crew rules are looked at each second
         return (sector, near, far, sector.StarAt(far.Position)!, ship);
     }
 
@@ -227,10 +230,10 @@ public sealed class FactionTests
     [Fact]
     public void Gate_defenses_only_work_under_armed_gates_and_can_drive_a_raid_off()
     {
-        var (sector, _, far, star, _) = OpenedSystem(farDefenses: 8);
+        var (sector, _, far, star, _) = OpenedSystem(farDefenses: 12);
         Assert.Equal(0, sector.GateDefenses(far));
         sector.SetLaw(Laws.ArmedGates, true);
-        Assert.Equal(8, sector.GateDefenses(far));
+        Assert.Equal(12, sector.GateDefenses(far));
 
         var faction = sector.MeetCivilization(star, cultureId: "militarist", baseline: -90); // likes armed gates, but starts far below
         Run(sector, () => sector.Events.Any(e => e.Text.Contains("drove them off")) || far.IsWreck, 4 * 60 * TicksPerMinute);

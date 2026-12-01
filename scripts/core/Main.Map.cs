@@ -139,9 +139,63 @@ public partial class Main
     /// The galaxy view (#21, #104): every known star system around the screen centre at its real direction and (scaled) distance,
     /// with its gate links (open, closed, broken), who claims it, dangers, what it holds and the ships on routes between systems.
     /// </summary>
+    private Vector2[]? _galaxyPoints;
+    private Color[]? _galaxyColors;
+    private int[]? _galaxyIndices;
+    private Vector2 _galaxyStarsSize;
+
+    /// <summary>
+    /// Stars behind the galaxy map (#171): many more than the flying view's, some faintly blue or gold, and a soft band of dim ones
+    /// across the sky like a galaxy's disc seen edge on. Fixed on screen; made once for the window's size, drawn in one batch.
+    /// </summary>
+    private void DrawGalaxyStars()
+    {
+        var size = GetViewportRect().Size;
+        if (_galaxyPoints is null || size != _galaxyStarsSize)
+        {
+            _galaxyStarsSize = size;
+            var half = size / 2;
+            var rng = new RandomNumberGenerator { Seed = StarfieldSeed ^ 0x5171 };
+            var points = new List<Vector2>();
+            var colors = new List<Color>();
+            void Star(Vector2 p, float s, Color c)
+            {
+                p = p.Floor();
+                points.AddRange(new[] { p, p + new Vector2(s, 0), p + new Vector2(s, s), p, p + new Vector2(s, s), p + new Vector2(0, s) });
+                for (var k = 0; k < 6; k++) colors.Add(c);
+            }
+            Color Tint(float brightness) => rng.Randf() switch
+            {
+                < 0.12f => new Color(brightness * 0.75f, brightness * 0.85f, brightness), // blue-white
+                < 0.22f => new Color(brightness, brightness * 0.85f, brightness * 0.6f), // gold
+                _ => new Color(brightness, brightness, brightness),
+            };
+            var area = half.X * half.Y / (640f * 360f);
+            for (var i = 0; i < (int)(900 * area); i++)
+                Star(new Vector2(rng.RandfRange(-half.X, half.X), rng.RandfRange(-half.Y, half.Y)), rng.Randf() < 0.06f ? 2 : 1, Tint(rng.RandfRange(0.25f, 1f)));
+            // The band: across the screen at a slant, denser towards its middle line.
+            var (sin, cos) = Mathf.SinCos(-0.35f);
+            var reach = size.Length() / 2;
+            for (var i = 0; i < (int)(2600 * area); i++)
+            {
+                var along = rng.RandfRange(-reach, reach);
+                var across = (float)rng.Randfn(0, size.Y * 0.09f);
+                var p = new Vector2(along * cos - across * sin, along * sin + across * cos);
+                if (Mathf.Abs(p.X) > half.X || Mathf.Abs(p.Y) > half.Y) continue;
+                var dim = rng.RandfRange(0.12f, 0.45f) * (1 - Mathf.Min(1, Mathf.Abs(across) / (size.Y * 0.25f)));
+                Star(p, 1, Tint(dim + 0.05f) with { A = 0.9f });
+            }
+            _galaxyPoints = points.ToArray();
+            _galaxyColors = colors.ToArray();
+            _galaxyIndices = Enumerable.Range(0, _galaxyPoints.Length).ToArray();
+        }
+        if (_galaxyPoints.Length > 0) RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), _galaxyIndices!, _galaxyPoints, _galaxyColors!);
+    }
+
     private void DrawGalaxy()
     {
         DrawRect(new Rect2(-GetViewportRect().Size, GetViewportRect().Size * 2), new Color(0.01f, 0.01f, 0.03f, 0.92f));
+        DrawGalaxyStars(); // #171
         var stars = _sector.Stars;
         if (stars.Count == 0) return;
         var centre = new Vector2D(stars.Average(s => _sector.GetPosition(s.Id).X), stars.Average(s => _sector.GetPosition(s.Id).Y));

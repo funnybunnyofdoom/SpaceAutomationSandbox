@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Warp gates charge for 3 seconds before sending a ship. The gate glows and pulses faster as it fills, and the ship slides into its heart and vanishes with a flash. At the far gate the ship drops out of warp in a streak of light and brakes hard into its berth, with the camera following the ship you fly. Leaving the gate while it charges calls the jump off.
+- The galaxy map has a starry sky, with a faint band of stars across it.
+- The goal list for new players congratulates you when it's all done, then hides itself after a minute (the pause menu shows it again).
 - The blueprint editor's parts list is sorted by type: structure, propulsion, power, storage, industry, crew and life, weapons, stations and gates, with each part's Mk1 to Mk4 side by side. A selector beside the search sorts by Mk level instead (every Mk1, then Mk2, Mk3, Mk4).
 - Buildings can be refitted where they stand, on the ground too, by any shipyard within 500 m (a lander with a fabricator will do). An anchored building must keep a foundation or anchor clamp.
 - A stardate at the right of the Messages heading: years since the game began, to three decimals (Stardate 0.340). A year is one trip of Home around its star. Its tooltip gives the year, day and time and how long a year is.

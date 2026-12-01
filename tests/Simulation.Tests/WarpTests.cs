@@ -120,16 +120,42 @@ public class WarpTests
         var gate = DeployGate(sector, sector.GetCraft(game.ShipyardId));
         var a = DockedShip(sector, gate, "A", 0);
         var b = DockedShip(sector, gate, "B", 1);
+        var asked = sector.Tick;
         sector.RequestJump(a.Id);
         sector.Step();
         sector.RequestJump(b.Id);
-        sector.Step(); // a jumped on the first tick it could; b waits for the gate
-        Assert.NotEqual(gate.Id, a.DockedToCraftId);
-        Assert.Equal(gate.Id, b.DockedToCraftId);
+        Assert.Contains("charging", a.GateStatus); // the gate charges for it first (#157)
+        Assert.True(Run(sector, () => a.DockedToCraftId != gate.Id, TicksPerMinute));
+        Assert.True(sector.Tick - asked >= SectorState.GateChargeTicks); // not before the charge was full
+        Assert.True(a.ArrivedTick > 0); // drawn coming out of warp
+        Assert.Equal(gate.Id, b.DockedToCraftId); // b waits for the gate
         var firstReady = gate.GateReadyTick;
         Assert.True(Run(sector, () => b.DockedToCraftId != gate.Id, TicksPerMinute));
         Assert.True(sector.Tick >= firstReady); // b went only once the gate was ready again
         Assert.True(gate.GateReadyTick - firstReady >= SectorState.GateCooldownS * FixedStepClock.TicksPerSecond);
+    }
+
+    [Fact]
+    public void The_gate_charges_for_a_few_seconds_saved_exactly_and_leaving_calls_it_off()
+    {
+        // #157: a gate charges GateChargeS of game time before it sends a ship; the ship can still leave, and then doesn't go.
+        var game = TestData.NewGame();
+        var sector = game.Sector;
+        var gate = DeployGate(sector, sector.GetCraft(game.ShipyardId));
+        var ship = DockedShip(sector, gate, "A", 0);
+        sector.RequestJump(ship.Id);
+        for (var i = 0; i < 10; i++) sector.Step();
+        Assert.True(ship.JumpChargeEndTick > sector.Tick);
+        Assert.Equal(gate.Id, ship.DockedToCraftId);
+        var json = SaveGameSerializer.ToJson(sector, CraftId.None);
+        var loaded = SaveGameSerializer.FromJson(json, TestData.Catalog()).Sector;
+        Assert.Equal(json, SaveGameSerializer.ToJson(loaded, CraftId.None));
+        Assert.Equal(ship.JumpChargeEndTick, loaded.GetCraft(ship.Id).JumpChargeEndTick);
+
+        Assert.True(sector.TryUndock(ship.Id).Done);
+        for (var i = 0; i < 4 * FixedStepClock.TicksPerSecond; i++) sector.Step();
+        Assert.Equal(0, ship.JumpChargeEndTick);
+        Assert.Equal(sector.StarAt(gate.Position)!.Id, sector.StarAt(ship.Position)!.Id); // still here
     }
 
     [Fact]

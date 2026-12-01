@@ -32,6 +32,11 @@ public sealed partial class SectorState
     /// <summary>Energy a jump costs the sending gate, per tonne of craft (2 MJ/t).</summary>
     public const double JumpEnergyKJPerTonne = 2_000;
 
+    /// <summary>How long a gate charges before it sends a ship (#157, the creator's choice): the ship is committed and held docked.</summary>
+    public const double GateChargeS = 3;
+
+    public static readonly long GateChargeTicks = (long)Math.Round(GateChargeS * FixedStepClock.TicksPerSecond);
+
     private int GateCooldownTicks => (int)Math.Round(GateCooldownS * FixedStepClock.TicksPerSecond);
 
     // --- Systems ---
@@ -99,6 +104,7 @@ public sealed partial class SectorState
             // Only craft docked at a gate can be in its queue.
             if (craft.JumpRequestTick > 0 && (!craft.IsDocked || !_craftsById.TryGetValue(craft.DockedToCraftId, out var at) || !IsGate(at)))
                 craft.JumpRequestTick = 0;
+            if (craft.JumpRequestTick == 0) craft.JumpChargeEndTick = 0; // left the gate while it charged: the charge is spent (#157)
         }
 
         List<(CraftState Craft, CraftState To)>? jumps = null;
@@ -110,6 +116,19 @@ public sealed partial class SectorState
             if (queue.Count == 0) continue;
             for (var i = 1; i < queue.Count; i++) queue[i].GateStatus = $"queued at {gate.Name} ({i} ahead)";
             var next = queue[0];
+
+            // Charging for this ship (#157): it's committed; when the charge is full, it goes.
+            if (next.JumpChargeEndTick > 0)
+            {
+                if (Tick < next.JumpChargeEndTick) { next.GateStatus = $"jumping: {gate.Name} is charging ({(next.JumpChargeEndTick - Tick) * FixedStepClock.TickSeconds:0.0} s)"; continue; }
+                if (!gate.GateLinkId.IsNone && _craftsById.TryGetValue(gate.GateLinkId, out var linked))
+                {
+                    gate.GateReadyTick = Tick + GateCooldownTicks;
+                    (jumps ??= new()).Add((next, linked));
+                    continue;
+                }
+                next.JumpChargeEndTick = 0; // its far gate was lost while it charged: start again
+            }
 
             var wait = gate.GateReadyTick - Tick;
             if (wait > 0) { next.GateStatus = $"next to jump at {gate.Name} (in {wait * FixedStepClock.TickSeconds:0} s)"; continue; }
@@ -131,8 +150,9 @@ public sealed partial class SectorState
                 far = _craftsById[gate.GateLinkId];
             }
             TryUsePower(gate, energy);
-            gate.GateReadyTick = Tick + GateCooldownTicks;
-            (jumps ??= new()).Add((next, far));
+            next.JumpChargeEndTick = Tick + GateChargeTicks; // paid for: the gate charges, then sends it (#157)
+            Make("gate_charge", gate.Position);
+            next.GateStatus = $"jumping: {gate.Name} is charging";
         }
         if (jumps is null) return;
         foreach (var (craft, to) in jumps) Jump(craft, to);
@@ -145,12 +165,14 @@ public sealed partial class SectorState
         Make("warp", to.Position); // and where it comes out
         craft.DockedToCraftId = CraftId.None;
         craft.JumpRequestTick = 0;
+        craft.JumpChargeEndTick = 0;
         craft.Transit = null;
         craft.Dormant = false;
         ReleaseClaim(craft);
         PlaceNextTo(to, craft, TimeS);
         craft.Jumps++;
         craft.GateStatus = $"arrived at {to.Name}";
+        (craft.ArrivedTick, craft.ArrivedAt) = (Tick, to.Id); // drawn coming in out of warp (#157)
     }
 
     /// <summary>

@@ -189,6 +189,9 @@ public sealed partial class SectorState
     public CraftState GetCraft(CraftId id) =>
         _craftsById.TryGetValue(id, out var craft) ? craft : throw new KeyNotFoundException($"No {id} in sector.");
 
+    /// <summary>The craft, or null if there's none by that id (a quick look-up, for drawing).</summary>
+    public CraftState? CraftOrNull(CraftId id) => _craftsById.GetValueOrDefault(id);
+
     /// <summary>
     /// Advances the sector by exactly one fixed tick. A craft's brake matches its target body's
     /// velocity, sampled mid-tick so a held brake tracks a curving orbit closely.

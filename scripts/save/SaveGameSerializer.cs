@@ -245,6 +245,7 @@ public static class SaveGameSerializer
                     GateLostStarId = c.GateLostStarId.Value,
                     GateReadyTick = c.GateReadyTick,
                     JumpRequestTick = c.JumpRequestTick,
+                    JumpChargeEndTick = c.JumpChargeEndTick,
                     Jumps = c.Jumps,
                     FactionId = c.FactionId,
                     IsWreck = c.IsWreck,
@@ -727,6 +728,8 @@ public static class SaveGameSerializer
                 if (c.LabRemainderKg is < 0 or >= 1) throw new FormatException($"Craft {c.Id} has a lab remainder of {c.LabRemainderKg} kg.");
                 restored.LabRemainderKg = c.LabRemainderKg;
                 sector.RestoreGate(restored.Id, new CraftId(c.GateLinkId), c.GateReadyTick, c.JumpRequestTick, c.Jumps);
+                if (c.JumpChargeEndTick < 0) throw new FormatException($"Craft {c.Id} has an invalid gate charge.");
+                restored.JumpChargeEndTick = c.JumpChargeEndTick; // #157
                 if (c.GateLostStarId != 0) sector.RestoreGateLost(restored.Id, new BodyId(c.GateLostStarId));
                 if (c.YardOrder is { } yod)
                 {
@@ -1335,6 +1338,10 @@ public static class SaveGameSerializer
         /// <summary>v18: the tick this craft asked to jump (its place in the gate's queue); 0 when not asking.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long JumpRequestTick { get; set; }
+
+        /// <summary>#157; no schema change: older saves have none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long JumpChargeEndTick { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int Jumps { get; set; }

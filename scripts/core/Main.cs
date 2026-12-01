@@ -472,7 +472,8 @@ public partial class Main : Node2D
         _player.Velocity = gate.Velocity;
         _sector.TryDock(_player.Id);
         ShowStatus(_sector.RequestJump(_player.Id).Message);
-        for (var i = 0; i < 40; i++) _sector.Step();
+        var ticks = OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--demo-warp-ticks=")) is { } t ? int.Parse(t["--demo-warp-ticks=".Length..]) : 40; // #157: how far into the jump
+        for (var i = 0; i < ticks; i++) _sector.Step();
     }
 
     private void SetGameSpeed(int speed)
@@ -1082,6 +1083,7 @@ public partial class Main : Node2D
 
     public override void _Process(double delta)
     {
+        _effectClock += delta; // #157
         var audioStart = System.Diagnostics.Stopwatch.GetTimestamp();
         UpdateCaptions(); // #129
         _audio.Watch(InMenu ? null : _sector, InMenu ? null : _player, delta, _warp.Paused ? 0 : _warp.Speed); // ship sounds; music plays throughout (#64), by mood (#129)
@@ -1400,6 +1402,7 @@ public partial class Main : Node2D
         FlushBatch();
         DrawCombat(); // #84
         DrawEffects(RenderTimeS); // #130
+        DrawGateCharges(); // #157
         DrawSystemMap(renderTimeS); // #104
         DrawPoints(renderTimeS); // #122
         DrawHazards(renderTimeS); // #123
@@ -1500,8 +1503,11 @@ public partial class Main : Node2D
         }
     }
 
-    private Vector2D InterpolatedPosition(CraftState craft) =>
-        craft.PreviousPosition + (craft.Position - craft.PreviousPosition) * _warp.Alpha;
+    private Vector2D InterpolatedPosition(CraftState craft)
+    {
+        var at = craft.PreviousPosition + (craft.Position - craft.PreviousPosition) * _warp.Alpha;
+        return craft.JumpChargeEndTick > 0 || craft.ArrivedTick >= 0 ? at + WarpOffset(craft, at) : at; // into and out of a gate (#157)
+    }
 
     private Vector2 ToPixels(Vector2D metres) =>
         new((float)((metres.X - _viewCentre.X) * _pixelsPerMetre), (float)((metres.Y - _viewCentre.Y) * _pixelsPerMetre));

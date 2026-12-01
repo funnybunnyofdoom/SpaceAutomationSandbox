@@ -18,12 +18,29 @@ public partial class Main
     private readonly HashSet<string> _goalsDone = new();
     private double _sinceGoalCheckS;
 
+    /// <summary>The list, all done, hides itself after this long (#159, the creator's choice): a congratulation first.</summary>
+    private const double GoalsDoneShownS = 60;
+
+    private double _allGoalsDoneS;
+
     /// <summary>Checks the goals about once a second (cheap enough, and not tied to the frame rate).</summary>
     private void UpdateGoals(double delta)
     {
         if (!_goalsOn || InMenu || _sector is null) return;
         _sinceGoalCheckS += delta;
         if (_sinceGoalCheckS < 1) return;
+        if (GoalList.Current(_goalsDone) is null) // all done (#159): shown a while, then hidden
+        {
+            _allGoalsDoneS += _sinceGoalCheckS;
+            _sinceGoalCheckS = 0;
+            if (_allGoalsDoneS < GoalsDoneShownS) return;
+            _goalsOn = false;
+            _allGoalsDoneS = 0;
+            _changedSinceSave = true;
+            ShowStatus("The goal list is hidden now that it's done. The pause menu shows it again.");
+            return;
+        }
+        _allGoalsDoneS = 0;
         _sinceGoalCheckS = 0;
         var before = GoalList.Current(_goalsDone);
         var designs = BlueprintLibrary.List().Count(e => !e.IsBuiltIn);
@@ -44,7 +61,7 @@ public partial class Main
             text.Append(mark).Append(' ').Append(step.Title).Append('\n');
             if (step == current) text.Append("     ").Append(WithKeys(_sector.Race.GoalHints.GetValueOrDefault(step.Id, step.Hint))).Append('\n');
         }
-        if (current is null) text.Append("All done. Hide this list from the pause menu.\n");
+        if (current is null) text.Append("All goals done: well flown! This list hides itself in a minute; the pause menu shows it again.\n");
         return text.ToString();
     }
 
