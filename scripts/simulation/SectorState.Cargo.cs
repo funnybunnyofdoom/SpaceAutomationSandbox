@@ -10,14 +10,17 @@ namespace SpaceAutomationSandbox.Simulation;
 /// </summary>
 public sealed partial class SectorState
 {
-    /// <summary>Moves <paramref name="kg"/> of a material from one craft to another, if they are docked together.</summary>
-    public ActionResult TryTransfer(CraftId fromId, CraftId toId, string materialId, long kg)
+    /// <summary>Moves <paramref name="kg"/> of a material from one craft to another, if they are docked together (or, with
+    /// <paramref name="teleport"/>, a teleporter on either reaches the other, #174).</summary>
+    public ActionResult TryTransfer(CraftId fromId, CraftId toId, string materialId, long kg, bool teleport = false)
     {
         var from = GetCraft(fromId);
         var to = GetCraft(toId);
         if (kg <= 0) return new(false, "Nothing to move.");
-        if (from.DockedToCraftId != to.Id && to.DockedToCraftId != from.Id)
+        var docked = from.DockedToCraftId == to.Id || to.DockedToCraftId == from.Id;
+        if (!docked && !teleport)
             return new(false, $"{from.Name} and {to.Name} must be docked together to move cargo.");
+        if (!docked && Teleport(from, to).Blocker is { } far) return new(false, far);
         if (materialId == AntimatterMaterial && AntimatterRoomKg(to) < kg) return new(false, $"{to.Name} can contain only {AntimatterRoomKg(to)} kg more antimatter.");
         if (from.FactionId != to.FactionId) return new(false, $"{(IsPlayers(from) ? to : from).Name} isn't yours: trade instead.");
         if (from.Inventory[materialId] < kg)
@@ -25,9 +28,11 @@ public sealed partial class SectorState
         if (to.FreeCargoKg < kg)
             return new(false, $"{to.Name} has room for only {to.FreeCargoKg} kg more.");
 
+        if (!docked && PayTeleport(from, to, kg) is { } cant) return new(false, cant);
+
         from.Inventory.TryRemove(new Dictionary<string, long> { [materialId] = kg });
         to.Inventory.Add(materialId, kg);
-        return new(true, $"Moved {kg} kg of {materialId} from {from.Name} to {to.Name}.");
+        return new(true, $"{(docked ? "Moved" : "Teleported")} {kg} kg of {materialId} from {from.Name} to {to.Name}.");
     }
 
     /// <summary>The most of a material that can move right now (stock on one side, room on the other).</summary>

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Teleporters (late research: Teleportation, after Superconductors): with one on either craft, the cargo panel moves cargo, crew and kits to and from your craft in reach without docking. Mk1 reaches 1 km, Mk2 5 km, Mk3 15 km and Mk4 50 km. Each move takes stored energy by mass and distance; higher tiers cost more for the same move, and where both craft have one, the cheaper is used.
 - Eject cargo: a button in the cargo panel (and an Eject cargo program step, for everything or one material) leaves your stock, all but fuel, in a cargo pod beside you. A kit aboard with room enough is used for the pod; otherwise it's built on the spot from your own metal, electronics and composites, just big enough. It's set down beside you when landed, or put on a free orbit lane outside you near a body, so it can't hit you. Dock with it to take the cargo back.
 - Right-clicking one of your ships or stations, in flight or on the map, offers Take control of it, as the fleet list's Fly does.
 - Sensor arrays: a ship with one surveys bodies from further out. Mk1 reaches 5 km (no research), Mk2 10 km (Sensors), Mk3 20 km (Advanced sensors) and Mk4 50 km (Exotic sensors). Only the best sensor aboard counts, and scouts on survey jobs use theirs too. Without one, it's 2 km as before.

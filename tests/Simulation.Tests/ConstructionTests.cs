@@ -56,7 +56,7 @@ public class ConstructionTests
         };
         var tiered = new[]
         {
-            "thruster", "drill", "solar_panel", "battery", "cargo", "storage_silo", "refinery", "fabricator", "habitat", "robot_bay", "farm", "research_lab", "salvage_arm", "sensor",
+            "thruster", "drill", "solar_panel", "battery", "cargo", "storage_silo", "refinery", "fabricator", "habitat", "robot_bay", "farm", "research_lab", "salvage_arm", "sensor", "teleporter",
             "repair_drones", "armour_plate", "shield_generator", "autocannon", "laser",
         };
         var expected = singles.Concat(tiered.SelectMany(b => new[] { b, b + "_mk2", b + "_mk3", b + "_mk4" })).ToHashSet();
@@ -70,7 +70,7 @@ public class ConstructionTests
         var catalog = TestData.Catalog();
         double Main(PartDefinition p) => new[] { p.ThrustN, p.MiningRateKgPerS, p.PowerGenerationKW, p.EnergyCapacityKJ, p.CargoCapacityKg, p.RefiningRateKgPerS, p.FabricationRateKgPerS,
             p.CrewCapacity, p.RobotCount, p.FoodRateKgPerS, p.ResearchRatePerS, p.SalvageRateKgPerS, p.RepairRateKgPerS, p.ShieldCapacity, p.Weapon?.DamagePerShot ?? 0,
-            p.IsArmour ? p.Toughness : 0, p.SurveyRangeM }.Max();
+            p.IsArmour ? p.Toughness : 0, p.SurveyRangeM, p.TeleportRangeM }.Max();
         foreach (var base_ in catalog.Parts.Where(p => catalog.TryGet(p.Id + "_mk2", out _)).ToList())
         {
             var chain = new[] { base_.Id, base_.Id + "_mk2", base_.Id + "_mk3", base_.Id + "_mk4" }.Select(id => catalog.Get(id)).ToList();

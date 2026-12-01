@@ -355,6 +355,15 @@ def sensor(a):
     return b, d
 
 
+def teleporter(a):
+    """A teleporter (#174): a round pad with glowing rings and four emitters."""
+    b, d = panel(), Img()
+    d.disc(8, 8, 6.0, DARK); d.ring(8, 8, 5.0, 6.0, shade(a, 0.6))
+    d.ring(8, 8, 3.2, 4.0, a); d.disc(8, 8, 1.8, shade(a, 1.4)); d.disc(8, 8, 0.9, HILITE)
+    for x, y in ((8, 1), (14, 8), (8, 14), (1, 8)): d.set(x, y, HILITE)
+    return b, d
+
+
 def armour_plate(a):
     b, d = panel(), Img()
     d.rect(1, 1, 14, 14, a); d.outline(1, 1, 14, 14, shade(a, 1.4)); d.outline(3, 3, 12, 12, shade(a, 0.7))
@@ -664,7 +673,7 @@ DRAW = {
     "antimatter_factory": antimatter_factory, "containment": containment, "antimatter_reactor": lambda a: glow_core(a, 2),
     "antimatter_drive": antimatter_drive, "quantum_drive": quantum_drive, "nanite_bay": nanite_bay, "nano_assembler": nano_assembler,
     "gate_lock": gate_lock, "repeller": repeller, "ranch": ranch, "animal_pen": animal_pen, "harvester": harvester, "armour_plate": armour_plate, "missile_launcher": missile_launcher, "point_defense": point_defense,
-    "shield_generator": shield_generator, "salvage_arm": salvage_arm, "repair_drones": repair_drones, "sensor": sensor,
+    "shield_generator": shield_generator, "salvage_arm": salvage_arm, "repair_drones": repair_drones, "sensor": sensor, "teleporter": teleporter,
     "autocannon": autocannon, "laser": laser,
     "research_lab": research_lab,
     "fuel_generator": fuel_generator,

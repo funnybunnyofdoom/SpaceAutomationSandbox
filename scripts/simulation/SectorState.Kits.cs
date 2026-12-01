@@ -27,17 +27,19 @@ public sealed partial class SectorState
     public const double DeployOrbitPeriodS = NewGame.ShipyardOrbitPeriodS;
 
     /// <summary>Moves a kit between two craft docked together, if the receiver has room for it.</summary>
-    public ActionResult TryTransferKit(CraftId fromId, CraftId toId, OrderId kitId)
+    public ActionResult TryTransferKit(CraftId fromId, CraftId toId, OrderId kitId, bool teleport = false)
     {
         var from = GetCraft(fromId);
         var to = GetCraft(toId);
-        if (from.DockedToCraftId != to.Id && to.DockedToCraftId != from.Id)
+        var docked = from.DockedToCraftId == to.Id || to.DockedToCraftId == from.Id;
+        if (!docked && !teleport)
             return new(false, $"{from.Name} and {to.Name} must be docked together to move a kit.");
         if (from.FactionId != to.FactionId) return new(false, "That craft isn't yours.");
         var kit = from.KitsList.FirstOrDefault(k => k.Id == kitId);
         if (kit is null) return new(false, $"{from.Name} has no such kit.");
         if (to.FreeCargoKg < kit.MassKg)
             return new(false, $"{to.Name} has room for {to.FreeCargoKg / 1000.0:0.0} t; the kit needs {kit.MassKg / 1000.0:0.0} t.");
+        if (!docked && PayTeleport(from, to, kit.MassKg) is { } cant) return new(false, cant); // #174
         from.KitsList.Remove(kit);
         to.KitsList.Add(kit);
         return new(true, $"Moved kit '{kit.Name}' from {from.Name} to {to.Name}.");

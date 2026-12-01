@@ -67,6 +67,8 @@ public static class PartFacts
         Add(p.SalvageRateKgPerS > 0, "salvage", $"Cuts up wrecks within reach at {N(p.SalvageRateKgPerS)} kg/s.");
         Add(p.RepairRateKgPerS > 0, "hull", $"Repairs this craft and craft docked to it at {N(p.RepairRateKgPerS)} kg/s.");
         Add(p.SurveyRangeM > 0, "survey", $"Surveys bodies within {N(p.SurveyRangeM / 1000)} km of their surface (2 km without a sensor). Only the best sensor aboard counts.");
+        Add(p.TeleportRangeM > 0, "freight", $"Teleports cargo, crew and kits to and from your craft within {N(p.TeleportRangeM / 1000)} km, from the cargo panel, without docking.");
+        Add(p.TeleportRangeM > 0, "battery", $"Each move takes {N(p.TeleportKJPerTonneKm)} kJ a tonne for every km, plus half that, from stored energy.");
         Add(p.NanoRepairKgPerS > 0, "hull", $"Nanites repair this craft at {N(p.NanoRepairKgPerS)} kg/s and rebuild lost parts.");
         Add(p.HarvestRateKgPerS > 0, "life", $"Harvests native plants at {N(p.HarvestRateKgPerS)} kg/s.");
         Add(p.IsRepeller, "life", "Keeps native animals off the site it's anchored on.");
@@ -92,7 +94,7 @@ public static class PartFacts
         : p.ThrustN > 0 || p.IsQuantumDrive ? "Propulsion"
         : p.EnergyCapacityKJ > 0 || p.PowerGenerationKW > 0 || p.GeneratorKW > 0 || p.GeothermalKW > 0 || p.StellarHeatKW > 0 ? "Power"
         : p.CrewCapacity > 0 || p.RobotCount > 0 || p.FoodRateKgPerS > 0 || p.IsRepeller || p.RanchRateKgPerS > 0 || p.PenCapacityKg > 0 || p.HarvestRateKgPerS > 0 ? "Crew and life"
-        : p.CargoCapacityKg > 0 || p.AntimatterCapacityKg > 0 ? "Storage"
+        : p.CargoCapacityKg > 0 || p.AntimatterCapacityKg > 0 || p.TeleportRangeM > 0 ? "Storage"
         : p.IsControlSource || p.IsAnchorClamp || p.IsFoundation ? "Structure"
         : p.Id == "paint_bay" || p.MiningRateKgPerS > 0 || p.RefiningRateKgPerS > 0 || p.FabricationRateKgPerS > 0 || p.ConverterKW > 0 || p.EjectionRateKgPerS > 0
           || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 || p.SurveyRangeM > 0 ? "Industry"

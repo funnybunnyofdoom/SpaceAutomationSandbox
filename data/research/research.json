@@ -83,6 +83,12 @@
     { "id": "exotic_weaponry", "name": "Exotic weaponry", "cost": 90, "requires": ["exotic_engineering", "advanced_weaponry"], "parts": ["armour_plate_mk4", "autocannon_mk4", "laser_mk4", "shield_generator_mk4"],
       "description": "Mk4 armour, autocannons, lasers and shield generators: five times Mk1, built with superconductors and exotic ore." },
     { "id": "exotic_sensors", "name": "Exotic sensors", "cost": 65, "requires": ["exotic_engineering", "advanced_sensors"], "parts": ["sensor_mk4"],
-      "description": "Mk4 sensor arrays: survey bodies from 50 km out, built with superconductors and exotic ore." }
+      "description": "Mk4 sensor arrays: survey bodies from 50 km out, built with superconductors and exotic ore." },
+    { "id": "teleportation", "name": "Teleportation", "cost": 300, "requires": ["superconductors"], "parts": ["teleporter", "teleporter_mk2"],
+      "description": "Teleporters: move cargo, crew and kits to and from your craft without docking, for stored energy. Mk1 reaches 1 km, Mk2 5 km." },
+    { "id": "advanced_teleportation", "name": "Advanced teleportation", "cost": 60, "requires": ["superconductors", "teleportation"], "parts": ["teleporter_mk3"],
+      "description": "Mk3 teleporters: reach 15 km." },
+    { "id": "exotic_teleportation", "name": "Exotic teleportation", "cost": 90, "requires": ["exotic_engineering", "advanced_teleportation"], "parts": ["teleporter_mk4"],
+      "description": "Mk4 teleporters: reach 50 km, across most of a planet's moons and rocks, built with exotic ore." }
   ]
 }

@@ -333,6 +333,17 @@ public partial class Main : Node2D
             for (var i = 0; i < 300 * FixedStepClock.TicksPerSecond; i++) _sector.Step();
         }
         if (System.Array.IndexOf(args, "--demo-warp") >= 0) DemoWarp();
+        if (System.Array.IndexOf(args, "--demo-teleport") >= 0 && _player != null && _catalog != null && _starterDesign != null // dev (#174)
+            && _sector.Crafts.FirstOrDefault(c => c.IsShipyard) is { } teleYard)
+        {
+            var right = _starterDesign.Cells.Max(c => c.Pos.X);
+            var design = new ShipDesign("teleport_demo", "Teleport demo", _starterDesign.Cells.Append(new DesignCell(new GridPos(right + 1, _starterDesign.Cells[0].Pos.Y), "teleporter_mk2", 0)));
+            var porter = new CraftState(_sector.AllocateCraftId(), "Porter", design, design.ComputeStats(_catalog), _player.Position + new Vector2D(60, 0), _player.HeadingRad) { Velocity = _player.Velocity };
+            _sector.AddCraft(porter);
+            porter.Inventory.Add("metal", 8_000);
+            Pilot(porter.Id);
+            _sector.SetTargetCraft(porter.Id, teleYard.Id);
+        }
         if (System.Array.IndexOf(args, "--demo-eject") >= 0 && _player != null) // dev (#175): some stock, ejected in a pod
         {
             _player.Inventory.Add(new System.Collections.Generic.Dictionary<string, long> { ["iron_ore"] = 12_000, ["metal"] = 3_000, ["electronics"] = 500, ["composites"] = 500 });

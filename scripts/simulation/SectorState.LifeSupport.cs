@@ -157,17 +157,19 @@ public sealed partial class SectorState
     }
 
     /// <summary>Moves crew between two craft docked together, if the receiver has habitat room.</summary>
-    public ActionResult TryTransferCrew(CraftId fromId, CraftId toId, int count)
+    public ActionResult TryTransferCrew(CraftId fromId, CraftId toId, int count, bool teleport = false)
     {
         var from = GetCraft(fromId);
         var to = GetCraft(toId);
         if (count <= 0) return new(false, "No one to move.");
-        if (from.DockedToCraftId != to.Id && to.DockedToCraftId != from.Id)
+        var docked = from.DockedToCraftId == to.Id || to.DockedToCraftId == from.Id;
+        if (!docked && !teleport)
             return new(false, $"{from.Name} and {to.Name} must be docked together to move crew.");
         if (from.FactionId != to.FactionId) return new(false, "That craft isn't yours.");
         if (from.Crew < count) return new(false, $"{from.Name} has only {from.Crew} crew.");
         var room = to.Stats.CrewCapacity - to.Crew;
         if (room < count) return new(false, $"{to.Name} has habitat room for {Math.Max(0, room)} more.");
+        if (!docked && PayTeleport(from, to, count * TeleportCrewKg) is { } cant) return new(false, cant); // #174
         from.Crew -= count;
         to.Crew += count;
         return new(true, $"Moved {count} crew from {from.Name} to {to.Name}.");

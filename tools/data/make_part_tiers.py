@@ -15,12 +15,12 @@ RESEARCH = os.path.join("data", "research", "research.json")
 NL = "\n"
 
 BASES = ["thruster", "drill", "solar_panel", "battery", "cargo", "storage_silo", "refinery", "fabricator", "habitat", "robot_bay", "farm",
-         "research_lab", "salvage_arm", "repair_drones", "armour_plate", "shield_generator", "autocannon", "laser", "sensor"]
+         "research_lab", "salvage_arm", "repair_drones", "armour_plate", "shield_generator", "autocannon", "laser", "sensor", "teleporter"]
 MK2_TECH = {"cargo": "advanced_fabrication", "storage_silo": "advanced_fabrication", "research_lab": "advanced_fabrication",
             "habitat": "automation", "farm": "automation", "robot_bay": "automation", "salvage_arm": "automation", "repair_drones": "automation",
-            "armour_plate": "defenses", "autocannon": "defenses", "laser": "defenses", "shield_generator": "shields", "sensor": "sensors"}
+            "armour_plate": "defenses", "autocannon": "defenses", "laser": "defenses", "shield_generator": "shields", "sensor": "sensors", "teleporter": "teleportation"}
 SCALED = ["thrustN", "miningRateKgPerS", "powerGenerationKW", "energyCapacityKJ", "cargoCapacityKg", "refiningRateKgPerS", "fabricationRateKgPerS",
-          "crewCapacity", "robotCount", "foodRateKgPerS", "researchRatePerS", "salvageRateKgPerS", "repairRateKgPerS", "shieldCapacity", "shieldRechargePerS", "surveyRangeM"]
+          "crewCapacity", "robotCount", "foodRateKgPerS", "researchRatePerS", "salvageRateKgPerS", "repairRateKgPerS", "shieldCapacity", "shieldRechargePerS", "surveyRangeM", "teleportRangeM"]
 WHOLE = {"crewCapacity", "robotCount", "cargoCapacityKg", "energyCapacityKJ", "thrustN"}
 FACTOR = {2: 2, 3: 3, 4: 5}
 POWER = {2: 1.5, 3: 1.9, 4: 2.6}
@@ -29,7 +29,7 @@ NAMES = {2: "Mk2", 3: "Mk3", 4: "Mk4"}
 BRANCH = {"drill": "mining", "refinery": "mining", "solar_panel": "power", "battery": "power", "thruster": "propulsion", "cargo": "logistics",
           "storage_silo": "logistics", "habitat": "habitation", "farm": "habitation", "robot_bay": "habitation", "research_lab": "habitation",
           "salvage_arm": "fieldwork", "repair_drones": "fieldwork", "armour_plate": "weaponry", "autocannon": "weaponry", "laser": "weaponry",
-          "shield_generator": "weaponry", "sensor": "sensors", "fabricator": None}  # research branches for Mk3 and Mk4 (advanced_<branch>, exotic_<branch>)
+          "shield_generator": "weaponry", "sensor": "sensors", "teleporter": "teleportation", "fabricator": None}  # research branches for Mk3 and Mk4 (advanced_<branch>, exotic_<branch>)
 EXOTIC = {"id": "exotic_engineering", "name": "Exotic engineering", "cost": 600, "requires": ["superconductors", "heavy_fabrication"], "parts": [],
           "description": "Mk4 parts: five times Mk1, built with superconductors and exotic ore."}
 

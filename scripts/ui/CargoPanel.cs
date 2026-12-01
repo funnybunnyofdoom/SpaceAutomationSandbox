@@ -204,9 +204,12 @@ public partial class CargoPanel : PanelContainer
             ? $"Leave {plan.LoadTotalKg / 1000.0:0.##} t (everything but fuel) behind in the kit '{kit.Name}', set up beside you. Dock with it to take it back."
             : $"Leave {plan.LoadTotalKg / 1000.0:0.##} t (everything but fuel) behind in a cargo pod built from {plan.BillKg.Values.Sum() / 1000.0:0.##} t of your stock. Dock with it to take it back.");
         var other = Other(sector, self);
-        var canMove = other is not null && DockedTogether(self, other);
-        _hint.Text = canMove ? $"Left: {self.Name}. Right: {other!.Name}. Arrows move 1 t or all that fits; or drag a bar across (Ctrl: 1 t)."
-            : other is not null ? $"Viewing only: dock at {other.Name} (K) to move cargo."
+        var docked = other is not null && DockedTogether(self, other);
+        var link = other is not null && !docked ? sector.Teleport(self, other) : default; // #174: a teleporter on either
+        var canMove = docked || other is not null && link.Blocker is null && link.By is not null;
+        _hint.Text = docked ? $"Left: {self.Name}. Right: {other!.Name}. Arrows move 1 t or all that fits; or drag a bar across (Ctrl: 1 t)."
+            : canMove ? $"Teleporting with {link.By!.Name}'s teleporter, {link.GapM / 1000:0.0} km: {link.KJPerTonne / 1000:0.##} MJ a tonne, {sector.TeleportEnergyKJ(link.By) / 1000:0.#} MJ stored. Left: {self.Name}. Right: {other!.Name}."
+            : other is not null ? $"Viewing only: dock at {other.Name} (K) to move cargo{(link.Blocker is { } far && (self.Stats.TeleportRangeM > 0 || other.Stats.TeleportRangeM > 0) ? $" ({far.TrimEnd('.')})" : "")}."
             : "Target a station or ship (Tab) to see its stock too; dock (K) to move cargo.";
         _sides.Visible = true;
         _myPicture.Design = self.Design;
@@ -260,7 +263,7 @@ public partial class CargoPanel : PanelContainer
     {
         var sector = _sector();
         if (_ship() is not { } self || Other(sector, self) is not { } other) return;
-        _status.Text = (intoSelf ? sector.TryTransferCrew(other.Id, self.Id, 1) : sector.TryTransferCrew(self.Id, other.Id, 1)).Message;
+        _status.Text = (intoSelf ? sector.TryTransferCrew(other.Id, self.Id, 1, teleport: true) : sector.TryTransferCrew(self.Id, other.Id, 1, teleport: true)).Message;
         Refresh();
     }
 
@@ -372,7 +375,7 @@ public partial class CargoPanel : PanelContainer
                     var (from, dest, id) = (holder.Id, to.Id, kit.Id);
                     row.AddChild(MoveButton(verb, $"{verb} the kit ({(verb == "Load" ? "into" : "to")} {to.Name})", () =>
                     {
-                        _status.Text = _sector().TryTransferKit(from, dest, id).Message;
+                        _status.Text = _sector().TryTransferKit(from, dest, id, teleport: true).Message;
                         Refresh();
                     }));
                 }
@@ -439,7 +442,9 @@ public partial class CargoPanel : PanelContainer
         var sector = _sector();
         var amount = kg ?? sector.MaxTransferKg(from, to, material);
         if (kg is { } wanted) amount = Math.Min(wanted, sector.MaxTransferKg(from, to, material));
-        var result = sector.TryTransfer(from, to, material, amount);
+        var (a, b) = (sector.GetCraft(from), sector.GetCraft(to));
+        if (!DockedTogether(a, b) && sector.TeleportAffordableKg(a, b) is var afford and > 0) amount = Math.Min(amount, afford); // #174: what the stored energy pays for (none: it says so)
+        var result = sector.TryTransfer(from, to, material, amount, teleport: true);
         _status.Text = result.Message;
         Refresh();
     }

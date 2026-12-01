@@ -91,6 +91,8 @@ public static class PartTiers
         Stat("Salvage", from.SalvageRateKgPerS, to.SalvageRateKgPerS, " kg/s");
         Stat("Repair", from.RepairRateKgPerS, to.RepairRateKgPerS, " kg/s");
         Stat("Survey range", from.SurveyRangeM / 1000, to.SurveyRangeM / 1000, " km");
+        Stat("Teleport range", from.TeleportRangeM / 1000, to.TeleportRangeM / 1000, " km");
+        Stat("Teleport cost", from.TeleportKJPerTonneKm, to.TeleportKJPerTonneKm, " kJ/t·km");
         Stat("Shield", from.ShieldCapacity, to.ShieldCapacity, "");
         if (from.Weapon is { } wa && to.Weapon is { } wb) Stat("Damage", wa.DamagePerShot, wb.DamagePerShot, " a shot");
         if (Math.Abs(to.Toughness - from.Toughness) > 1e-9) Stat("Toughness", from.Toughness, to.Toughness, "");
