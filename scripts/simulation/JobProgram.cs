@@ -9,7 +9,7 @@ using SpaceAutomationSandbox.Construction;
 namespace SpaceAutomationSandbox.Simulation;
 
 /// <summary>What a step of a program does (#120).</summary>
-public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, Repair, Message, If }
+public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, Repair, Message, If, Eject }
 
 /// <summary>What a step does when it can't be done for long enough.</summary>
 public enum StepFallback { KeepTrying, NextStep, FirstStep, StopJob }
@@ -64,7 +64,7 @@ public sealed record ProgramStep
     public uint StationId { get; init; }
     public uint BodyId { get; init; }
 
-    /// <summary>What to load, unload (empty: everything but fuel) or mine.</summary>
+    /// <summary>What to load, unload or eject (empty: everything but fuel), or mine.</summary>
     public string Material { get; init; } = "";
 
     /// <summary>A choice (#154) to use instead of the station, body or material: its id, 0 for none.</summary>

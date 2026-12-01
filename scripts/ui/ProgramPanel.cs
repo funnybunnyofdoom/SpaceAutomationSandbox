@@ -19,7 +19,7 @@ public partial class ProgramPanel : PanelContainer
     private static readonly (StepKind Kind, string Name, string Icon)[] Kinds =
     {
         (StepKind.FlyTo, "Fly to", "speed"), (StepKind.Dock, "Dock", "docked"), (StepKind.Load, "Load", "cargo"), (StepKind.Unload, "Unload", "freight"), (StepKind.Mine, "Mine", "mining"), (StepKind.Wait, "Wait", "clock"),
-        (StepKind.Recharge, "Recharge", "battery"), (StepKind.Refuel, "Refuel", "mat_fuel"), (StepKind.Repair, "Repair", "hull"), (StepKind.Message, "Message", "message"), (StepKind.If, "If ... otherwise", "job"),
+        (StepKind.Recharge, "Recharge", "battery"), (StepKind.Refuel, "Refuel", "mat_fuel"), (StepKind.Repair, "Repair", "hull"), (StepKind.Message, "Message", "message"), (StepKind.If, "If ... otherwise", "job"), (StepKind.Eject, "Eject cargo", "kit"),
     };
 
     private static readonly (TestKind Kind, string Name)[] Tests =
@@ -499,6 +499,9 @@ public partial class ProgramPanel : PanelContainer
                 MaterialChoice(grid, step.Material, step.MaterialChoice, "Material", "everything but fuel", (m, c) => Set(Step! with { Material = m, MaterialChoice = c }));
                 Number(grid, "Keep aboard, t", step.Tonnes, 0, 100_000, 0.5, v => Set(Step! with { Tonnes = v }));
                 Check(grid, "Stay until it's all gone", step.UntilDone, on => Set(Step! with { UntilDone = on }));
+                break;
+            case StepKind.Eject: // #175
+                MaterialChoice(grid, step.Material, step.MaterialChoice, "Material", "everything but fuel", (m, c) => Set(Step! with { Material = m, MaterialChoice = c }));
                 break;
             case StepKind.Mine:
                 Bodies(grid, step.BodyId, step.BodyChoice, "Mine at", b => b.IsMineable, (id, c) => Set(Step! with { BodyId = id, BodyChoice = c }, rebuild: true));

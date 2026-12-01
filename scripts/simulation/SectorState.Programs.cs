@@ -349,6 +349,22 @@ public sealed partial class SectorState
             case StepKind.Mine:
                 return DoMine(craft, job, step, out words);
 
+            case StepKind.Eject: // #175: in a cargo pod left behind
+            {
+                var materials = step.Material.Length > 0 ? new List<string> { step.Material } : craft.Inventory.Kg.Keys.Where(m => m != FuelMaterial).ToList();
+                if (materials.All(m => craft.Inventory[m] <= 0)) return StepResult.Done; // nothing (more) to eject
+                if (craft.IsDocked)
+                {
+                    TryUndock(craft.Id);
+                    words = "undocking to eject its cargo";
+                    return StepResult.Busy;
+                }
+                var ejected = TryEjectCargo(craft.Id, step.Material);
+                if (ejected.Done) return StepResult.Done;
+                words = $"can't eject: {ejected.Message.TrimEnd('.')}";
+                return Hold(craft);
+            }
+
             case StepKind.Wait:
             {
                 var seconds = StepSeconds(job);
@@ -532,6 +548,7 @@ public sealed partial class SectorState
                 return step.Kind is StepKind.Load or StepKind.Unload or StepKind.Refuel && craft.Stats.CargoCapacityKg <= 0 ? $"{craft.Name} has no cargo bay" : null;
             case StepKind.Wait: return step.Seconds <= 0 && step.Until is null ? "it waits for nothing" : null;
             case StepKind.Message: return step.Text.Length == 0 ? "it has no words" : null;
+            case StepKind.Eject: return craft.Stats.CargoCapacityKg <= 0 ? $"{craft.Name} has no cargo bay" : null;
             default: return null;
         }
     }
@@ -555,6 +572,7 @@ public sealed partial class SectorState
             StepKind.Refuel => $"Refuel at {Station()}{(step.Tonnes > 0 ? $" to {step.Tonnes:0.##} t" : "")}",
             StepKind.Repair => $"Repair at {(step.StationId == 0 && step.StationChoice == 0 ? "the nearest shipyard" : Station())}",
             StepKind.Message => $"Say \"{step.Text}\"",
+            StepKind.Eject => $"Eject {(step.MaterialChoice == 0 && step.Material.Length == 0 ? "everything but fuel" : Material())} in a cargo pod",
             _ => $"If {(step.Until is { } test ? Describe(test, choices) : "...")}",
         };
         return text + (step.OnlyIf is { } only ? $"  (only if {Describe(only, choices)})" : "");

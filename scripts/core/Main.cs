@@ -333,6 +333,11 @@ public partial class Main : Node2D
             for (var i = 0; i < 300 * FixedStepClock.TicksPerSecond; i++) _sector.Step();
         }
         if (System.Array.IndexOf(args, "--demo-warp") >= 0) DemoWarp();
+        if (System.Array.IndexOf(args, "--demo-eject") >= 0 && _player != null) // dev (#175): some stock, ejected in a pod
+        {
+            _player.Inventory.Add(new System.Collections.Generic.Dictionary<string, long> { ["iron_ore"] = 12_000, ["metal"] = 3_000, ["electronics"] = 500, ["composites"] = 500 });
+            ShowStatus(_sector.TryEjectCargo(_player.Id).Message);
+        }
         if (System.Array.IndexOf(args, "--demo-civ") >= 0) // #36 check: warp out, meet a wary civilization there, open the laws panel
         {
             DemoWarp();

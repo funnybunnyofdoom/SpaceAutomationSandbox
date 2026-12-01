@@ -100,8 +100,9 @@ public sealed partial class SectorState
         MarkDormant();
         BuildTrafficGrid(); // traffic rules (#55)
         SteerRaiders(); // civilizations' ships (#84, #89): after the grid, which they look craft up in
-        foreach (var craft in _crafts)
+        for (var i = 0; i < _crafts.Count; i++) // by index: a job can add a craft (a cargo pod, #175), which comes last
         {
+            var craft = _crafts[i];
             if (craft.Transit is not null || TryStartTransit(craft)) { craft.Job?.NoteTick(Tick); continue; }
             if (craft.Job is { Active: true } held && StepYardOrder(craft, held)) { held.NoteTick(Tick); continue; } // refits pause the job (#56)
             if (craft.Job is { Active: true } exposed && StepShelter(craft, exposed)) { exposed.NoteTick(Tick); continue; } // hazards (#123)

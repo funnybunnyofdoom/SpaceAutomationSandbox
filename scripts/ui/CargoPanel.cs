@@ -29,6 +29,7 @@ public partial class CargoPanel : PanelContainer
     private Label _hint = null!;
     private VBoxContainer _grid = null!;
     private CheckBox _showEmpty = null!;
+    private Button _eject = null!;
     private readonly List<(string Id, StatBar Mine, StatBar? Theirs)> _rows = new();
     private HBoxContainer _sides = null!;
     private readonly DesignPicture _myPicture = new(), _theirPicture = new();
@@ -90,6 +91,15 @@ public partial class CargoPanel : PanelContainer
         _grid.AddThemeConstantOverride("separation", 3);
         box.AddChild(_grid);
         box.AddChild(_showEmpty);
+        // Eject cargo (#175): everything but fuel, in a cargo pod left beside the craft.
+        _eject = new Button { Text = "Eject cargo", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _eject.Pressed += () =>
+        {
+            if (_ship() is not { } ship) return;
+            _status.Text = _sector().TryEjectCargo(ship.Id).Message;
+            Refresh();
+        };
+        box.AddChild(_eject);
         // Crew: the counts on one line, the buttons under them (so the panel never grows past its frame).
         _crewRow = new VBoxContainer();
         box.AddChild(_crewRow);
@@ -180,6 +190,7 @@ public partial class CargoPanel : PanelContainer
         {
             _crewRow.Visible = false;
             _hint.Text = "No craft.";
+            _eject.Disabled = true;
             _sides.Visible = false;
             Rebuild("", null, null, false, new List<string>());
             RebuildKits(null, null, false);
@@ -187,6 +198,11 @@ public partial class CargoPanel : PanelContainer
             return;
         }
 
+        var plan = sector.PlanEject(self);
+        _eject.Disabled = plan.Blocker is not null;
+        _eject.TooltipText = plan.Blocker ?? (plan.Kit is { } kit
+            ? $"Leave {plan.LoadTotalKg / 1000.0:0.##} t (everything but fuel) behind in the kit '{kit.Name}', set up beside you. Dock with it to take it back."
+            : $"Leave {plan.LoadTotalKg / 1000.0:0.##} t (everything but fuel) behind in a cargo pod built from {plan.BillKg.Values.Sum() / 1000.0:0.##} t of your stock. Dock with it to take it back.");
         var other = Other(sector, self);
         var canMove = other is not null && DockedTogether(self, other);
         _hint.Text = canMove ? $"Left: {self.Name}. Right: {other!.Name}. Arrows move 1 t or all that fits; or drag a bar across (Ctrl: 1 t)."
