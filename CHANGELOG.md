@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Paint your ships: the blueprint editor's Paint button opens the hull painter. One picture covers the whole ship at 16 pixels a cell. Tools: brush and eraser (1 to 48 pixels, round or square), line, rectangle and ellipse (outline or filled; Shift makes them square or round), fill, colour picker, and swatches. A swatch is a small picture you draw, then stamp once as a unit or use as ink to tile across an area. Strokes can be mirrored left to right and front to back. It has its own undo and redo, and you can save swatches.
+- A shipyard with the new Paint Bay part builds ships painted and repaints ships docked at it, for 1 kg of metal for each cell that changes. Painted parts are hidden in flight and still show in the editor. Refits keep the paint on parts that stay.
+
 ## 1.0.0-rc3 (2026-11-28)
 
 - Repair drones mend other craft, not only their own: the station or ship they're docked at (a warp gate, say), others docked there, and any damaged craft of yours within 150 m. Materials come from the repair ship's hold or the station it's docked at.

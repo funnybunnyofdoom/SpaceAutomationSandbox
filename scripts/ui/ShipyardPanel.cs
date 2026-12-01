@@ -292,12 +292,15 @@ public partial class ShipyardPanel : PanelContainer
 
         if (SelectedDesign() is { } design)
         {
-            var bill = design.ComputeBillOfMaterials(_catalog).ToWholeKg();
+            var bill = SectorState.BuildBill(yard, design, _catalog);
             var stats = design.ComputeStats(_catalog);
             _note.Text = $"{design.Name}: {stats.CellCount} parts, {stats.TotalMassKg / 1000:0.0} t, about {stats.TotalMassKg / yard.Stats.FabricationRateKgPerS:0} s to build."
                 + (design.SuggestedRole(_catalog) != DesignRole.Station ? ""
                     : stats.IsFixedStructure ? "\nBuilt as a construction kit: carry it on a ship, land, and deploy (U)."
                     : "\nBuilt as a construction kit: deploy it beside the yard below, or carry it and deploy (U) in orbit or on a surface.");
+            if (!design.Paint.IsEmpty) // #152
+                _note.Text += SectorState.Paints(yard, design, _catalog) ? $"\nPainted: {design.Paint.Cells.Count * SectorState.PaintKgPerCell} kg of metal for the paint is included."
+                    : design.SuggestedRole(_catalog) != DesignRole.Ship ? "\nStations come as kits, unpainted." : $"\n{yard.Name} has no Paint Bay: it builds this unpainted.";
             _bill.Set(bill.OrderBy(kv => materials.OrderOf(kv.Key)).Select(kv =>
             {
                 var have = yard.Inventory[kv.Key];
@@ -321,7 +324,7 @@ public partial class ShipyardPanel : PanelContainer
     {
         var sector = _sector();
         var craft = sector.CraftInYardReach(yard.Id);
-        var signature = yard.Id + ":" + string.Join(",", craft.Select(c => $"{c.Id.Value}/{c.YardOrder?.Kind}"));
+        var signature = yard.Id + ":" + SectorState.HasPaintBay(yard) + ":" + string.Join(",", craft.Select(c => $"{c.Id.Value}/{c.DockedToCraftId}/{c.YardOrder?.Kind}"));
         if (force || signature != _workSignature)
         {
             _workSignature = signature;
@@ -344,6 +347,9 @@ public partial class ShipyardPanel : PanelContainer
                 }
                 else
                 {
+                    if (c.DockedToCraftId == yard.Id && SectorState.HasPaintBay(yard))
+                        AddButton(buttons, "Apply paint", () => SelectedDesign() is { } scheme
+                            ? sector.PaintDocked(yardId, craftId, scheme) : new ActionResult(false, "Select a matching blueprint."));
                     AddButton(buttons, "Refit to design", () =>
                     {
                         if (SelectedDesign() is not { } design) return new ActionResult(false, "No design selected.");
@@ -394,7 +400,16 @@ public partial class ShipyardPanel : PanelContainer
     private static string RefitSummary(SectorState sector, CraftState craft, ShipDesign design)
     {
         var p = sector.PreviewRefit(craft.Id, design);
-        if (p.PartsAdded == 0 && p.PartsRemoved == 0) return $"matches {design.Name}";
+        if (p.PartsAdded == 0 && p.PartsRemoved == 0)
+        {
+            var current = craft.IntactDesign ?? craft.Design;
+            if (craft.IsDocked && SectorState.HasPaintBay(sector.GetCraft(craft.DockedToCraftId)) && current.Cells.Count == design.Cells.Count)
+            {
+                var cost = SectorState.PaintCost(current, design);
+                if (!current.Paint.SameAs(design.Paint)) return $"same parts as {design.Name}; Apply paint: {cost} kg of metal";
+            }
+            return $"matches {design.Name}";
+        }
         return $"refit to {design.Name}: {p.PartsRemoved} off, {p.PartsAdded} on; needs "
                + (p.CostKg.Count == 0 ? "nothing" : string.Join(", ", p.CostKg.Select(kv => $"{kv.Value / 1000.0:0.0##} t {kv.Key}")))
                + $", returns {p.ReturnedKg.Values.Sum() / 1000.0:0.0##} t (+{p.ScrapKg / 1000.0:0.0##} t slag)";

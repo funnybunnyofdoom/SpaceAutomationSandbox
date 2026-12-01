@@ -64,7 +64,7 @@ public static class PartTiers
             changed++;
             return c with { PartId = better };
         }).ToList();
-        return (changed == 0 ? design : new ShipDesign(design.Id, design.Name, cells), changed);
+        return (changed == 0 ? design : new ShipDesign(design.Id, design.Name, cells, design.Paint), changed);
     }
 
     /// <summary>What a tier gains over a lower one, in words: "Mining 250 kg/s (+50%)", one a line, the part's main numbers first.</summary>

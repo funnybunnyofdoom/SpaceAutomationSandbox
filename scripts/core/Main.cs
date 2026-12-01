@@ -363,6 +363,18 @@ public partial class Main : Node2D
         if (System.Array.IndexOf(args, "--open-job") >= 0) _jobPanel?.Open();
         if (System.Array.IndexOf(args, "--open-debug") >= 0) _debugPanel?.Open();
         if (System.Array.IndexOf(args, "--open-editor") >= 0) OpenEditor();
+        if (System.Array.IndexOf(args, "--open-painter") >= 0) { OpenEditor(); _editor?.OpenPainterNow(System.Array.IndexOf(args, "--painter-demo") >= 0); }
+        if (System.Array.IndexOf(args, "--paint-demo") >= 0 && _player is { } painted) // dev (#152): the ship you fly in stripes
+        {
+            var canvas = new PaintCanvas(PaintLayer.Empty, p => painted.Design.IndexOf(p) >= 0);
+            foreach (var cell in painted.Design.Cells)
+                for (var i = 0; i < 256; i++)
+                {
+                    int px = cell.Pos.X * 16 + i % 16, py = cell.Pos.Y * 16 + i / 16;
+                    canvas.Set(px, py, (px + py) / 6 % 3 == 0 ? 0xF2F2F2u : (px + py) / 6 % 3 == 1 ? 0xC8342Cu : 0x1F2A44u);
+                }
+            painted.Design = painted.Design.WithPaint(canvas.Snapshot());
+        }
         if (args.FirstOrDefault(a => a.StartsWith("--part-tip=")) is { } tipArg) _editor?.DevPoint(tipArg["--part-tip=".Length..]);
         if (System.Array.IndexOf(args, "--open-cargo") >= 0) _cargoPanel?.Open();
         if (System.Array.IndexOf(args, "--hud-unfold") >= 0) Hud.UnfoldAll = true;
@@ -1439,7 +1451,7 @@ public partial class Main : Node2D
         var cellPx = (float)ShipDesign.CellSizeM * _pixelsPerMetre;
 
         // Too small to see the grid: a heading marker instead, batched into one draw call for all craft (#39).
-        if (DrawBig(craft, centre, heading, cellPx)) return; // #114
+        if (DrawBig(craft, centre, heading, cellPx)) { DrawFinish(craft, centre, heading, cellPx); return; } // #114; paint on top (#152)
         if (cellPx < 1.5f)
         {
             var (sin, cos) = Mathf.SinCos(heading);
@@ -1448,6 +1460,8 @@ public partial class Main : Node2D
             return;
         }
 
+        DrawFinish(craft, centre, heading, cellPx); // hull paint, where painted cells hide their parts (#152)
+        var paint = craft.Design.Paint;
         // Sprites (#46) from 3 px a cell; below that the part colours read better. Sprites have their own outline: no gap.
         var sprites = cellPx >= 3f && PartSprites.Atlas is not null;
         var gap = !sprites && cellPx >= 6f ? 1f : 0f;
@@ -1462,7 +1476,8 @@ public partial class Main : Node2D
                 new Vector2(cellPx - gap, cellPx - gap));
             var damaged = craft.PartHealth.TryGetValue(cell.Pos, out var health) ? (float)(1 - health) * 0.8f : 0f;
             var corners = (World(rect.Position), World(rect.Position + new Vector2(rect.Size.X, 0)), World(rect.End), World(rect.Position + new Vector2(0, rect.Size.Y)));
-            if (sprites && PartSprites.TryCorners(cell.PartId, cell.Rotation, out var uv0, out var uv1, out var uv2, out var uv3))
+            if (paint.Painted(cell.Pos)) { } // its paint is drawn instead
+            else if (sprites && PartSprites.TryCorners(cell.PartId, cell.Rotation, out var uv0, out var uv1, out var uv2, out var uv3))
                 // Damaged parts (#34) darken towards black-red as they lose health (the sprite is tinted).
                 BatchSprite(corners, (uv0, uv1, uv2, uv3), HullTint(craft).Lerp(new Color(0.35f, 0.12f, 0.12f), damaged));
             else

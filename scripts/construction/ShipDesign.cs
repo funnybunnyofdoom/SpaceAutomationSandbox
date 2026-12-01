@@ -198,7 +198,10 @@ public sealed class ShipDesign
     /// <summary>Edge length of one grid cell in metres. Placeholder scale.</summary>
     public const double CellSizeM = 4.0;
 
-    public ShipDesign(string id, string name, IEnumerable<DesignCell> cells)
+    /// <summary>Its hull paint (#152): empty unless painted. Only over its own cells.</summary>
+    public PaintLayer Paint { get; private init; } = PaintLayer.Empty;
+
+    public ShipDesign(string id, string name, IEnumerable<DesignCell> cells, PaintLayer? paint = null)
     {
         if (string.IsNullOrWhiteSpace(id)) throw new FormatException("Design needs an id.");
         Id = id;
@@ -214,7 +217,11 @@ public sealed class ShipDesign
         }
         // Deterministic order (row, then column) for stats sums and drawing.
         _cells = InOrder(list) ? list.ToArray() : list.OrderBy(c => c.Pos.Y).ThenBy(c => c.Pos.X).ToArray();
+        if (paint is { IsEmpty: false }) Paint = paint.Keep(seen.Contains);
     }
+
+    /// <summary>The same design with other paint.</summary>
+    public ShipDesign WithPaint(PaintLayer paint) => new(Id, Name, _cells) { Paint = paint.Keep(p => IndexOf(p) >= 0) };
 
     /// <summary>Some of another design's cells, already checked and in order (#114).</summary>
     private ShipDesign(string id, string name, DesignCell[] cells)
@@ -291,7 +298,12 @@ public sealed class ShipDesign
     }
 
     /// <summary>This design with only some of its cells (same id and name).</summary>
-    public ShipDesign Keep(Func<DesignCell, bool> keep) => new(Id, Name, Array.FindAll(_cells, c => keep(c)));
+    public ShipDesign Keep(Func<DesignCell, bool> keep)
+    {
+        var kept = Array.FindAll(_cells, c => keep(c));
+        var design = new ShipDesign(Id, Name, kept);
+        return Paint.IsEmpty ? design : design.WithPaint(Paint);
+    }
 
     /// <summary>The mass of all its parts, the same sum as in <see cref="ComputeStats"/>.</summary>
     internal double MassKg(PartCatalog catalog)
@@ -577,7 +589,7 @@ public sealed class ShipDesign
             throw new FormatException($"Design schemaVersion {file.SchemaVersion}; this build reads 1 to {SchemaVersion}.");
         var cells = (file.Cells ?? new List<CellDto>()).Select(c =>
             new DesignCell(new GridPos(c.X, c.Y), c.Part ?? throw new FormatException("Cell without a part."), c.Rot));
-        return new ShipDesign(file.Id ?? "", file.Name ?? file.Id ?? "", cells);
+        return new ShipDesign(file.Id ?? "", file.Name ?? file.Id ?? "", cells, PaintLayer.FromDto(file.Paint));
     }
 
     private static readonly JsonSerializerOptions WriteOptions = new()
@@ -593,6 +605,7 @@ public sealed class ShipDesign
         Id = Id,
         Name = Name,
         Cells = Cells.Select(c => new CellDto { X = c.Pos.X, Y = c.Pos.Y, Part = c.PartId, Rot = c.Rotation }).ToList(),
+        Paint = Paint.ToDto(),
     }, WriteOptions);
 
     private sealed class DesignFile
@@ -601,6 +614,10 @@ public sealed class ShipDesign
         public string? Id { get; set; }
         public string? Name { get; set; }
         public List<CellDto>? Cells { get; set; }
+
+        /// <summary>Hull paint (#152), left out when there's none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PaintDto? Paint { get; set; }
     }
 
     private sealed class CellDto

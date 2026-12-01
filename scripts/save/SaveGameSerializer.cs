@@ -916,6 +916,7 @@ public static class SaveGameSerializer
         Id = d.Id,
         Name = d.Name,
         Cells = d.Cells.Select(cell => new CellDto { X = cell.Pos.X, Y = cell.Pos.Y, Part = cell.PartId, Rot = cell.Rotation }).ToList(),
+        Paint = d.Paint.ToDto(),
     };
 
     private static ShipDesign DesignFromDto(DesignDto? d, string owner)
@@ -923,7 +924,8 @@ public static class SaveGameSerializer
         if (d is null) throw new FormatException($"{owner} has no design.");
         return new ShipDesign(d.Id ?? "", d.Name ?? "",
             (d.Cells ?? new List<CellDto>()).Select(cell =>
-                new DesignCell(new GridPos(cell.X, cell.Y), cell.Part ?? throw new FormatException("Cell without a part."), cell.Rot)));
+                new DesignCell(new GridPos(cell.X, cell.Y), cell.Part ?? throw new FormatException("Cell without a part."), cell.Rot)),
+            PaintLayer.FromDto(d.Paint));
     }
 
     private static Vector2D ToVec(VecDto? v, string what) =>
@@ -1787,6 +1789,10 @@ public static class SaveGameSerializer
         public string? Id { get; set; }
         public string? Name { get; set; }
         public List<CellDto>? Cells { get; set; }
+
+        /// <summary>Hull paint (#152); no schema change: left out when there's none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public PaintDto? Paint { get; set; }
     }
 
     private sealed class CellDto

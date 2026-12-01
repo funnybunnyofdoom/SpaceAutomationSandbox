@@ -172,6 +172,7 @@ public sealed partial class SectorState
         var yard = GetCraft(yardId);
         var craft = GetCraft(craftId);
         if (YardOrderBlocker(yard, craft) is { } blocked) return new(false, blocked);
+        target = CarryFinish(target, craft.IntactDesign ?? craft.Design); // parts that stay keep their paint (#152)
         var parts = Parts!;
         if (craft.IsLanded) return new(false, $"{craft.Name} is landed: refits are done in space.");
         var role = (craft.IntactDesign ?? craft.Design).SuggestedRole(parts);
@@ -426,7 +427,7 @@ public sealed partial class SectorState
             craft.YardProgressKg = 0;
             var target = order.Target!;
             var present = craft.Design.Cells.Where(c => c.Pos != on.Pos).Append(on).ToList();
-            ReplaceDesign(craft, new ShipDesign(craft.Design.Id, craft.Design.Name, present));
+            ReplaceDesign(craft, new ShipDesign(craft.Design.Id, craft.Design.Name, present, craft.Design.Paint.Keep(p => p != on.Pos)));
             if (RefitDiff(craft.Design, target) is { Remove.Count: 0, Add.Count: 0 }) FinishRefit(craft, target);
             return true;
         }

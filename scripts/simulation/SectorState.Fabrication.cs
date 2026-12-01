@@ -37,7 +37,8 @@ public sealed partial class SectorState
         var errors = design.Validate(catalog, role);
         if (errors.Count > 0) return BuildOrderResult.Rejected(errors.Select(e => $"Design '{design.Name}': {e}").ToArray());
 
-        var bill = design.ComputeBillOfMaterials(catalog).ToWholeKg();
+        if (!design.Paint.IsEmpty && !Paints(yard, design, catalog)) design = design.WithPaint(PaintLayer.Empty); // no Paint Bay, or a kit: unpainted (#152)
+        var bill = BuildBill(yard, design, catalog);
         var shortfall = yard.Inventory.Shortfall(bill);
         if (shortfall.Count > 0)
             return new BuildOrderResult(false, null,
@@ -114,6 +115,7 @@ public sealed partial class SectorState
                 continue;
             }
             yard.BuildQueueList.Remove(order);
+            if (order.Design.Paint.Cells.Count > 0) yard.Inventory.Add(ScrapMaterial, order.Design.Paint.Cells.Count * PaintKgPerCell); // the paint's metal, as slag: craft mass is parts only (#152)
             if (JoinSwarm(order)) continue; // its mass is now the swarm's (#30)
             var craft = new CraftState(AllocateCraftId(), order.ShipName, order.Design, order.Stats, yard.Position, yard.HeadingRad);
             AddCraft(craft);

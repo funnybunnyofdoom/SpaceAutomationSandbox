@@ -35,6 +35,8 @@
       "materialsKg": { "metal": 3500, "electronics": 1000, "composites": 500 } },
     { "id": "slag_ejector", "name": "Slag ejector", "massKg": 1500, "placeholderColor": "#6b4f3a", "ejectionRateKgPerS": 100, "powerUseKW": 20,
       "materialsKg": { "metal": 1100, "electronics": 400 } },
+    { "id": "paint_bay", "name": "Paint Bay", "massKg": 1000, "placeholderColor": "#ad68c9",
+      "materialsKg": { "metal": 700, "electronics": 200, "composites": 100 } },
     { "id": "habitat",  "name": "Habitat",      "massKg": 2000, "placeholderColor": "#7fd1b9", "crewCapacity": 6, "powerUseKW": 10,
       "materialsKg": { "metal": 1200, "composites": 500, "electronics": 300 } },
     {"id": "habitat_mk2", "name": "Habitat Mk2", "massKg": 2400, "placeholderColor": "#89d5bf", "crewCapacity": 12, "powerUseKW": 15, "materialsKg": {"metal": 1440, "composites": 600, "electronics": 360}},

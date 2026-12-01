@@ -23,6 +23,10 @@ public sealed class BlueprintEditor
     private readonly PartCatalog _catalog;
     private Dictionary<GridPos, DesignCell> _cells = new();
     private readonly List<List<(GridPos Pos, DesignCell? Before)>> _undo = new(); // what each step changed, not a copy of everything (#114)
+    private PaintLayer _paint = PaintLayer.Empty; // hull paint (#152)
+
+    /// <summary>A paint step's marker in the undo lists: the paint before it (#152).</summary>
+    private readonly Dictionary<List<(GridPos Pos, DesignCell? Before)>, PaintLayer> _paintBefore = new(ReferenceEqualityComparer.Instance);
     private ShipDesign? _design;
     private readonly List<List<(GridPos Pos, DesignCell? Before)>> _redo = new();
     private bool _inStroke;
@@ -89,6 +93,7 @@ public sealed class BlueprintEditor
     public void Load(ShipDesign design)
     {
         _cells = design.Cells.ToDictionary(c => c.Pos);
+        _paint = design.Paint;
         _design = null;
         Forget();
         _name = design.Name.Length > 0 ? design.Name : design.Id;
@@ -99,6 +104,7 @@ public sealed class BlueprintEditor
     public void New()
     {
         _cells = new Dictionary<GridPos, DesignCell>();
+        _paint = PaintLayer.Empty;
         _design = null;
         Forget();
         _name = "New design";
@@ -151,6 +157,22 @@ public sealed class BlueprintEditor
         return true;
     }
 
+    /// <summary>The hull paint (#152).</summary>
+    public PaintLayer Paint => _paint;
+
+    /// <summary>Puts on new paint as one undo step; false if it's the same.</summary>
+    public bool SetPaint(PaintLayer paint)
+    {
+        if (IsLocked || _inStroke || paint.SameAs(_paint)) return false;
+        PushUndo();
+        _paintBefore[_undo[^1]] = _paint;
+        _paint = paint;
+        _design = null;
+        _redo.Clear();
+        IsDirty = true;
+        return true;
+    }
+
     public bool Undo()
     {
         if (_inStroke || _undo.Count == 0) return false;
@@ -172,6 +194,7 @@ public sealed class BlueprintEditor
     private List<(GridPos, DesignCell?)> Revert(List<(GridPos Pos, DesignCell? Before)> step)
     {
         var again = new List<(GridPos, DesignCell?)>(step.Count);
+        if (_paintBefore.Remove(step, out var paintBefore)) { _paintBefore[again] = _paint; _paint = paintBefore; } // a paint step
         for (var i = step.Count - 1; i >= 0; i--) // the last change first
         {
             again.Add((step[i].Pos, _cells.TryGetValue(step[i].Pos, out var now) ? now : null));
@@ -303,7 +326,7 @@ public sealed class BlueprintEditor
     }
 
     /// <summary>The layout as a design: the same one until something changes, so what it works out is worked out once (#114).</summary>
-    public ShipDesign ToDesign() => _design ??= new ShipDesign(Id, Name, _cells.Values);
+    public ShipDesign ToDesign() => _design ??= new ShipDesign(Id, Name, _cells.Values, _paint);
 
     /// <summary>Stats of the known parts (unknown ones are listed in <see cref="Errors"/>); null when empty.</summary>
     public ShipStats? Stats
@@ -404,6 +427,6 @@ public sealed class BlueprintEditor
     private void PushUndo()
     {
         _undo.Add(new List<(GridPos, DesignCell?)>());
-        if (_undo.Count > MaxUndo) _undo.RemoveAt(0);
+        if (_undo.Count > MaxUndo) { _paintBefore.Remove(_undo[0]); _undo.RemoveAt(0); }
     }
 }

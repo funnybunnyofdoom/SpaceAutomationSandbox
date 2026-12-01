@@ -40,6 +40,7 @@ public static class PartFacts
         }
         Add(p.MiningRateKgPerS > 0, "mining", $"Mines {N(p.MiningRateKgPerS)} kg/s while landed.");
         Add(p.RefiningRateKgPerS > 0, "work", $"Refines {N(p.RefiningRateKgPerS)} kg/s of ore into materials.");
+        Add(p.Id == "paint_bay", "shipyard", "On a shipyard: builds ships with their hull paint, and repaints ships docked there, for 1 kg of metal per cell that changes.");
         Add(p.FabricationRateKgPerS > 0, "shipyard", $"Builds ships at {N(p.FabricationRateKgPerS)} kg/s: makes a station a shipyard.");
         Add(p.EjectionRateKgPerS > 0, "mat_slag", $"Throws out waste at {N(p.EjectionRateKgPerS)} kg/s.");
         Add(p.CrewCapacity > 0, "crew", $"Houses {p.CrewCapacity} crew, who need food and water.");
@@ -92,7 +93,7 @@ public static class PartFacts
         : p.CrewCapacity > 0 || p.RobotCount > 0 || p.FoodRateKgPerS > 0 || p.IsRepeller || p.RanchRateKgPerS > 0 || p.PenCapacityKg > 0 || p.HarvestRateKgPerS > 0 ? "Crew and life"
         : p.CargoCapacityKg > 0 || p.AntimatterCapacityKg > 0 ? "Storage"
         : p.IsControlSource || p.IsAnchorClamp || p.IsFoundation ? "Structure"
-        : p.MiningRateKgPerS > 0 || p.RefiningRateKgPerS > 0 || p.FabricationRateKgPerS > 0 || p.ConverterKW > 0 || p.EjectionRateKgPerS > 0
+        : p.Id == "paint_bay" || p.MiningRateKgPerS > 0 || p.RefiningRateKgPerS > 0 || p.FabricationRateKgPerS > 0 || p.ConverterKW > 0 || p.EjectionRateKgPerS > 0
           || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 ? "Industry"
         : "Structure";
 

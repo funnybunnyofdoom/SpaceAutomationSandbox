@@ -45,6 +45,9 @@ public partial class BlueprintEditorView
         _mirrorH = Tool(bar, "mirror_h", "Mirror left to right while drawing", InputActions.EditMirror, () => ToggleMirror(true), toggle: true);
         _mirrorV = Tool(bar, "mirror_v", "Mirror front to back while drawing", InputActions.EditMirrorFront, () => ToggleMirror(false), toggle: true);
         Tool(bar, "upgrade", "Upgrade every part (or the selected ones) to the best tier you have researched", null, UpgradeTiers); // #141
+        var paint = new Button { Text = "Paint", FocusMode = FocusModeEnum.None, TooltipText = "Paint the hull: brushes, lines, shapes, fills and swatches (#152). A shipyard with a Paint Bay builds it painted." };
+        paint.Pressed += OpenPainter;
+        bar.AddChild(paint);
 
         _everyones = bar.GetChildCount();
         foreach (var (tool, icon, name, action) in Tools) _toolButtons.Add(Tool(_toolbar, icon, name, action, () => SetTool(tool), toggle: true));
@@ -225,6 +228,34 @@ public partial class BlueprintEditorView
         }
         if (_replaceWith.ItemCount == 0) { _replaceWith.AddItem("Nothing to replace with the chosen part"); _replaceWith.SetItemDisabled(0, true); }
         string Name(string id) => _catalog.TryGet(id, out var p) ? p!.Name : id;
+    }
+
+    private HullPainter? _painter;
+
+    /// <summary>Dev (<c>--open-painter</c>): the painter on the design being edited.</summary>
+    public void OpenPainterNow(bool demo = false)
+    {
+        OpenPainter();
+        if (demo) _painter?.Demo();
+    }
+
+    /// <summary>The hull painter over the editor (#152); its paint comes back as one undo step.</summary>
+    private void OpenPainter()
+    {
+        if (_model.IsLocked) { SetStatus(_model.LockedReason!, WarningColor); return; }
+        if (_model.Cells.Count == 0) { SetStatus("Place some parts first: paint goes on parts.", WarningColor); return; }
+        if (_painter is null)
+        {
+            _painter = new HullPainter();
+            AddChild(_painter);
+            _painter.Closed += () =>
+            {
+                _grid.Redraw();
+                Refresh();
+                SetStatus(_model.Paint.IsEmpty ? "No paint." : $"{_model.Paint.Cells.Count} cells painted. Save the design to keep it (Ctrl+S).");
+            };
+        }
+        _painter.Open(_model);
     }
 
     private void UpgradeTiers()
