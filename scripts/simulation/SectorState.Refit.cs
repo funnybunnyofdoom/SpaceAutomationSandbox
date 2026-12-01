@@ -174,7 +174,10 @@ public sealed partial class SectorState
         if (YardOrderBlocker(yard, craft) is { } blocked) return new(false, blocked);
         target = CarryFinish(target, craft.IntactDesign ?? craft.Design); // parts that stay keep their paint (#152)
         var parts = Parts!;
-        if (craft.IsLanded) return new(false, $"{craft.Name} is landed: refits are done in space.");
+        // A building on the ground (#170): refitted where it stands by a yard within reach, but it must keep what holds it down.
+        // A landed ship lifts off for a refit in space, as before.
+        if (craft.IsLanded && craft.Stats.TotalThrustN > 0 && !craft.IsAnchored) return new(false, $"{craft.Name} is landed: refits are done in space.");
+        if (craft.IsLanded && craft.IsAnchored && !target.ComputeStats(parts).CanAnchor) return new(false, $"{target.Name} has no foundation or anchor clamp: {craft.Name} must keep one to stay anchored.");
         var role = (craft.IntactDesign ?? craft.Design).SuggestedRole(parts);
         if (target.SuggestedRole(parts) != role) return new(false, $"{target.Name} is a {target.SuggestedRole(parts).ToString().ToLowerInvariant()}, {craft.Name} a {role.ToString().ToLowerInvariant()}.");
         var errors = target.Validate(parts, role);
@@ -474,6 +477,7 @@ public sealed partial class SectorState
     private void ReplaceDesign(CraftState craft, ShipDesign design)
     {
         var oldStats = craft.Shape;
+        var landedOn = craft.Position - craft.LandedOffset; // where the body is as the craft stands now (bodies may have moved on this tick already)
         craft.Design = design;
         craft.Stats = design.ComputeStats(Parts!, craft.HealthList);
         var shift = new Vector2D((craft.Stats.CenterOfMassX - oldStats.CenterOfMassX) * ShipDesign.CellSizeM,
@@ -481,6 +485,13 @@ public sealed partial class SectorState
         var (sin, cos) = Math.SinCos(craft.HeadingRad);
         craft.Position += new Vector2D(shift.X * cos - shift.Y * sin, shift.X * sin + shift.Y * cos);
         craft.StoredEnergyKJ = Math.Min(craft.StoredEnergyKJ, craft.Stats.EnergyCapacityKJ);
+        if (craft.IsLanded && _byId.TryGetValue(craft.LandedOnBodyId, out var ground)) // a building refitted where it stands (#170): it rests on the surface again
+        {
+            var bodyPos = landedOn;
+            var settled = SettleOnSurface(craft, craft.Position, bodyPos, ground.RadiusM);
+            craft.Position = craft.PreviousPosition = settled;
+            craft.LandedOffset = settled - bodyPos;
+        }
         if (!craft.Stats.DockingPorts.SequenceEqual(oldStats.DockingPorts))
             foreach (var ship in _crafts.Where(s => s.DockedToCraftId == craft.Id).ToList())
                 ship.DockedToCraftId = CraftId.None;

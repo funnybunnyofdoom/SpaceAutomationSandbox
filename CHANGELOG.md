@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The blueprint editor's parts list is sorted by type: structure, propulsion, power, storage, industry, crew and life, weapons, stations and gates, with each part's Mk1 to Mk4 side by side. A selector beside the search sorts by Mk level instead (every Mk1, then Mk2, Mk3, Mk4).
+- Buildings can be refitted where they stand, on the ground too, by any shipyard within 500 m (a lander with a fabricator will do). An anchored building must keep a foundation or anchor clamp.
 - A stardate at the right of the Messages heading: years since the game began, to three decimals (Stardate 0.340). A year is one trip of Home around its star. Its tooltip gives the year, day and time and how long a year is.
 - Each new world has its own year: the seed picks how long Home takes to go around its star, from 20 to 120 hours of game time (set the range under Advanced on the New Game screen). The home system's planets move faster or slower to match. The New Game screen shows the year for the seed. Older saves keep their 87-hour year.
 - Programs can have choices (up to four): a station, body or material named in the program, such as "Destination" or "Cargo", that you pick each time you give the program to a ship. Steps and tests can use a choice instead of a fixed target, so one "Fly to X, unload Y" program serves any route. Each choice starts as what the ship picked before, or as its current target if that fits.

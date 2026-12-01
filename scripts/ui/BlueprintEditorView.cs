@@ -54,7 +54,7 @@ public partial class BlueprintEditorView : Control
         _currentShipDesign = currentShipDesign;
         _model = new BlueprintEditor(catalog);
         _soundCount = 0;
-        _palette = catalog.Parts.ToList(); // the order of data/parts/parts.json
+        _palette = PartOrder.Sorted(catalog.Parts, PartOrder.ByType); // by type, each part's tiers together (#156)
         _selectedPart = _palette.FirstOrDefault()?.Id;
         Build();
     }
@@ -121,16 +121,23 @@ public partial class BlueprintEditorView : Control
             button.Pressed += () => { _category = name; FilterPalette(); };
             categories.AddChild(button);
         }
-        _search = new LineEdit { PlaceholderText = "Search parts", ClearButtonEnabled = true };
+        _search = new LineEdit { PlaceholderText = "Search parts", ClearButtonEnabled = true, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _search.TextChanged += _ => FilterPalette();
         _search.TextSubmitted += _ => _search.ReleaseFocus();
-        _partsBox.AddChild(_search);
+        var searchRow = new HBoxContainer();
+        searchRow.AddChild(_search);
+        var sort = new OptionButton { FocusMode = FocusModeEnum.None, TooltipText = "By type: each kind of part together, its Mk1 to Mk4 side by side.\nBy Mk level: every Mk1 part, then Mk2, Mk3 and Mk4." };
+        sort.AddItem("By type");
+        sort.AddItem("By Mk");
+        sort.ItemSelected += i => SortPalette(i == 0 ? PartOrder.ByType : PartOrder.ByTier); // #156
+        searchRow.AddChild(sort);
+        _partsBox.AddChild(searchRow);
         var paletteScroll = new ScrollContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled,
         };
         _partsBox.AddChild(paletteScroll);
-        var paletteList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var paletteList = _paletteList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         paletteList.AddThemeConstantOverride("separation", 2);
         paletteScroll.AddChild(paletteList);
         var group = new ButtonGroup();
@@ -301,6 +308,25 @@ public partial class BlueprintEditorView : Control
         var back = GetGlobalTransform().AffineInverse();
         _card.Show(part, _catalog.Materials, LockedBy(id), new Rect2(back * area.Position, area.Size / GetGlobalTransform().Scale),
             where == _grid ? _grid.ProblemAtPointer : null, PartTiers.Previous(_catalog, id));
+    }
+
+    private VBoxContainer _paletteList = null!;
+
+    /// <summary>Puts the palette in another order (#156); the number keys follow it.</summary>
+    private void SortPalette(PartOrder.Mode mode)
+    {
+        var buttons = _palette.Select((p, i) => (p.Id, Button: _paletteButtons[i])).ToDictionary(x => x.Id, x => x.Button);
+        var order = PartOrder.Sorted(_catalog.Parts, mode); // from the file's order each time, so switching back is the same
+        _palette.Clear();
+        _palette.AddRange(order);
+        _paletteButtons.Clear();
+        for (var i = 0; i < order.Count; i++)
+        {
+            var button = buttons[order[i].Id];
+            _paletteButtons.Add(button);
+            _paletteList.MoveChild(button, i);
+        }
+        FilterPalette();
     }
 
     /// <summary>Shows the parts of the category that match the search, with the keys that pick them.</summary>
