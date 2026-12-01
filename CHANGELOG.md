@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Moving worlds between parents: a rock or moon with mass drivers can be moved to orbit another planet or gas giant in its star system (Megastructures panel, Move a world, Round). It eases smoothly from its old orbit to the new one, with everything on it and round it. The planner checks the whole path and names anything it would pass near. Without power it stays round whichever world it's nearer.
 - Teleporters (late research: Teleportation, after Superconductors): with one on either craft, the cargo panel moves cargo, crew and kits to and from your craft in reach without docking. Mk1 reaches 1 km, Mk2 5 km, Mk3 15 km and Mk4 50 km. Each move takes stored energy by mass and distance; higher tiers cost more for the same move, and where both craft have one, the cheaper is used.
 - Eject cargo: a button in the cargo panel (and an Eject cargo program step, for everything or one material) leaves your stock, all but fuel, in a cargo pod beside you. A kit aboard with room enough is used for the pod; otherwise it's built on the spot from your own metal, electronics and composites, just big enough. It's set down beside you when landed, or put on a free orbit lane outside you near a body, so it can't hit you. Dock with it to take the cargo back.
 - Right-clicking one of your ships or stations, in flight or on the map, offers Take control of it, as the fleet list's Fly does.

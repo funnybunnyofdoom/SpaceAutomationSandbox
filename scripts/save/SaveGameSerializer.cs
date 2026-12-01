@@ -630,6 +630,8 @@ public static class SaveGameSerializer
             foreach (var m in dto.BodyMoves ?? new List<BodyMoveDto>()) // #127
             {
                 if (sector.Bodies.All(b => b.Id.Value != m.BodyId) || m.EndTick <= m.StartTick || m.ThrownKg < 0 || m.ThrownKg > m.ReactionKg) throw new FormatException($"A move of body {m.BodyId} is invalid.");
+                if (sector.Bodies.First(b => b.Id.Value == m.BodyId).Orbit?.Move is { IsTransfer: true } transfer && sector.Bodies.All(b => b.Id != transfer.FromParent))
+                    throw new FormatException($"Body {m.BodyId} moves from a world that isn't there."); // #131
                 sector.RestoreMove(new BodyId(m.BodyId), new BodyMove(m.StartTick, m.EndTick, m.ReactionKg, m.ThrownKg));
             }
             foreach (var m in dto.Megastructures ?? new List<MegaDto>()) // #126; its kind or hub may be gone since: it waits
@@ -924,14 +926,14 @@ public static class SaveGameSerializer
 
     private static OrbitDto OrbitToDto(CircularOrbit o) =>
         new() { ParentId = o.Parent.Value, RadiusM = o.RadiusM, PeriodS = o.PeriodS, PhaseAtZeroRad = o.PhaseAtZeroRad, Eccentricity = o.Eccentricity, PeriapsisRad = o.PeriapsisRad,
-            Move = o.Move is { } m ? new MoveDto { StartS = m.StartS, EndS = m.EndS, FromRadiusM = m.FromRadiusM, FromPeriodS = m.FromPeriodS, FromPhaseRad = m.FromPhaseRad } : null };
+            Move = o.Move is { } m ? new MoveDto { StartS = m.StartS, EndS = m.EndS, FromRadiusM = m.FromRadiusM, FromPeriodS = m.FromPeriodS, FromPhaseRad = m.FromPhaseRad, FromParentId = m.FromParent.Value } : null };
 
     private static CircularOrbit OrbitFromDto(OrbitDto o) =>
         o.Eccentricity is >= 0 and < 0.99 && double.IsFinite(o.PeriapsisRad)
             ? new(new BodyId(o.ParentId), o.RadiusM, o.PeriodS, o.PhaseAtZeroRad)
             {
                 Eccentricity = o.Eccentricity, PeriapsisRad = o.PeriapsisRad,
-                Move = o.Move is { } m ? (m.EndS > m.StartS && m.FromRadiusM > 0 && m.FromPeriodS > 0 ? new OrbitMove(m.StartS, m.EndS, m.FromRadiusM, m.FromPeriodS, m.FromPhaseRad) : throw new FormatException("A move is invalid.")) : null,
+                Move = o.Move is { } m ? (m.EndS > m.StartS && m.FromRadiusM > 0 && m.FromPeriodS > 0 ? new OrbitMove(m.StartS, m.EndS, m.FromRadiusM, m.FromPeriodS, m.FromPhaseRad) { FromParent = new BodyId(m.FromParentId) } : throw new FormatException("A move is invalid.")) : null,
             }
             : throw new FormatException("An orbit is invalid.");
 
@@ -1272,6 +1274,10 @@ public static class SaveGameSerializer
         public double FromRadiusM { get; set; }
         public double FromPeriodS { get; set; }
         public double FromPhaseRad { get; set; }
+
+        /// <summary>#131: a move to another parent, from this one; none for a move round the same parent. No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint FromParentId { get; set; }
     }
 
     private sealed class BodyMoveDto

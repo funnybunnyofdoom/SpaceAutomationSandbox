@@ -77,8 +77,8 @@ public partial class Main
         }
         foreach (var (id, _) in _sector.Moves)
             if (_sector.Exists(new TargetRef(CraftId.None, id)) && _sector.GetBody(id).Orbit is { } orbit) Ring(orbit.Parent, orbit.RadiusM, new Color(MegaColor, 0.8f));
-        if (_megaPanel?.Planned is { } plan && _sector.Exists(new TargetRef(CraftId.None, plan.Body)) && _sector.GetBody(plan.Body).Orbit is { } now && !_sector.Moves.ContainsKey(plan.Body))
-            Ring(now.Parent, plan.RadiusM, new Color(Palette.Warning, 0.7f));
+        if (_megaPanel?.Planned is { } plan && _sector.Exists(new TargetRef(CraftId.None, plan.Body)) && _sector.GetBody(plan.Body).Orbit is not null && !_sector.Moves.ContainsKey(plan.Body))
+            Ring(plan.Parent, plan.RadiusM, new Color(Palette.Warning, 0.7f)); // round another world too (#131)
     }
 
     /// <summary>Dev/test hook <c>--open-mega</c>: everything researched, a ring and an elevator founded at Home's neighbours, partly built, and the panel open.</summary>
@@ -111,5 +111,6 @@ public partial class Main
         }
         _sector.SetTarget(_player.Id, rock.Id);
         _megaPanel?.Open();
+        if (OS.GetCmdlineUserArgs().FirstOrDefault(a => a.StartsWith("--mega-round=")) is { } round) _megaPanel?.PickRound(round["--mega-round=".Length..]); // dev (#131)
     }
 }

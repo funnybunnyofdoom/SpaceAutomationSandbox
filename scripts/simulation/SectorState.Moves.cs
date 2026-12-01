@@ -62,12 +62,13 @@ public sealed partial class SectorState
     /// <summary>The body's speed on a circle of this radius, by its own orbit's speed and Kepler's law (as the game sets orbits' periods).</summary>
     private static double OrbitSpeed(CircularOrbit orbit, double radiusM) => 2 * Math.PI * orbit.RadiusM / orbit.PeriodS * Math.Sqrt(orbit.RadiusM / radiusM);
 
-    /// <summary>What moving a body to a new orbit radius would take, and what stands in the way.</summary>
-    public MovePlan PlanMove(BodyId bodyId, double radiusM)
+    /// <summary>What moving a body to a new orbit radius would take, and what stands in the way; round <paramref name="toParent"/> if given (#131).</summary>
+    public MovePlan PlanMove(BodyId bodyId, double radiusM, BodyId toParent = default)
     {
         var problems = new List<string>();
         var body = GetBody(bodyId);
         if (body.Orbit is not { } orbit || !_byId.TryGetValue(orbit.Parent, out var parent) || body.Kind == BodyKind.Star) return new(0, 0, 0, 0, 0, 0, new[] { "It doesn't orbit anything that can be changed." });
+        if (!toParent.IsNone && toParent != orbit.Parent) return PlanTransfer(body, orbit, toParent, radiusM);
         if (!IsTechUnlocked("planetary_engineering")) problems.Add("Research Planetary engineering first.");
         if (_moves.ContainsKey(bodyId)) problems.Add("It's moving already.");
         if (orbit.Eccentricity > 0 || orbit.Move is not null && !_moves.ContainsKey(bodyId) && orbit.Move.EndS > TimeS) problems.Add("Its orbit can't be changed.");
@@ -99,8 +100,9 @@ public sealed partial class SectorState
     }
 
     /// <summary>Starts a move: its orbit becomes the move, and rock begins to leave it.</summary>
-    public ActionResult StartMove(BodyId bodyId, double radiusM)
+    public ActionResult StartMove(BodyId bodyId, double radiusM, BodyId toParent = default)
     {
+        if (!toParent.IsNone && GetBody(bodyId).Orbit is { } current && toParent != current.Parent) return StartTransfer(GetBody(bodyId), toParent, radiusM); // #131
         var plan = PlanMove(bodyId, radiusM);
         if (!plan.CanStart) return new(false, plan.Problems[0]);
         var body = GetBody(bodyId);
@@ -135,6 +137,7 @@ public sealed partial class SectorState
         foreach (var (id, move) in _moves.ToList())
         {
             if (!_byId.TryGetValue(id, out var body)) { _moves.Remove(id); continue; }
+            if (body.Orbit?.Move is { IsTransfer: true } transfer && !_byId.ContainsKey(transfer.FromParent)) { Stall(body, move); continue; } // its old world is gone (#131)
             if (Tick < move.StartTick) continue;
             if (Tick >= move.EndTick) { Finish(body, move, move.ReactionKg - move.ThrownKg); continue; }
             var (_, _, kw, drivers) = DriversOn(body);
@@ -161,14 +164,14 @@ public sealed partial class SectorState
         body.Orbit = body.Orbit!.Settled();
         ResetMotionCache();
         _moves.Remove(body.Id);
-        AddEvent($"{body.Name} is in its new orbit.", EventKind.Milestone, TargetRef.Of(body));
+        AddEvent($"{body.Name} is in its new orbit{(body.Orbit.Parent != BodyId.None ? $", round {GetBody(body.Orbit.Parent).Name}" : "")}.", EventKind.Milestone, TargetRef.Of(body));
         ReachMilestone("moved_world");
     }
 
     /// <summary>Its drivers lost power: it stays on a circular orbit where it is.</summary>
     private void Stall(CelestialBodyState body, BodyMove move)
     {
-        body.Orbit = body.Orbit!.StoppedAt(TimeS);
+        body.Orbit = body.Orbit!.Move is { IsTransfer: true } ? StoppedTransfer(body.Orbit) : body.Orbit.StoppedAt(TimeS); // #131: round the nearer world
         ResetMotionCache();
         _moves.Remove(body.Id);
         AddEvent($"{body.Name}'s move stalled: its mass drivers have no power. It stays where it is.", EventKind.Danger, TargetRef.Of(body));

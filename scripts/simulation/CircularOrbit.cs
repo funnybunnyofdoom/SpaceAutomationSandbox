@@ -12,6 +12,20 @@ namespace SpaceAutomationSandbox.Simulation;
 public sealed record OrbitMove(double StartS, double EndS, double FromRadiusM, double FromPeriodS, double FromPhaseRad)
 {
     public double Seconds => EndS - StartS;
+
+    /// <summary>A move to another parent (#131): the parent of the old circle; none for a move round the same parent.</summary>
+    public BodyId FromParent { get; init; }
+
+    public bool IsTransfer => !FromParent.IsNone;
+
+    /// <summary>How far through, smoothly: 0 before the start, 1 after the end, and its rate of change.</summary>
+    public (double Share, double Rate) Smooth(double timeS)
+    {
+        if (timeS <= StartS) return (0, 0);
+        if (timeS >= EndS) return (1, 0);
+        var u = (timeS - StartS) / Seconds;
+        return (u * u * (3 - 2 * u), 6 * u * (1 - u) / Seconds);
+    }
 }
 
 public sealed record CircularOrbit(BodyId Parent, double RadiusM, double PeriodS, double PhaseAtZeroRad)
@@ -30,6 +44,51 @@ public sealed record CircularOrbit(BodyId Parent, double RadiusM, double PeriodS
         var (w0, w1) = (2 * Math.PI / from.PeriodS, 2 * Math.PI / period);
         var endAngle = from.PhaseAtZeroRad + w0 * endS + (w1 - w0) * move.Seconds * 0.5;
         return new CircularOrbit(from.Parent, radiusM, period, endAngle - w1 * endS) { Move = move };
+    }
+
+    /// <summary>
+    /// A move to a circle round another parent (#131), between two times, arriving at <paramref name="arriveAngleRad"/> from the new parent. During it
+    /// the body eases from its old circle (round the old parent) to the new one: this orbit's offset is the blend of the two circles' offsets, and
+    /// the sector adds the old parent's offset from the new one, fading as the move goes (<see cref="FromParentWeight"/>). A pure function of time.
+    /// </summary>
+    public static CircularOrbit Transfer(CircularOrbit from, double startS, double endS, BodyId toParent, double radiusM, double periodS, double arriveAngleRad)
+    {
+        var move = new OrbitMove(startS, endS, from.RadiusM, from.PeriodS, from.PhaseAtZeroRad) { FromParent = from.Parent };
+        return new CircularOrbit(toParent, radiusM, periodS, arriveAngleRad - 2 * Math.PI * endS / periodS) { Move = move };
+    }
+
+    /// <summary>For a move to another parent: how much of the old parent's offset from the new one to add (1 before, 0 after), and its rate.</summary>
+    public (double Weight, double Rate) FromParentWeight(double timeS)
+    {
+        if (Move is not { IsTransfer: true } m) return (0, 0);
+        var (share, rate) = m.Smooth(timeS);
+        return (1 - share, -rate);
+    }
+
+    private Vector2D OldOffset(double timeS)
+    {
+        var a = Move!.FromPhaseRad + 2.0 * Math.PI * (timeS / Move.FromPeriodS);
+        return new Vector2D(Math.Cos(a) * Move.FromRadiusM, Math.Sin(a) * Move.FromRadiusM);
+    }
+
+    private Vector2D OldVelocity(double timeS)
+    {
+        var w = 2.0 * Math.PI / Move!.FromPeriodS;
+        var a = Move.FromPhaseRad + w * timeS;
+        return new Vector2D(-Math.Sin(a) * Move.FromRadiusM * w, Math.Cos(a) * Move.FromRadiusM * w);
+    }
+
+    private Vector2D NewOffset(double timeS)
+    {
+        var a = PhaseAtZeroRad + 2.0 * Math.PI * (timeS / PeriodS);
+        return new Vector2D(Math.Cos(a) * RadiusM, Math.Sin(a) * RadiusM);
+    }
+
+    private Vector2D NewVelocity(double timeS)
+    {
+        var w = 2.0 * Math.PI / PeriodS;
+        var a = PhaseAtZeroRad + w * timeS;
+        return new Vector2D(-Math.Sin(a) * RadiusM * w, Math.Cos(a) * RadiusM * w);
     }
 
     /// <summary>The move done: just the new circle.</summary>
@@ -91,6 +150,11 @@ public sealed record CircularOrbit(BodyId Parent, double RadiusM, double PeriodS
             case 0:
                 var a0 = Move!.FromPhaseRad + 2.0 * Math.PI * (timeS / Move.FromPeriodS);
                 return new Vector2D(Math.Cos(a0) * Move.FromRadiusM, Math.Sin(a0) * Move.FromRadiusM);
+            case 1 when Move!.IsTransfer:
+            {
+                var (s, _) = Move.Smooth(timeS);
+                return OldOffset(timeS) * (1 - s) + NewOffset(timeS) * s;
+            }
             case 1:
                 var (r, a, _, _) = Blend(timeS);
                 return new Vector2D(Math.Cos(a) * r, Math.Sin(a) * r);
@@ -109,6 +173,11 @@ public sealed record CircularOrbit(BodyId Parent, double RadiusM, double PeriodS
                 var w = 2.0 * Math.PI / Move!.FromPeriodS;
                 var a0 = Move.FromPhaseRad + w * timeS;
                 return new Vector2D(-Math.Sin(a0) * Move.FromRadiusM * w, Math.Cos(a0) * Move.FromRadiusM * w);
+            case 1 when Move!.IsTransfer:
+            {
+                var (s, rate) = Move.Smooth(timeS);
+                return OldVelocity(timeS) * (1 - s) + NewVelocity(timeS) * s + (NewOffset(timeS) - OldOffset(timeS)) * rate;
+            }
             case 1:
                 var (r, a, dr, da) = Blend(timeS);
                 var (sin, cos) = Math.SinCos(a);

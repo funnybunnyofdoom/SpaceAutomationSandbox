@@ -22,9 +22,14 @@ public partial class MegaPanel : PanelContainer
     private readonly InfoList _plan = new();
     private readonly Button _start = new() { Text = "Start the move", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
     private BodyId _moving = BodyId.None;
+    private readonly OptionButton _round = new() { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "What it will orbit: where it is, or another planet or gas giant in this system (#131)" };
+    private readonly List<BodyId> _roundIds = new();
 
-    /// <summary>Where a move would take the body (#127): its new orbit radius, or null when no move is planned in the panel.</summary>
-    public (BodyId Body, double RadiusM)? Planned => Visible && !_moving.IsNone ? (_moving, _radius.Value * 1000) : null;
+    /// <summary>The world the planned orbit goes round (#131).</summary>
+    private BodyId RoundId => _round.Selected >= 0 && _round.Selected < _roundIds.Count ? _roundIds[_round.Selected] : BodyId.None;
+
+    /// <summary>Where a move would take the body (#127, #131): the world its new orbit goes round and the radius, or null when no move is planned.</summary>
+    public (BodyId Body, BodyId Parent, double RadiusM)? Planned => Visible && !_moving.IsNone && !RoundId.IsNone ? (_moving, RoundId, _radius.Value * 1000) : null;
     private readonly List<Action> _live = new();
     private string _key = "";
     private double _sinceRefresh;
@@ -58,7 +63,12 @@ public partial class MegaPanel : PanelContainer
         var row = new HBoxContainer();
         row.AddChild(new Label { Text = "New orbit radius" });
         row.AddChild(_radius);
+        var roundRow = new HBoxContainer();
+        roundRow.AddChild(new Label { Text = "Round" });
+        roundRow.AddChild(_round);
+        _round.ItemSelected += _ => ShowPlan();
         _move.AddChild(UiTheme.Header("Move a world"));
+        _move.AddChild(roundRow);
         _move.AddChild(row);
         _move.AddChild(_plan);
         _move.AddChild(_start);
@@ -66,9 +76,20 @@ public partial class MegaPanel : PanelContainer
         _start.Pressed += () =>
         {
             if (_moving.IsNone) return;
-            Acted?.Invoke(_sector().StartMove(_moving, _radius.Value * 1000));
+            Acted?.Invoke(_sector().StartMove(_moving, _radius.Value * 1000, RoundId));
             ShowPlan();
         };
+    }
+
+    /// <summary>Dev: plans the move round the named world (#131), if it's one of the choices.</summary>
+    public void PickRound(string name)
+    {
+        var sector = _sector();
+        var index = _roundIds.FindIndex(id => sector.GetBody(id).Name == name);
+        if (index < 0) return;
+        _round.Select(index);
+        _radius.SetValueNoSignal(Math.Round(sector.GetBody(_roundIds[index]).RadiusM * 3 / 1000));
+        ShowPlan();
     }
 
     public MegaPanel() : this(() => new SectorState(0), () => null, new MaterialCatalog(Array.Empty<MaterialDefinition>())) { }
@@ -110,14 +131,22 @@ public partial class MegaPanel : PanelContainer
         if (body is null || body.Orbit is not { } orbit || body.Kind == BodyKind.Star || !sector.Exists(new TargetRef(CraftId.None, orbit.Parent)))
         {
             _moving = BodyId.None;
-            _plan.Set(new[] { new HudRow("planet", "Target a rock, moon or planet to plan moving it to a new orbit round what it orbits.", Severity.Muted) });
-            _radius.Visible = _start.Visible = false;
+            _plan.Set(new[] { new HudRow("planet", "Target a rock, moon or planet to plan moving it to a new orbit round what it orbits, or (rocks and moons) round another world in its system.", Severity.Muted) });
+            _radius.Visible = _start.Visible = _round.Visible = false;
             return;
         }
-        _radius.Visible = _start.Visible = true;
+        _radius.Visible = _start.Visible = _round.Visible = true;
         if (_moving != body.Id)
         {
             _moving = body.Id;
+            _round.Clear();
+            _roundIds.Clear();
+            foreach (var world in new[] { sector.GetBody(orbit.Parent) }.Concat(sector.TransferTargets(body.Id)))
+            {
+                _round.AddItem(world.Id == orbit.Parent ? $"{world.Name} (where it is)" : world.Name);
+                _roundIds.Add(world.Id);
+            }
+            _round.Select(0);
             _radius.SetValueNoSignal(Math.Round((orbit.Move is null ? orbit.RadiusM : orbit.RadiusM) / 1000 * 0.8));
         }
         ShowPlan();
@@ -139,7 +168,7 @@ public partial class MegaPanel : PanelContainer
             _start.Disabled = true;
             return;
         }
-        var plan = sector.PlanMove(_moving, _radius.Value * 1000);
+        var plan = sector.PlanMove(_moving, _radius.Value * 1000, RoundId);
         rows.Add(new HudRow("speed", $"{plan.DeltaVMps:0.0} m/s of change: {plan.ReactionKg / 1000.0:N0} t of its rock thrown", Severity.Normal, Tip: $"Mass drivers throw rock at {SectorState.DriverExhaustMps / 1000:0} km/s"));
         rows.Add(new HudRow("power", plan.Drivers > 0 ? $"{plan.Drivers} mass drivers: {plan.ThrowKgPerS / 1000:0.#} t/s, {plan.PowerKW / 1000:0} MW while it moves" : "No mass drivers anchored on it", plan.Drivers > 0 ? Severity.Normal : Severity.Warning));
         if (!double.IsInfinity(plan.Seconds)) rows.Add(new HudRow("clock", $"{plan.Seconds / 3600:0.0} h to get there"));

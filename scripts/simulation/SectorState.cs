@@ -130,6 +130,15 @@ public sealed partial class SectorState
             Fill(slot, parent);
             position = slot.Position[parent] + orbit.OffsetAt(slot.TimeS);
             velocity = slot.Velocity[parent] + orbit.VelocityAt(slot.TimeS);
+            // Moving to another parent (#131): the old parent's offset from the new one, fading as the move goes.
+            if (orbit.Move is { IsTransfer: true } move && orbit.FromParentWeight(slot.TimeS) is var (weight, rate) && (weight > 0 || rate != 0)
+                && _bodyIndex.TryGetValue(move.FromParent, out var from))
+            {
+                Fill(slot, from);
+                var gap = slot.Position[from] - slot.Position[parent];
+                position += gap * weight;
+                velocity += (slot.Velocity[from] - slot.Velocity[parent]) * weight + gap * rate;
+            }
         }
         slot.Position[index] = position;
         slot.Velocity[index] = velocity;
