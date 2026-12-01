@@ -25,6 +25,7 @@ public sealed class PointTests
     {
         var options = new WorldOptions();
         options[WorldOptions.PointsOfInterest] = amount;
+        TestData.OldYear(options); // the world these tests were tuned in
         return options;
     }
 

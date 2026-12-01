@@ -17,6 +17,7 @@ public sealed class HazardTests
     {
         var options = new WorldOptions();
         foreach (var kind in Enum.GetValues<HazardKind>()) options[SectorState.OptionOf(kind)] = amount;
+        TestData.OldYear(options); // the world these tests were tuned in
         var game = NewGame.Create(7, Catalog, TestData.StarterShip(), TestData.StarterShipyard(), options: options);
         return (game.Sector, game.Sector.GetCraft(game.PlayerCraftId), game.Sector.GetCraft(game.ShipyardId));
     }

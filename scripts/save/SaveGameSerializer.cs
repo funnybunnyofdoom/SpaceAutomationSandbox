@@ -83,6 +83,7 @@ public static class SaveGameSerializer
                 NextCraftId = sector.NextCraftId,
                 NextBodyId = sector.NextBodyId,
                 DiscoveredKg = sector.DiscoveredKg,
+                YearS = sector.SavedYearS, // #155
                 ResearchPoints = sector.ResearchPoints,
                 UnlockedTech = sector.UnlockedTech.Count > 0 ? sector.UnlockedTech.ToList() : null,
                 ResearchAllUnlocked = sector.ResearchAllUnlocked,
@@ -563,6 +564,8 @@ public static class SaveGameSerializer
             if (dto.NextBodyId > 0) sector.RestoreNextBodyId(dto.NextBodyId);
             if (dto.DiscoveredKg < 0) throw new FormatException("Negative discovered mass.");
             sector.RestoreDiscovered(dto.DiscoveredKg);
+            if (!double.IsFinite(dto.YearS) || dto.YearS < 0) throw new FormatException("The year's length is invalid.");
+            if (dto.YearS > 0) sector.YearS = dto.YearS; // #155
             if (!(dto.ResearchPoints >= 0)) throw new FormatException("Negative research points.");
             sector.RestoreResearch(dto.ResearchPoints, dto.UnlockedTech ?? new List<string>(), dto.ResearchAllUnlocked);
             // Civilizations, laws and the event log (#36), all optional.
@@ -979,6 +982,10 @@ public static class SaveGameSerializer
         /// <summary>v18: mineable mass of the star systems generated since the start (keeps the mass ledger balanced).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long DiscoveredKg { get; set; }
+
+        /// <summary>#155: the game's year, set when it began; left out (0) for the year older games had.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double YearS { get; set; }
 
         /// <summary>v19: research points to spend, techs researched, and (older saves) everything open.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

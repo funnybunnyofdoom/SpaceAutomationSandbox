@@ -49,8 +49,24 @@ public static class SectorGenerator
     public const string StarName = "Star";
     public const string HomeName = "Home";
 
-    public static SectorState Generate(ulong seed)
+    /// <summary>A year (one trip of Home round its star) in games made before year lengths varied (#155): about 87 hours.</summary>
+    public static readonly double LegacyYearS = 2 * Math.PI * HomeOrbitRadiusM / 10;
+
+    /// <summary>
+    /// The year a seed gives, within a range of hours (#155; the creator's choice: 20 to 120 by default, set in Advanced). Its own stream
+    /// of the seed, so the rest of the world is drawn as before.
+    /// </summary>
+    public static double YearLengthS(ulong seed, double minHours, double maxHours)
     {
+        var (lo, hi) = minHours <= maxHours ? (minHours, maxHours) : (maxHours, minHours);
+        return (lo + (hi - lo) * new DeterministicRandom(seed ^ 0xA0761D6478BD642FUL).NextDouble()) * 3600;
+    }
+
+    /// <param name="yearS">How long Home takes round its star (#155): the home system's orbits are all as much faster or slower, as round a
+    /// lighter or heavier star. Null: as in games made before, <see cref="LegacyYearS"/>.</param>
+    public static SectorState Generate(ulong seed, double? yearS = null)
+    {
+        var speed = yearS is { } year && year > 0 ? LegacyYearS / year : 1;
         var rng = new DeterministicRandom(seed);                       // home neighbourhood, same draws as before
         var system = new DeterministicRandom(seed ^ 0x5DEECE66DUL);    // everything added by #53
         var sector = new SectorState(seed);
@@ -63,7 +79,7 @@ public static class SectorGenerator
         var homePhase = system.Range(0, 2 * Math.PI);
         var planetRadiusM = rng.Range(5_000, 7_000);
         var home = Body(sector, HomeName, BodyKind.Planet, planetRadiusM, PlanetDensityKgPerM3, false,
-            AroundStar(star.Id, HomeOrbitRadiusM, homePhase));
+            AroundStar(star.Id, HomeOrbitRadiusM, homePhase, speed));
 
         var asteroidRadiusM = rng.Range(500, 900);
         var rock1Orbit = new CircularOrbit(
@@ -90,7 +106,7 @@ public static class SectorGenerator
 
         // The rest of the system orbits the star.
         Body(sector, "Cinder", BodyKind.Planet, system.Range(3_000, 4_000), PlanetDensityKgPerM3, true,
-            AroundStar(star.Id, system.Range(240_000, 260_000), homePhase + system.Range(-0.3, 0.3)),
+            AroundStar(star.Id, system.Range(240_000, 260_000), homePhase + system.Range(-0.3, 0.3), speed),
             new Dictionary<string, long> { ["iron_ore"] = 2_000_000, ["copper_ore"] = 1_000_000, ["uranium_ore"] = UraniumAtHomeKg }); // rare: only here at home (#79)
 
         for (var i = 1; i <= BeltAsteroidCount; i++)
@@ -100,20 +116,21 @@ public static class SectorGenerator
             // Evenly spread around the belt with some jitter, so the rocks never overlap.
             var orbit = new CircularOrbit(star.Id, system.Range(750_000, 850_000), 0, 2 * Math.PI * (i - 1) / BeltAsteroidCount + system.Range(0, 0.3));
             Body(sector, $"Belt-{i}", BodyKind.Asteroid, system.Range(200, 500), AsteroidDensityKgPerM3, true,
-                orbit with { PeriodS = SlowPeriod(orbit.RadiusM) }, deposits);
+                orbit with { PeriodS = SlowPeriod(orbit.RadiusM, speed) }, deposits);
         }
 
         var giant = Body(sector, "Giant", BodyKind.GasGiant, system.Range(9_000, 11_000), GasGiantDensityKgPerM3, false,
-            AroundStar(star.Id, system.Range(1_080_000, 1_120_000), homePhase + system.Range(-0.15, 0.15)));
+            AroundStar(star.Id, system.Range(1_080_000, 1_120_000), homePhase + system.Range(-0.15, 0.15), speed));
         AddBody(sector, system, giant.Id, "Giant-a", BodyKind.Moon, MoonDensityKgPerM3, 900, 1_200, 25_000, 30_000, 1_500, 2_400, true,
             new Dictionary<string, long> { ["silicate"] = 500_000, ["copper_ore"] = 300_000 });
         AddBody(sector, system, giant.Id, "Giant-b", BodyKind.Moon, IceDensityKgPerM3, 1_000, 1_300, 40_000, 50_000, 2_800, 3_600, true,
             new Dictionary<string, long> { ["ice"] = 600_000, ["methane_ice"] = 150_000 }); // #78
 
         Body(sector, "Rime", BodyKind.Planet, system.Range(4_000, 5_000), IceDensityKgPerM3, true,
-            AroundStar(star.Id, system.Range(1_480_000, 1_520_000), homePhase + system.Range(-0.15, 0.15)),
+            AroundStar(star.Id, system.Range(1_480_000, 1_520_000), homePhase + system.Range(-0.15, 0.15), speed),
             new Dictionary<string, long> { ["ice"] = 3_000_000, ["silicate"] = 500_000, ["methane_ice"] = 800_000 }); // #78
 
+        if (yearS is { } y && y > 0 && Math.Abs(y / LegacyYearS - 1) > 1e-9) sector.YearS = y; // the old year needs no saving
         return sector;
     }
 
@@ -194,14 +211,14 @@ public static class SectorGenerator
     /// A slow orbit around the star: speed falls with distance like real orbits (about 10 m/s at
     /// Home's distance), so planets barely move on a human timescale. Placeholder (no gravity, #32).
     /// </summary>
-    private static double SlowPeriod(double radiusM)
+    private static double SlowPeriod(double radiusM, double speedFactor = 1)
     {
-        var speed = 10 * Math.Sqrt(HomeOrbitRadiusM / radiusM);
+        var speed = 10 * speedFactor * Math.Sqrt(HomeOrbitRadiusM / radiusM);
         return 2 * Math.PI * radiusM / speed;
     }
 
-    private static CircularOrbit AroundStar(BodyId star, double radiusM, double phaseRad) =>
-        new(star, radiusM, SlowPeriod(radiusM), phaseRad);
+    private static CircularOrbit AroundStar(BodyId star, double radiusM, double phaseRad, double speedFactor = 1) =>
+        new(star, radiusM, SlowPeriod(radiusM, speedFactor), phaseRad);
 
     private static CelestialBodyState Body(SectorState sector, string name, BodyKind kind, double radiusM, double density,
         bool mineable, CircularOrbit? orbit, Dictionary<string, long>? deposits = null)

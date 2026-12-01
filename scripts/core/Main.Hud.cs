@@ -37,7 +37,11 @@ public partial class Main
     private HudCardData StatusCard(string text)
     {
         var rows = HazardRows().Concat(Lines(text).Select(l => Row(l) is { Icon: "idle" } plain ? plain with { Icon = "message" } : Row(l))).ToList(); // #123
-        return rows.Count == 0 ? HudCardData.None : new HudCardData("Messages", rows);
+        // Always there, if only for the stardate at its right (#155).
+        var time = _sector.TimeS;
+        var year = _sector.YearS;
+        return new HudCardData("Messages", rows, Note: Stardate.Text(time, year),
+            NoteTip: $"{Stardate.Calendar(time, year)}, game time since the game began.\nA stardate is one trip of Home round its star: {Stardate.Length(year)} in this world.");
     }
 
     private static IEnumerable<string> Lines(string text) => text.Split('\n', StringSplitOptions.RemoveEmptyEntries);

@@ -15,6 +15,7 @@ public partial class WorldOptionsBox : VBoxContainer
     private readonly Button _reset = new() { Text = "Reset", TooltipText = "Back to the usual" };
     private readonly List<(WorldOption Option, OptionButton Choice)> _choices = new();
     private WorldOptions _options = WorldOptions.Usual();
+    private SpinBox? _yearMin, _yearMax; // only on the New Game screen (#155)
 
     /// <summary>An option was changed.</summary>
     public event Action? Changed;
@@ -22,7 +23,8 @@ public partial class WorldOptionsBox : VBoxContainer
     public WorldOptionsBox() : this(true) { }
 
     /// <param name="beside">The descriptions stand beside the choices, not under them.</param>
-    public WorldOptionsBox(bool beside)
+    /// <param name="newGame">On the New Game screen: also what's only chosen when a world is made, the year's range (#155).</param>
+    public WorldOptionsBox(bool beside, bool newGame = false)
     {
         AddThemeConstantOverride("separation", 6);
         _header.Toggled += open => { _rows.Visible = open; Show_(); };
@@ -48,8 +50,32 @@ public partial class WorldOptionsBox : VBoxContainer
             });
             _choices.Add((option, choice));
         }
+        if (newGame) // #155
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 10);
+            _rows.AddChild(row);
+            row.AddChild(new Label { Text = "Length of a year", CustomMinimumSize = new Vector2(150, 0) });
+            SpinBox Hours(double value, string tip, Action<double> set)
+            {
+                var box = new SpinBox { MinValue = WorldOptions.YearHoursLowest, MaxValue = WorldOptions.YearHoursHighest, Step = 1, Value = value, Suffix = "h", TooltipText = tip, CustomMinimumSize = new Vector2(96, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+                box.ValueChanged += v => { set(v); Show_(); Changed?.Invoke(); };
+                return box;
+            }
+            row.AddChild(_yearMin = Hours(_options.YearMinHours, "The shortest year a seed can give", v => _options.YearMinHours = v));
+            row.AddChild(new Label { Text = "to", SizeFlagsVertical = SizeFlags.ShrinkBegin });
+            row.AddChild(_yearMax = Hours(_options.YearMaxHours, "The longest year a seed can give", v => _options.YearMaxHours = v));
+            (beside ? row : (Container)_rows).AddChild(new Label
+            {
+                Text = "Hours of game time for Home to go once round its star; the seed picks a year in this range, and the stardate counts years. "
+                       + "A shorter year means the home system's planets move faster, so neighbours drift apart and come back sooner; a longer one is calmer. "
+                       + "Usual: 20 to 120 hours. Only chosen when the world is made.",
+                ThemeTypeVariation = "HudText", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(280, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = new Color(1, 1, 1, 0.7f),
+            });
+        }
         _reset.Pressed += () =>
         {
+            _options.ResetYear();
             foreach (var option in WorldOptions.All) _options[option.Id] = WorldAmount.Normal;
             Show_();
             Changed?.Invoke();
@@ -78,5 +104,7 @@ public partial class WorldOptionsBox : VBoxContainer
         _header.Text = $"{(_rows.Visible ? "▾" : "▸")}  Advanced: {_options.Summary()}";
         _reset.Disabled = _options.IsUsual;
         foreach (var (option, choice) in _choices) choice.Select((int)_options[option.Id]);
+        _yearMin?.SetValueNoSignal(_options.YearMinHours);
+        _yearMax?.SetValueNoSignal(_options.YearMaxHours);
     }
 }

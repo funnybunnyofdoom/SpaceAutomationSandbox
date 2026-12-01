@@ -96,7 +96,8 @@ public static class NewGame
         Require(starterShip.Validate(catalog, DesignRole.Ship), starterShip);
         Require(starterShipyard.Validate(catalog, DesignRole.Station), starterShipyard);
 
-        var sector = SectorGenerator.Generate(seed);
+        // The year (#155): from the seed, in the options' range; without options (tests, the title's world) as in older games.
+        var sector = SectorGenerator.Generate(seed, options is null ? null : SectorGenerator.YearLengthS(seed, options.YearMinHours, options.YearMaxHours));
         sector.Recipes = catalog.Recipes;
         sector.Parts = catalog;
         sector.Race = race;

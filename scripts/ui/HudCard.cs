@@ -8,8 +8,9 @@ namespace SpaceAutomationSandbox.UI;
 /// <summary>A line of a HUD card: an icon and either text, or (with a fraction) a bar with the text on it.</summary>
 public sealed record HudRow(string Icon, string Text, Severity Severity = Severity.Normal, double? Fraction = null, double? Marker = null, string Tip = "", Action? Click = null, Simulation.TargetRef? Link = null);
 
-/// <summary>What a HUD card shows: a heading, a picture (a design or an icon) and its rows. No rows and no heading: hidden.</summary>
-public sealed record HudCardData(string Heading, IReadOnlyList<HudRow> Rows, ShipDesign? Design = null, string? Icon = null)
+/// <summary>What a HUD card shows: a heading, a picture (a design or an icon) and its rows, and a note at the heading's right (the
+/// stardate, #155). No rows and no heading: hidden.</summary>
+public sealed record HudCardData(string Heading, IReadOnlyList<HudRow> Rows, ShipDesign? Design = null, string? Icon = null, string? Note = null, string NoteTip = "")
 {
     public static readonly HudCardData None = new("", Array.Empty<HudRow>());
 }
@@ -22,6 +23,7 @@ public partial class HudCard : PanelContainer
     private readonly VBoxContainer _rows;
     private readonly ScrollContainer _scroll;
     private readonly Button _header;
+    private readonly Label _note = new() { ThemeTypeVariation = "HudText", Modulate = new Color(1, 1, 1, 0.8f), MouseFilter = MouseFilterEnum.Pass, SizeFlagsVertical = SizeFlags.ShrinkCenter, Visible = false };
     private readonly DesignPicture _picture = new();
     private readonly TextureRect _icon = UiTheme.Icon("", 32);
     private readonly List<InfoRow> _views = new();
@@ -57,6 +59,7 @@ public partial class HudCard : PanelContainer
         };
         _header.Pressed += () => { toggled(); Set(_data); };
         top.AddChild(_header);
+        top.AddChild(_note); // at the heading's right: the stardate on Messages (#155)
         _rows = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _rows.AddThemeConstantOverride("separation", 3);
         _scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, VerticalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
@@ -76,6 +79,9 @@ public partial class HudCard : PanelContainer
         var heading = data.Heading.Length > 0 ? data.Heading : _title;
         var text = (folded ? "+ " : "") + heading;
         if (_header.Text != text) _header.Text = text;
+        _note.Visible = data.Note is not null;
+        if (data.Note is { } note && _note.Text != note) _note.Text = note;
+        if (_note.TooltipText != data.NoteTip) _note.TooltipText = data.NoteTip;
         _picture.Visible = !closed && data.Design is not null;
         _picture.Design = data.Design;
         var icon = data.Icon is null ? null : UiIcons.Get(data.Icon);

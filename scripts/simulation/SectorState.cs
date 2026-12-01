@@ -37,6 +37,21 @@ public sealed partial class SectorState
 
     public double TimeS => Tick * FixedStepClock.TickSeconds;
 
+    private double _yearS;
+
+    /// <summary>
+    /// This game's year (#155): how long Home took round its star when the game began. Set once, never re-evaluated (moving Home later
+    /// doesn't change it). Saved; games made before have <see cref="SectorGenerator.LegacyYearS"/>.
+    /// </summary>
+    public double YearS
+    {
+        get => _yearS > 0 ? _yearS : SectorGenerator.LegacyYearS;
+        internal set => _yearS = value;
+    }
+
+    /// <summary>What's saved: 0 for the year games had before (#155).</summary>
+    internal double SavedYearS => _yearS;
+
     /// <summary>Bodies in id order (deterministic iteration).</summary>
     public IReadOnlyList<CelestialBodyState> Bodies => _bodies;
 

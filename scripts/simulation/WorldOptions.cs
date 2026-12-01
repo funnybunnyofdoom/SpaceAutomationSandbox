@@ -30,6 +30,14 @@ public sealed class WorldOptions
 
     private readonly SortedDictionary<string, WorldAmount> _amounts = new(StringComparer.Ordinal);
 
+    /// <summary>The year's range in hours of game time (#155): a new game picks its year in it from its seed. Only used when a world is made.</summary>
+    public const double DefaultYearMinHours = 20, DefaultYearMaxHours = 120, YearHoursLowest = 5, YearHoursHighest = 2_000;
+
+    private double _yearMin = DefaultYearMinHours, _yearMax = DefaultYearMaxHours;
+
+    public double YearMinHours { get => _yearMin; set => _yearMin = Math.Clamp(value, YearHoursLowest, YearHoursHighest); }
+    public double YearMaxHours { get => _yearMax; set => _yearMax = Math.Clamp(value, YearHoursLowest, YearHoursHighest); }
+
     /// <summary>What a new game has if nothing is changed.</summary>
     public static WorldOptions Usual() => Every(WorldAmount.Normal);
 
@@ -57,16 +65,21 @@ public sealed class WorldOptions
     {
         var copy = new WorldOptions();
         foreach (var (id, amount) in _amounts) copy._amounts[id] = amount;
+        (copy._yearMin, copy._yearMax) = (_yearMin, _yearMax);
         return copy;
     }
 
-    public bool IsUsual => All.All(o => this[o.Id] == WorldAmount.Normal);
+    public bool IsUsual => All.All(o => this[o.Id] == WorldAmount.Normal) && YearIsUsual;
+
+    public bool YearIsUsual => _yearMin == DefaultYearMinHours && _yearMax == DefaultYearMaxHours;
+
+    public void ResetYear() => (_yearMin, _yearMax) = (DefaultYearMinHours, DefaultYearMaxHours);
 
     /// <summary>One line: what differs from usual.</summary>
     public string Summary()
     {
-        var changed = All.Where(o => this[o.Id] != WorldAmount.Normal).ToList();
-        if (changed.Count == 0) return "everything as usual";
-        return string.Join(", ", changed.Select(o => $"{o.Name}: {this[o.Id].ToString().ToLowerInvariant()}"));
+        var changed = All.Where(o => this[o.Id] != WorldAmount.Normal).Select(o => $"{o.Name}: {this[o.Id].ToString().ToLowerInvariant()}").ToList();
+        if (!YearIsUsual) changed.Add($"year {Math.Min(_yearMin, _yearMax):0}–{Math.Max(_yearMin, _yearMax):0} h");
+        return changed.Count == 0 ? "everything as usual" : string.Join(", ", changed);
     }
 }

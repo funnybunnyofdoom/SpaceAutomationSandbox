@@ -26,7 +26,7 @@ public partial class NewGameScreen : Control
     private Label _seedInfo = null!;
     private CheckBox _goals = null!;
     private OptionButton _supplies = null!;
-    private readonly WorldOptionsBox _world = new(); // #119
+    private readonly WorldOptionsBox _world = new(beside: true, newGame: true); // #119; the year's range too (#155)
     private WorldOptions _options = WorldOptions.Usual();
     private readonly Random _random = new();
     private readonly Func<RaceCatalog> _races;
@@ -119,6 +119,7 @@ public partial class NewGameScreen : Control
         grid.AddChild(_goals);
 
         box.AddChild(_world);
+        _world.Changed += ShowSeed; // the year for the seed follows the range (#155)
         box.AddChild(_raceProblems); // not in the grid: hidden, it would shift it
         var buttons = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End };
         buttons.AddThemeConstantOverride("separation", 8);
@@ -197,8 +198,9 @@ public partial class NewGameScreen : Control
     {
         var text = _seed.Text.Trim();
         _seedInfo.Text = text.Length == 0 ? "An empty seed picks a random one."
-            : ulong.TryParse(text, out _) ? "The same seed always gives the same world. Share it to share the world."
-            : $"Text works too: \"{text}\" is seed {NewGame.SeedFromText(text)}.";
+            : (ulong.TryParse(text, out _) ? "The same seed always gives the same world. Share it to share the world."
+               : $"Text works too: \"{text}\" is seed {NewGame.SeedFromText(text)}.")
+              + $" A year here: {Stardate.Length(SectorGenerator.YearLengthS(NewGame.SeedFromText(text), _options.YearMinHours, _options.YearMaxHours))}."; // #155
     }
 
     private void Start()
