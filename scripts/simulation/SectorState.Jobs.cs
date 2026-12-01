@@ -114,6 +114,7 @@ public sealed partial class SectorState
                 case TradeJob { Active: true } trade: StepTradeJob(craft, trade); break;
                 case DefendJob { Active: true } defend: StepDefendJob(craft, defend); break;
                 case SalvageJob { Active: true } salvage: StepSalvageJob(craft, salvage); break;
+                case RepairJob { Active: true } repair: StepRepairJob(craft, repair); break; // #153
                 case SurveyJob { Active: true } survey: StepSurveyJob(craft, survey); break;
                 case MiningJob { Active: true } mining: StepJob(craft, mining, allowResume: true); break;
                 case HaulJob { Active: true } haul: StepHaul(craft, haul, allowResume: true); break;

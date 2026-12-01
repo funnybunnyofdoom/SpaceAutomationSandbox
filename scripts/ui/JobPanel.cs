@@ -50,6 +50,8 @@ public partial class JobPanel : PanelContainer
     private List<CraftId> _posts = new();
     private List<BodyId> _systems = new();
     private OptionButton _salvageDestination = null!;
+    private OptionButton _repairHome = null!; // #153
+    private GridContainer _repairRows = null!;
     private OptionButton _serveMinLoad = null!;
     private OptionButton _source = null!, _mineMaterial = null!, _mineDestination = null!, _returnAt = null!;
     private List<CraftId> _haulTargets = new(); // your stations, then trade stations awaiting a delivery (#124)
@@ -106,9 +108,10 @@ public partial class JobPanel : PanelContainer
         _kind.AddItem("Patrol a system");
         _kind.AddItem("Trade route with a civilization");
         _kind.AddItem("Program: your own steps");
+        _kind.AddItem("Repair: mend your damaged craft"); // #153
         kindRow.AddChild(_kind);
         var group = new ButtonGroup();
-        var icons = new[] { "mining", "freight", "cargo", "survey", "salvage", "shield", "fleet", "orbit", "trade", "edit_program" };
+        var icons = new[] { "mining", "freight", "cargo", "survey", "salvage", "shield", "fleet", "orbit", "trade", "edit_program", "work" };
         for (var i = 0; i < icons.Length; i++)
         {
             var index = i;
@@ -178,6 +181,15 @@ public partial class JobPanel : PanelContainer
         _defendRows.AddChild(new Label
         {
             Text = "Needs weapons. Attacks enemies that come near, goes to a shipyard when badly damaged and to a station for ammunition.",
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250, 0), Modulate = new Color(1, 1, 1, 0.6f),
+        });
+        _repairRows = new GridContainer { Columns = 2 }; // #153
+        box.AddChild(_repairRows);
+        _repairHome = AddRow(_repairRows, "Restock at");
+        _repairRows.AddChild(new Label { Text = "" });
+        _repairRows.AddChild(new Label
+        {
+            Text = "Needs repair drones and a cargo bay. Flies to your damaged craft, the worst first (through warp gates too), mends them, and restocks here when its hold runs short. Parts that broke off still need a shipyard.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(250, 0), Modulate = new Color(1, 1, 1, 0.6f),
         });
         _salvageRows = new GridContainer { Columns = 2 };
@@ -292,6 +304,7 @@ public partial class JobPanel : PanelContainer
         _serveRows.Visible = _kind.Selected == 2;
         _surveyNote.Visible = _kind.Selected == 3;
         _salvageRows.Visible = _kind.Selected == 4;
+        _repairRows.Visible = _kind.Selected == 10;
         _defendRows.Visible = _kind.Selected is >= 5 and <= 7;
         if (_kind.Selected is >= 5 and <= 7) RefreshPosts();
         _tradeRows.Visible = _kind.Selected == 8;
@@ -323,7 +336,7 @@ public partial class JobPanel : PanelContainer
         _haulDestination.Clear();
         foreach (var id in _haulTargets) _haulDestination.AddIconItem(UiIcons.Get(sector.GetCraft(id).IsTradeStation ? "contract" : sector.GetCraft(id).IsShipyard ? "shipyard" : "orbit"),
             sector.GetCraft(id).IsTradeStation ? $"{sector.GetCraft(id).Name} (a contract)" : $"{sector.GetCraft(id).Name} ({id})");
-        foreach (var option in new[] { _mineDestination, _pickup, _salvageDestination, _tradeHome })
+        foreach (var option in new[] { _mineDestination, _pickup, _salvageDestination, _tradeHome, _repairHome })
         {
             option.Clear();
             foreach (var id in _stations) option.AddIconItem(UiIcons.Get(sector.GetCraft(id).IsShipyard ? "shipyard" : SectorState.IsGate(sector.GetCraft(id)) ? "gate" : "orbit"), $"{sector.GetCraft(id).Name} ({id})");
@@ -334,6 +347,7 @@ public partial class JobPanel : PanelContainer
         Select(_source, 0);
         Select(_mineDestination, 0);
         Select(_salvageDestination, 0);
+        Select(_repairHome, 0);
         Select(_returnAt, 0);
         Select(_pickup, 0);
         Select(_haulDestination, Math.Min(1, _haulTargets.Count - 1));
@@ -372,6 +386,11 @@ public partial class JobPanel : PanelContainer
                 break;
             case DefendJob defend:
                 _kind.Select(5 + (int)defend.Mode);
+                RefreshDeposits();
+                break;
+            case RepairJob repair: // #153
+                _kind.Select(10);
+                Select(_repairHome, _stations.IndexOf(repair.DestinationId));
                 RefreshDeposits();
                 break;
             case SalvageJob salvage:
@@ -484,6 +503,7 @@ public partial class JobPanel : PanelContainer
             TradeJob t => $"Trading {t.GiveMaterial} from {Station(t.HomeId)} for {t.GetMaterial} at {Station(t.TraderId)}",
             DefendJob d => d.Mode == DefendMode.Patrol ? $"Patrolling the {sector.Bodies.FirstOrDefault(b => b.Id == d.StarId)?.Name ?? "?"} system, {d.CompletedCycles} fights"
                 : $"{(d.Mode == DefendMode.Guard ? "Guarding" : "Escorting")} {Station(d.PostId)}, {d.CompletedCycles} fights",
+            RepairJob r => $"Repairing, restocking at {Station(r.DestinationId)}: {(r.PatientId.IsNone ? "no patient picked" : Station(r.PatientId))}, {r.CompletedCycles} craft mended",
             SalvageJob s => $"Salvaging for {Station(s.DestinationId)}: {(s.WreckId.IsNone ? "no wreck picked" : Station(s.WreckId))}, {sector.Crafts.Count(c => c.IsWreck)} wrecks in all",
             SurveyJob => $"Surveying: {job.CompletedCycles} bodies surveyed, {sector.Bodies.Count(b => !b.Surveyed && b.Kind != BodyKind.Star)} left",
             ServeRequestsJob s => "Freight: serving station requests"
@@ -533,6 +553,7 @@ public partial class JobPanel : PanelContainer
             case TradeJob t: stops.Add(Station(t.HomeId)); goods.Add("mat_" + t.GiveMaterial); stops.Add(Station(t.TraderId)); goods.Add("mat_" + t.GetMaterial); stops.Add(Station(t.HomeId)); break;
             case DefendJob d: stops.Add(Ship()); goods.Add("shield"); stops.Add(d.Mode == DefendMode.Patrol ? Body(d.StarId) : Station(d.PostId)); break;
             case SalvageJob s: stops.Add(s.WreckId.IsNone ? new("nearest wreck", null, "danger") : Station(s.WreckId)); goods.Add("salvage"); stops.Add(Station(s.DestinationId)); break;
+            case RepairJob r: stops.Add(Station(r.DestinationId)); goods.Add("work"); stops.Add(r.PatientId.IsNone ? new("worst damaged", null, "danger") : Station(r.PatientId)); break; // #153
             case SurveyJob s: stops.Add(Ship()); goods.Add("survey"); stops.Add(s.TargetBodyId.IsNone ? new("next body", null, "planet") : Body(s.TargetBodyId)); break;
             case ServeRequestsJob { Contract: { } c }: stops.Add(Station(c.PickupId)); goods.Add("mat_" + c.MaterialId); stops.Add(Station(c.DestinationId)); break;
             case ServeRequestsJob: stops.Add(new("any station", null, "orbit")); goods.Add("cargo"); stops.Add(new("who asks", null, "orbit")); break;
@@ -547,6 +568,7 @@ public partial class JobPanel : PanelContainer
                     case 2: stops.Add(new("any station", null, "orbit")); goods.Add("cargo"); stops.Add(new("who asks", null, "orbit")); break;
                     case 3: stops.Add(Ship()); goods.Add("survey"); stops.Add(new("next body", null, "planet")); break;
                     case 4: stops.Add(new("nearest wreck", null, "danger")); goods.Add("salvage"); stops.Add(Station(At(_salvageDestination, _stations))); break;
+                    case 10: stops.Add(Station(At(_repairHome, _stations))); goods.Add("work"); stops.Add(new("worst damaged", null, "danger")); break;
                     case 5 or 6: stops.Add(Ship()); goods.Add("shield"); stops.Add(Station(At(_defendWhat, _posts))); break;
                     case 7: stops.Add(Ship()); goods.Add("shield"); stops.Add(_defendWhat.Selected >= 0 && _defendWhat.Selected < _systems.Count ? Body(_systems[_defendWhat.Selected]) : new("?", null, "star")); break;
                     case 9: stops.Add(Ship()); goods.Add("edit_program"); stops.Add(new(_program.Selected >= 0 && _program.Selected < _program.ItemCount ? _program.GetItemText(_program.Selected) : "?", null, "job")); break;
@@ -601,6 +623,11 @@ public partial class JobPanel : PanelContainer
         if (_kind.Selected == 4)
         {
             Show(_sector().StartJob(craft.Id, new SalvageJob(_stations[Math.Max(0, _salvageDestination.Selected)])));
+            return;
+        }
+        if (_kind.Selected == 10) // #153
+        {
+            Show(_sector().StartJob(craft.Id, new RepairJob(_stations[Math.Max(0, _repairHome.Selected)])));
             return;
         }
         if (_kind.Selected == 0)

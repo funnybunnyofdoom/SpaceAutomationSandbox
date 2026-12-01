@@ -108,6 +108,10 @@ public sealed partial class SectorState
                 station = wreck; break;
             case SalvageJob { Active: true, State: SalvageJobState.ToDestination } s2 when _craftsById.TryGetValue(s2.DestinationId, out var d5):
                 station = d5; break;
+            case RepairJob { Active: true, State: RepairJobState.ToPatient } r1 when _craftsById.TryGetValue(r1.PatientId, out var patient) && !patient.IsWreck: // #153
+                station = patient; break;
+            case RepairJob { Active: true, State: RepairJobState.ToHome } r2 when _craftsById.TryGetValue(r2.DestinationId, out var repairHome):
+                station = repairHome; break;
             case ProgramJob { Active: true } p0 when ProgramLeg(craft, p0) is var (stop0, body0) && (stop0 is not null || body0 is not null):
                 if (body0 is not null)
                 {

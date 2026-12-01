@@ -329,6 +329,11 @@ public static class SaveGameSerializer
                             Kind = sg.Kind, PickupId = sg.WreckId.Value, DestinationId = sg.DestinationId.Value, SalvageState = sg.State, Active = sg.Active,
                             WaitReason = sg.WaitReason, CompletedCycles = sg.CompletedCycles, DeliveredKg = sg.DeliveredKg, RetryAtTick = sg.RetryAtTick,
                         },
+                        RepairJob rj => new JobDto // #153
+                        {
+                            Kind = rj.Kind, PickupId = rj.PatientId.Value, DestinationId = rj.DestinationId.Value, RepairState = rj.State, Active = rj.Active,
+                            WaitReason = rj.WaitReason, CompletedCycles = rj.CompletedCycles, DeliveredKg = rj.DeliveredKg, RetryAtTick = rj.RetryAtTick,
+                        },
                         SurveyJob sv => new JobDto
                         {
                             Kind = sv.Kind, SourceBodyId = sv.TargetBodyId.Value, SurveyState = sv.State, Active = sv.Active,
@@ -763,6 +768,14 @@ public static class SaveGameSerializer
                     {
                         Active = salvage.Active, State = salvage.SalvageState, WreckId = new CraftId(salvage.PickupId), WaitReason = salvage.WaitReason,
                         CompletedCycles = salvage.CompletedCycles, DeliveredKg = salvage.DeliveredKg, RetryAtTick = salvage.RetryAtTick,
+                    });
+                }
+                else if (c.Job is { Kind: "repair" } repair) // #153; the patient may be gone: it picks another
+                {
+                    sector.RestoreJob(restored.Id, new RepairJob(new CraftId(repair.DestinationId))
+                    {
+                        Active = repair.Active, State = repair.RepairState, PatientId = new CraftId(repair.PickupId), WaitReason = repair.WaitReason,
+                        CompletedCycles = repair.CompletedCycles, DeliveredKg = repair.DeliveredKg, RetryAtTick = repair.RetryAtTick,
                     });
                 }
                 else if (c.Job is { Kind: "program" } run) // #120; its program may be gone: it says so
@@ -1719,6 +1732,10 @@ public static class SaveGameSerializer
         /// <summary>v22: salvage jobs (#86); the wreck is in <see cref="PickupId"/>.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public SalvageJobState SalvageState { get; set; }
+
+        /// <summary>Repair jobs (#153; no schema change: older saves have none); the patient is in <see cref="PickupId"/>.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public RepairJobState RepairState { get; set; }
 
         /// <summary>Mining: this trip's landing spot bearing (v14+, #55); null when not picked yet.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
