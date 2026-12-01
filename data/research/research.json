@@ -10,6 +10,8 @@
       "description": "Mk2 thrusters with twice the thrust." },
     { "id": "deep_drilling", "name": "Deep drilling", "cost": 60, "requires": [], "parts": ["drill_mk2"],
       "description": "Mk2 drills that mine twice as fast." },
+    { "id": "sensors", "name": "Sensors", "cost": 30, "requires": [], "parts": ["sensor_mk2"],
+      "description": "Mk2 sensor arrays: survey bodies from 10 km out, twice as far as Mk1." },
     { "id": "automation", "name": "Automation", "cost": 80, "requires": ["dense_batteries"], "parts": ["robot_bay", "repair_drones", "habitat_mk2", "robot_bay_mk2", "farm_mk2", "salvage_arm_mk2", "repair_drones_mk2"],
       "description": "Robot bays: robots that run craft on power alone. Repair drones: mend damage away from a shipyard. Mk2 habitats, farms, robot bays, salvage arms and repair drones." },
     { "id": "industrial_refining", "name": "Industrial refining", "cost": 100, "requires": ["deep_drilling"], "parts": ["refinery_mk2"],
@@ -64,6 +66,8 @@
       "description": "Mk3 salvage arms and repair drones: three times Mk1, built with superconductors." },
     { "id": "advanced_weaponry", "name": "Advanced weaponry", "cost": 50, "requires": ["superconductors", "defenses", "shields"], "parts": ["armour_plate_mk3", "autocannon_mk3", "laser_mk3", "shield_generator_mk3"],
       "description": "Mk3 armour, autocannons, lasers and shield generators: three times Mk1, built with superconductors." },
+    { "id": "advanced_sensors", "name": "Advanced sensors", "cost": 35, "requires": ["superconductors", "sensors"], "parts": ["sensor_mk3"],
+      "description": "Mk3 sensor arrays: survey bodies from 20 km out, built with superconductors." },
     { "id": "exotic_mining", "name": "Exotic mining", "cost": 90, "requires": ["exotic_engineering", "advanced_mining"], "parts": ["drill_mk4", "refinery_mk4"],
       "description": "Mk4 drills and refineries: five times Mk1, built with superconductors and exotic ore." },
     { "id": "exotic_power", "name": "Exotic power", "cost": 75, "requires": ["exotic_engineering", "advanced_power"], "parts": ["solar_panel_mk4", "battery_mk4"],
@@ -77,6 +81,8 @@
     { "id": "exotic_fieldwork", "name": "Exotic field work", "cost": 65, "requires": ["exotic_engineering", "advanced_fieldwork"], "parts": ["salvage_arm_mk4", "repair_drones_mk4"],
       "description": "Mk4 salvage arms and repair drones: five times Mk1, built with superconductors and exotic ore." },
     { "id": "exotic_weaponry", "name": "Exotic weaponry", "cost": 90, "requires": ["exotic_engineering", "advanced_weaponry"], "parts": ["armour_plate_mk4", "autocannon_mk4", "laser_mk4", "shield_generator_mk4"],
-      "description": "Mk4 armour, autocannons, lasers and shield generators: five times Mk1, built with superconductors and exotic ore." }
+      "description": "Mk4 armour, autocannons, lasers and shield generators: five times Mk1, built with superconductors and exotic ore." },
+    { "id": "exotic_sensors", "name": "Exotic sensors", "cost": 65, "requires": ["exotic_engineering", "advanced_sensors"], "parts": ["sensor_mk4"],
+      "description": "Mk4 sensor arrays: survey bodies from 50 km out, built with superconductors and exotic ore." }
   ]
 }

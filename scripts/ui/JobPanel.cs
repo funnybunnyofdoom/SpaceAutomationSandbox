@@ -646,7 +646,7 @@ public partial class JobPanel : PanelContainer
             var source = _sector().GetBody(_sources[_source.Selected]);
             if (!source.AnySiteSurveyed)
             {
-                Show(new ActionResult(false, $"{source.Name} hasn't been surveyed: fly a ship you pilot within {SectorState.SurveyRangeM / 1000:0} km of it first."));
+                Show(new ActionResult(false, $"{source.Name} hasn't been surveyed: fly a ship you pilot within {SectorState.SurveyRangeM / 1000:0} km of it first (further with a sensor), or send a scout."));
                 return;
             }
             if (_mineMaterial.Selected < 0 || _mineMaterial.Selected >= _deposits.Count) { Show(new ActionResult(false, $"{source.Name} has nothing left to mine.")); return; }

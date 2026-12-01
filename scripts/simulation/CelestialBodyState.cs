@@ -184,8 +184,11 @@ public sealed class CelestialBodyState
     /// <summary>Mass when the sector was made (saved), for the remnant at which the body is gone.</summary>
     public double OriginalMassKg { get; internal set; }
 
-    /// <summary>Mineable rocky or icy bodies (planets, moons, asteroids) can be mined away entirely (#27).</summary>
-    public bool IsDismantlable => IsMineable && Kind is BodyKind.Planet or BodyKind.Moon or BodyKind.Asteroid;
+    /// <summary>Only its deposits can be mined, not its bulk: it can't be dug away or dismantled (Home, #173). Saved.</summary>
+    public bool DepositsOnly { get; internal set; }
+
+    /// <summary>Mineable rocky or icy bodies (planets, moons, asteroids) can be mined away entirely (#27), unless only their deposits can be.</summary>
+    public bool IsDismantlable => IsMineable && !DepositsOnly && Kind is BodyKind.Planet or BodyKind.Moon or BodyKind.Asteroid;
 
     /// <summary>What the bulk of the body is mined as.</summary>
     public string BulkMaterialId => DensityKgPerM3 <= 1000 ? IceMaterial : RockMaterial;

@@ -4,14 +4,18 @@ using System.Collections.Generic;
 namespace SpaceAutomationSandbox.Simulation;
 
 /// <summary>
-/// First visits. The craft the player is piloting, within <see cref="SurveyRangeM"/> of a body's
+/// First visits. The craft the player is piloting, within its survey range (<see cref="SurveyRangeOf"/>) of a body's
 /// surface, surveys the sites it can see: those with any part above its horizon (#70). A craft
 /// running a survey job (an automated scout, #4) circles the body and surveys all of its sites.
 /// Jobs and structures can use a body once any site is surveyed; mining jobs only the surveyed sites.
 /// </summary>
 public sealed partial class SectorState
 {
+    /// <summary>How close to a body's surface a craft without a sensor surveys it.</summary>
     public const double SurveyRangeM = 2_000;
+
+    /// <summary>How close a craft surveys from (#172): its best sensor's reach, or <see cref="SurveyRangeM"/> without one.</summary>
+    public static double SurveyRangeOf(CraftState? craft) => Math.Max(SurveyRangeM, craft?.Stats.SurveyRangeM ?? 0);
 
     /// <summary>The craft the player is flying (it does the surveying). Saved as the save's player craft.</summary>
     public CraftId PilotCraftId { get; set; } = CraftId.None;
@@ -43,13 +47,14 @@ public sealed partial class SectorState
     private int SurveyAround(CraftState craft, bool wholeBody)
     {
         var count = 0;
+        var range = SurveyRangeOf(craft);
         for (var i = 0; i < _bodies.Count; i++)
         {
             var body = _bodies[i];
             if (body.Surveyed || body.Unscanned || body.Kind == BodyKind.Star) continue;
             var centre = BodyPositionAt(i, TimeS);
             var distance = centre.DistanceTo(craft.Position);
-            if (distance - body.RadiusM > SurveyRangeM) continue;
+            if (distance - body.RadiusM > range) continue;
             if (wholeBody) body.Surveyed = true;
             else
             {

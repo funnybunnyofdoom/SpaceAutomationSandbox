@@ -180,11 +180,11 @@ public partial class Main
         {
             "gas_bands" => GasGiantColor,
             "ice" => IceColor,
-            "planet" => body.IsMineable ? RockyPlanetColor : PlanetColor, // Home keeps its blue
+            "planet" => body.IsMineable && !body.DepositsOnly ? RockyPlanetColor : PlanetColor, // Home keeps its blue
             "regolith" => MoonColor,
             _ => AsteroidColor,
         };
-        if (body.Kind == BodyKind.Planet && !body.IsMineable) return color;
+        if (body.Kind == BodyKind.Planet && (!body.IsMineable || body.DepositsOnly)) return color;
         var hue = color.H + (BodyVariation(body.Id, 1) - 0.5f) * 0.05f;
         return Color.FromHsv(hue - Mathf.Floor(hue), Mathf.Clamp(color.S * (0.8f + 0.4f * BodyVariation(body.Id, 2)), 0, 1),
             Mathf.Clamp(color.V * (0.88f + 0.22f * BodyVariation(body.Id, 3)), 0, 1));

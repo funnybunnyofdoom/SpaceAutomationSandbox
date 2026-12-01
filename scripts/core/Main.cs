@@ -324,7 +324,7 @@ public partial class Main : Node2D
             _sector.TryTransfer(dockYard.Id, _player.Id, "metal", 5_000);
         }
         if (System.Array.IndexOf(args, "--demo-mine") >= 0 && _player != null
-            && _sector.Bodies.FirstOrDefault(b => b.IsMineable) is { } demoRock
+            && _sector.Bodies.FirstOrDefault(b => b.IsMineable && !b.DepositsOnly) is { } demoRock
             && _sector.Crafts.FirstOrDefault(c => c.Stats.DockingPorts.Count > 0) is { } demoYard)
         {
             // Dev/test hook: start a metal job on the player's ship and fast-forward ~5 minutes (mid-mining).
@@ -1283,6 +1283,7 @@ public partial class Main : Node2D
         target += $"nearest: {Describe(nearest)}, surface {FormatDistance(nearestSurface)}";
         // The site below you when you're close to a body's surface (#70).
         if (nearestSurface < SectorState.SurveyRangeM && SiteLine(p, nearest) is { Length: > 0 } siteLine) target += $"\n{siteLine}";
+        _pilotSurveyM = SectorState.SurveyRangeOf(p); // #172
 
         return new HudSections(StatusCard(status), ShipCard(p, ship), StationsCard(ShipyardSummary()), TargetCard(p, target), GoalsCard());
     }
@@ -1323,9 +1324,12 @@ public partial class Main : Node2D
             + (y.Stats.EjectionRateKgPerS > 0 && _sector.EjectedKg.TryGetValue("slag", out var ejected) ? $"   slag ejected {ejected / 1000.0:0.0} t" : "") + "\n"));
     }
 
+    /// <summary>The survey range of the ship you fly (#172), for the target line.</summary>
+    private static double _pilotSurveyM = SectorState.SurveyRangeM;
+
     private static string Describe(CelestialBodyState body) =>
         $"{body.Name} ({body.Kind}"
-        + (!body.IsMineable ? "" : !body.AnySiteSurveyed ? $", unsurveyed - fly within {SectorState.SurveyRangeM / 1000:0} km"
+        + (!body.IsMineable ? "" : !body.AnySiteSurveyed ? $", unsurveyed - fly within {_pilotSurveyM / 1000:0} km"
             : body.DepositsKg.Count == 0 && body.BulkKg == 0 ? ", mined out"
             : $", {body.Sites.Count(s => s.Surveyed)} of {body.Sites.Count} sites surveyed"
               + (body.BulkKg > 0 ? $", bulk {body.BulkMaterialId} {body.BulkKg / 1e9:0.###} Mt" : ""))

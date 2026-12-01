@@ -184,6 +184,7 @@ public static class SaveGameSerializer
                     Craters = b.Craters.Count > 0 ? b.Craters.Select(c => new CraterDto { BearingRad = c.BearingRad, MassKg = c.MassKg }).ToList() : null,
                     DensityKgPerM3 = b.DensityKgPerM3,
                     IsMineable = b.IsMineable,
+                    DepositsOnly = b.DepositsOnly,
                     DepositsKg = b.DepositsKg.Count > 0
                         ? new SortedDictionary<string, long>(b.DepositsKg.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal)
                         : null,
@@ -881,6 +882,7 @@ public static class SaveGameSerializer
                 sector.AddBody(new CelestialBodyState(new BodyId(b.Id), b.Name ?? "", b.Kind, b.MassKg, b.DensityKgPerM3, b.IsMineable, orbit,
                     b.DepositsKg, b.OriginalMassKg > 0 ? b.OriginalMassKg : null));
                 sector.GetBody(new BodyId(b.Id)).StarClass = b.StarClass;
+                sector.GetBody(new BodyId(b.Id)).DepositsOnly = b.DepositsOnly; // #173
                 if (b.GivenName is { Length: > 0 } given) sector.GetBody(new BodyId(b.Id)).Rename(given);
                 if (b.Craters is { } craters)
                 {
@@ -1191,6 +1193,11 @@ public static class SaveGameSerializer
 
         public double DensityKgPerM3 { get; set; }
         public bool IsMineable { get; set; }
+
+        /// <summary>#173; no schema change: older saves have none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool DepositsOnly { get; set; }
+
         public OrbitDto? Orbit { get; set; }
         public SortedDictionary<string, long>? DepositsKg { get; set; }
         public bool Surveyed { get; set; }

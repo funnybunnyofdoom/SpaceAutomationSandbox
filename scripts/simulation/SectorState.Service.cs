@@ -310,8 +310,8 @@ public sealed partial class SectorState
         return best;
     }
 
-    /// <summary>Where a scout heads: half the survey range above the body, on the side it comes from.</summary>
-    private double SurveyRadius(CelestialBodyState body, CraftState craft) => body.RadiusM + craft.CollisionRadiusM + SurveyRangeM / 2;
+    /// <summary>Where a scout heads: half its survey range above the body (#172: further with a sensor), on the side it comes from.</summary>
+    private double SurveyRadius(CelestialBodyState body, CraftState craft) => body.RadiusM + craft.CollisionRadiusM + SurveyRangeOf(craft) / 2;
 
     private void StepSurveyJob(CraftState craft, SurveyJob job)
     {

@@ -142,7 +142,8 @@ public sealed record ShipStats(
     double QuantumDriveKW = 0,
     double NanoRepairKgPerS = 0,
     double NanoPowerKW = 0,
-    int GateLockCount = 0)
+    int GateLockCount = 0,
+    double SurveyRangeM = 0)
 {
     /// <summary>Weapons, in cell order (#85); empty if none.</summary>
     public IReadOnlyList<WeaponMount> WeaponList => Weapons ?? Array.Empty<WeaponMount>();
@@ -455,6 +456,7 @@ public sealed class ShipDesign
         double harvest = 0, harvestPower = 0, repelPower = 0, ranch = 0, ranchPower = 0, pens = 0;
         var repellers = 0;
         var locks = 0;
+        double survey = 0; // #172: the best working sensor's reach
         double antimatter = 0, containmentPower = 0, quantum = 0, nano = 0, nanoPower = 0;
         var generatorKW = new SortedDictionary<string, double>(StringComparer.Ordinal);
         var converterKW = new SortedDictionary<string, double>(StringComparer.Ordinal);
@@ -522,6 +524,7 @@ public sealed class ShipDesign
             antimatter += part.AntimatterCapacityKg; // #81
             nano += part.NanoRepairKgPerS * h; // #83
             if (part.IsGateLock) locks++; // #95
+            if (h > 0) survey = Math.Max(survey, part.SurveyRangeM); // #172
             if (part.IsRepeller) repellers++; // #93
             ranch += part.RanchRateKgPerS * h;
             pens += part.PenCapacityKg;
@@ -566,7 +569,7 @@ public sealed class ShipDesign
             converterKW.Count == 0 ? null : converterKW.Select(c => ConverterStats.From(catalog.Get(c.Key), c.Value)).ToList(),
             geothermal,
             drives.Count == 0 ? null : drives.Select(d => PropellantDrive.From(catalog.Get(d.Key.Item1), d.Key.Item2, d.Value)).ToList(),
-            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks);
+            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey);
     }
 
     private static readonly Dictionary<string, double> NoMaterials = new();

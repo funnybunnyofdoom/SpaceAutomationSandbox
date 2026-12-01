@@ -281,7 +281,7 @@ public partial class MapPanel : PanelContainer
             };
             if (body.Sites.Count > 0)
                 rows.Add(new("survey", $"{surveyed} of {body.Sites.Count} sites surveyed", surveyed == body.Sites.Count ? Severity.Good : Severity.Warning, surveyed / (double)body.Sites.Count,
-                    Tip: $"Fly within {SectorState.SurveyRangeM / 1000:0} km to survey the sites you can see"));
+                    Tip: $"Fly within {SectorState.SurveyRangeM / 1000:0} km (further with a sensor) to survey the sites you can see"));
             if (body.IsDismantlable && body.OriginalMassKg > 0)
                 rows.Add(new("mining", $"{body.MassKg / body.OriginalMassKg * 100:0.##}% of it left", Severity.Normal, body.MassKg / body.OriginalMassKg));
             var ores = new SortedDictionary<string, long>(StringComparer.Ordinal);

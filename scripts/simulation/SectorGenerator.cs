@@ -46,6 +46,19 @@ public static class SectorGenerator
     public const long IceSilicateKg = 50_000;
     public const int BeltAsteroidCount = 12;
 
+    /// <summary>Home's starter deposits at the usual amount (#173); Small has half, Rich twice as much.</summary>
+    public static readonly IReadOnlyDictionary<string, long> HomeDepositsKg = new SortedDictionary<string, long>(StringComparer.Ordinal)
+    {
+        ["copper_ore"] = 100_000, ["ice"] = 100_000, ["iron_ore"] = 300_000, ["silicate"] = 200_000,
+    };
+
+    /// <summary>Home's deposits for a choice of amount: none for None.</summary>
+    public static Dictionary<string, long> HomeDeposits(HomeStock stock)
+    {
+        var (times, over) = stock switch { HomeStock.Small => (1, 2), HomeStock.Normal => (1, 1), HomeStock.Rich => (2, 1), _ => (0, 1) };
+        return HomeDepositsKg.Where(_ => times > 0).ToDictionary(kv => kv.Key, kv => kv.Value * times / over);
+    }
+
     public const string StarName = "Star";
     public const string HomeName = "Home";
 
@@ -64,7 +77,9 @@ public static class SectorGenerator
 
     /// <param name="yearS">How long Home takes round its star (#155): the home system's orbits are all as much faster or slower, as round a
     /// lighter or heavier star. Null: as in games made before, <see cref="LegacyYearS"/>.</param>
-    public static SectorState Generate(ulong seed, double? yearS = null)
+    /// <param name="homeStock">Home's starter deposits (#173). None, as in older games: Home can't be mined at all. Otherwise its
+    /// deposits can be mined, but not Home itself.</param>
+    public static SectorState Generate(ulong seed, double? yearS = null, HomeStock homeStock = HomeStock.None)
     {
         var speed = yearS is { } year && year > 0 ? LegacyYearS / year : 1;
         var rng = new DeterministicRandom(seed);                       // home neighbourhood, same draws as before
@@ -78,8 +93,10 @@ public static class SectorGenerator
         // (Cinder and the belt ~5 min of cruise, the Giant ~10). They drift apart over many hours.
         var homePhase = system.Range(0, 2 * Math.PI);
         var planetRadiusM = rng.Range(5_000, 7_000);
-        var home = Body(sector, HomeName, BodyKind.Planet, planetRadiusM, PlanetDensityKgPerM3, false,
-            AroundStar(star.Id, HomeOrbitRadiusM, homePhase, speed));
+        var homeDeposits = HomeDeposits(homeStock);
+        var home = Body(sector, HomeName, BodyKind.Planet, planetRadiusM, PlanetDensityKgPerM3, homeDeposits.Count > 0,
+            AroundStar(star.Id, HomeOrbitRadiusM, homePhase, speed), homeDeposits);
+        home.DepositsOnly = homeDeposits.Count > 0;
 
         var asteroidRadiusM = rng.Range(500, 900);
         var rock1Orbit = new CircularOrbit(

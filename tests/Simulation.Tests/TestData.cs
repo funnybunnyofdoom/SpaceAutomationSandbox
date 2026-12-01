@@ -15,10 +15,11 @@ internal static class TestData
         return dir?.FullName ?? throw new DirectoryNotFoundException("project.godot not found above test output.");
     });
 
-    /// <summary>World options with the year games had before years varied (#155), so a test's world is as it was tuned.</summary>
+    /// <summary>World options with the year games had before years varied (#155), and Home without ore (#173), so a test's world is as it was tuned.</summary>
     public static WorldOptions OldYear(WorldOptions options)
     {
         options.YearMinHours = options.YearMaxHours = SectorGenerator.LegacyYearS / 3600;
+        options.HomeResources = HomeStock.None;
         return options;
     }
 

@@ -97,7 +97,9 @@ public static class NewGame
         Require(starterShipyard.Validate(catalog, DesignRole.Station), starterShipyard);
 
         // The year (#155): from the seed, in the options' range; without options (tests, the title's world) as in older games.
-        var sector = SectorGenerator.Generate(seed, options is null ? null : SectorGenerator.YearLengthS(seed, options.YearMinHours, options.YearMaxHours));
+        // Home's starter ore (#173): from the options; none without (tests, the title's world), as in older games.
+        var sector = SectorGenerator.Generate(seed, options is null ? null : SectorGenerator.YearLengthS(seed, options.YearMinHours, options.YearMaxHours),
+            options?.HomeResources ?? HomeStock.None);
         sector.Recipes = catalog.Recipes;
         sector.Parts = catalog;
         sector.Race = race;

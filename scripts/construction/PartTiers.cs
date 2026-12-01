@@ -90,6 +90,7 @@ public static class PartTiers
         Stat("Research", from.ResearchRatePerS, to.ResearchRatePerS, "/s", "0.###");
         Stat("Salvage", from.SalvageRateKgPerS, to.SalvageRateKgPerS, " kg/s");
         Stat("Repair", from.RepairRateKgPerS, to.RepairRateKgPerS, " kg/s");
+        Stat("Survey range", from.SurveyRangeM / 1000, to.SurveyRangeM / 1000, " km");
         Stat("Shield", from.ShieldCapacity, to.ShieldCapacity, "");
         if (from.Weapon is { } wa && to.Weapon is { } wb) Stat("Damage", wa.DamagePerShot, wb.DamagePerShot, " a shot");
         if (Math.Abs(to.Toughness - from.Toughness) > 1e-9) Stat("Toughness", from.Toughness, to.Toughness, "");

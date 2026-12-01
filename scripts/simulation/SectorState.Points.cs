@@ -86,7 +86,7 @@ public sealed partial class SectorState
             var rng = new DeterministicRandom(Seed ^ NewGame.SeedFromText("points " + kind.Id) ^ (0xD1B54A32D192ED03UL * (ulong)(systemIndex + 1)));
             var count = (int)Math.Floor(mean + rng.NextDouble());
             var places = _bodies.Where(b => b.Id.Value < PointBodyIdBase && StarOf(b.Id)?.Id == star.Id && (kind.Type == PointType.Ruin
-                ? b.IsMineable && b.Kind is BodyKind.Planet or BodyKind.Moon
+                ? b.IsMineable && !b.DepositsOnly && b.Kind is BodyKind.Planet or BodyKind.Moon
                 : b.Kind is BodyKind.Planet or BodyKind.GasGiant)).ToList();
             if (places.Count == 0) continue;
             for (var i = 0; i < count; i++)

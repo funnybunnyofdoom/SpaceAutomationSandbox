@@ -130,6 +130,9 @@ public sealed record PartDefinition
     /// <summary>Repair work repair drones do away from a shipyard (#86), kg per second.</summary>
     public double RepairRateKgPerS { get; init; }
 
+    /// <summary>A sensor's reach (#172): a craft with it aboard surveys bodies this far from their surface. The best aboard counts.</summary>
+    public double SurveyRangeM { get; init; }
+
     /// <summary>Robots this part holds (robot bay, #13): they count as crew for running a craft, using power instead of food.</summary>
     public int RobotCount { get; init; }
 
@@ -182,7 +185,7 @@ public sealed class PartCatalog
             if (part.ThrustN < 0 || part.CargoCapacityKg < 0 || part.EnergyCapacityKJ < 0 || part.MiningRateKgPerS < 0
                 || part.FabricationRateKgPerS < 0 || part.RefiningRateKgPerS < 0
                 || part.PowerUseKW < 0 || part.PowerGenerationKW < 0 || part.EjectionRateKgPerS < 0
-                || part.CrewCapacity < 0 || part.FoodRateKgPerS < 0 || part.RobotCount < 0 || part.SalvageRateKgPerS < 0 || part.ShieldCapacity < 0 || part.HarvestRateKgPerS < 0 || part.RanchRateKgPerS < 0 || part.PenCapacityKg < 0 || part.AntimatterCapacityKg < 0 || part.NanoRepairKgPerS < 0 || part.ShieldRechargePerS < 0 || part.RepairRateKgPerS < 0 || part.ResearchRatePerS < 0)
+                || part.CrewCapacity < 0 || part.FoodRateKgPerS < 0 || part.RobotCount < 0 || part.SalvageRateKgPerS < 0 || part.ShieldCapacity < 0 || part.HarvestRateKgPerS < 0 || part.RanchRateKgPerS < 0 || part.PenCapacityKg < 0 || part.AntimatterCapacityKg < 0 || part.NanoRepairKgPerS < 0 || part.ShieldRechargePerS < 0 || part.RepairRateKgPerS < 0 || part.ResearchRatePerS < 0 || part.SurveyRangeM < 0)
                 throw new FormatException($"Part '{part.Id}' has a negative stat.");
             ValidateMaterials(part, materials);
             ValidateGenerator(part, materials);

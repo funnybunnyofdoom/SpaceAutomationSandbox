@@ -66,6 +66,7 @@ public static class PartFacts
         Add(p.ShieldCapacity > 0, "shield", $"Shield: takes {N(p.ShieldCapacity)} parts' worth of damage, full again in {N(p.ShieldCapacity / Math.Max(p.ShieldRechargePerS, 1e-9))} s.");
         Add(p.SalvageRateKgPerS > 0, "salvage", $"Cuts up wrecks within reach at {N(p.SalvageRateKgPerS)} kg/s.");
         Add(p.RepairRateKgPerS > 0, "hull", $"Repairs this craft and craft docked to it at {N(p.RepairRateKgPerS)} kg/s.");
+        Add(p.SurveyRangeM > 0, "survey", $"Surveys bodies within {N(p.SurveyRangeM / 1000)} km of their surface (2 km without a sensor). Only the best sensor aboard counts.");
         Add(p.NanoRepairKgPerS > 0, "hull", $"Nanites repair this craft at {N(p.NanoRepairKgPerS)} kg/s and rebuild lost parts.");
         Add(p.HarvestRateKgPerS > 0, "life", $"Harvests native plants at {N(p.HarvestRateKgPerS)} kg/s.");
         Add(p.IsRepeller, "life", "Keeps native animals off the site it's anchored on.");
@@ -94,7 +95,7 @@ public static class PartFacts
         : p.CargoCapacityKg > 0 || p.AntimatterCapacityKg > 0 ? "Storage"
         : p.IsControlSource || p.IsAnchorClamp || p.IsFoundation ? "Structure"
         : p.Id == "paint_bay" || p.MiningRateKgPerS > 0 || p.RefiningRateKgPerS > 0 || p.FabricationRateKgPerS > 0 || p.ConverterKW > 0 || p.EjectionRateKgPerS > 0
-          || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 ? "Industry"
+          || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 || p.SurveyRangeM > 0 ? "Industry"
         : "Structure";
 
     private static string N(double value) => value.ToString("#,0.####", CultureInfo.InvariantCulture);

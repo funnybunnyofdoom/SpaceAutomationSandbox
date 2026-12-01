@@ -53,7 +53,7 @@ public sealed partial class SectorState
         if (!_byId.TryGetValue(job.SourceBodyId, out var source) || !source.IsMineable)
             return new(false, "The source must be a mineable body.");
         if (!source.AnySiteSurveyed)
-            return new(false, $"{source.Name} hasn't been surveyed: fly a ship you pilot within {SurveyRangeM / 1000:0} km of it first.");
+            return new(false, $"{source.Name} hasn't been surveyed: fly a ship you pilot within {SurveyRangeM / 1000:0} km of it first (further with a sensor), or send a scout.");
         if (LawForbidsMining(source) is { } forbidden) return new(false, $"Not allowed: {forbidden}.");
         if (!_craftsById.TryGetValue(job.DestinationId, out var destination) || destination.Id == craft.Id)
             return new(false, "The destination must be another craft.");

@@ -16,6 +16,7 @@ public partial class WorldOptionsBox : VBoxContainer
     private readonly List<(WorldOption Option, OptionButton Choice)> _choices = new();
     private WorldOptions _options = WorldOptions.Usual();
     private SpinBox? _yearMin, _yearMax; // only on the New Game screen (#155)
+    private OptionButton? _homeStock; // only on the New Game screen (#173)
 
     /// <summary>An option was changed.</summary>
     public event Action? Changed;
@@ -73,6 +74,24 @@ public partial class WorldOptionsBox : VBoxContainer
                 ThemeTypeVariation = "HudText", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(280, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = new Color(1, 1, 1, 0.7f),
             });
         }
+        if (newGame) // #173
+        {
+            var row = new HBoxContainer();
+            row.AddThemeConstantOverride("separation", 10);
+            _rows.AddChild(row);
+            row.AddChild(new Label { Text = "Home's ore", CustomMinimumSize = new Vector2(150, 0) });
+            _homeStock = new OptionButton { TooltipText = "Ore to mine on Home itself", CustomMinimumSize = new Vector2(110, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
+            foreach (var stock in Enum.GetNames<HomeStock>()) _homeStock.AddItem(stock);
+            _homeStock.ItemSelected += i => { _options.HomeResources = (HomeStock)(int)i; Show_(); Changed?.Invoke(); };
+            row.AddChild(_homeStock);
+            var normal = SectorGenerator.HomeDepositsKg;
+            (beside ? row : (Container)_rows).AddChild(new Label
+            {
+                Text = $"Deposits on Home to start with: iron ore, silicate, copper ore and ice (usual: {normal["iron_ore"] / 1000:0} t, {normal["silicate"] / 1000:0} t, {normal["copper_ore"] / 1000:0} t and {normal["ice"] / 1000:0} t). "
+                       + "Small has half, Rich twice as much. Only the deposits can be mined: Home itself can't be dug away. Only chosen when the world is made.",
+                ThemeTypeVariation = "HudText", AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(280, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill, Modulate = new Color(1, 1, 1, 0.7f),
+            });
+        }
         _reset.Pressed += () =>
         {
             _options.ResetYear();
@@ -106,5 +125,6 @@ public partial class WorldOptionsBox : VBoxContainer
         foreach (var (option, choice) in _choices) choice.Select((int)_options[option.Id]);
         _yearMin?.SetValueNoSignal(_options.YearMinHours);
         _yearMax?.SetValueNoSignal(_options.YearMaxHours);
+        _homeStock?.Select((int)_options.HomeResources);
     }
 }

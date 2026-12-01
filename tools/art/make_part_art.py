@@ -346,6 +346,15 @@ def repair_drones(a):
     return b, d
 
 
+def sensor(a):
+    """A sensor array (#172): a dish with its feed, and scan waves going out."""
+    b, d = panel(), Img()
+    d.disc(8, 10, 4.6, DARK); d.ring(8, 10, 3.6, 4.6, shade(a, 0.7)); d.disc(8, 10, 2.4, shade(a, 0.9)); d.disc(8, 10, 1.1, HILITE)
+    for x, y in ((4, 4), (5, 3), (6, 3), (7, 2), (8, 2), (9, 2), (10, 3), (11, 3), (12, 4)): d.set(x, y, a)  # outer wave
+    for x, y in ((6, 5), (7, 4), (8, 4), (9, 4), (10, 5)): d.set(x, y, shade(a, 1.3))  # inner wave
+    return b, d
+
+
 def armour_plate(a):
     b, d = panel(), Img()
     d.rect(1, 1, 14, 14, a); d.outline(1, 1, 14, 14, shade(a, 1.4)); d.outline(3, 3, 12, 12, shade(a, 0.7))
@@ -655,7 +664,7 @@ DRAW = {
     "antimatter_factory": antimatter_factory, "containment": containment, "antimatter_reactor": lambda a: glow_core(a, 2),
     "antimatter_drive": antimatter_drive, "quantum_drive": quantum_drive, "nanite_bay": nanite_bay, "nano_assembler": nano_assembler,
     "gate_lock": gate_lock, "repeller": repeller, "ranch": ranch, "animal_pen": animal_pen, "harvester": harvester, "armour_plate": armour_plate, "missile_launcher": missile_launcher, "point_defense": point_defense,
-    "shield_generator": shield_generator, "salvage_arm": salvage_arm, "repair_drones": repair_drones,
+    "shield_generator": shield_generator, "salvage_arm": salvage_arm, "repair_drones": repair_drones, "sensor": sensor,
     "autocannon": autocannon, "laser": laser,
     "research_lab": research_lab,
     "fuel_generator": fuel_generator,
@@ -690,11 +699,13 @@ def main():
     for p in parts:  # tiers drawn from their Mk I
         base, _, tier = p["id"].rpartition("_mk")
         if p["id"] not in DRAW and base in DRAW and tier.isdigit(): DRAW[p["id"]] = tiered(DRAW[base], int(tier))
-    missing = [p["id"] for p in parts if p["id"] not in DRAW]
+    hand_made = {p["id"] for p in parts if p["id"] not in DRAW and os.path.isfile(os.path.join(out, p["id"] + ".pxo"))}  # e.g. the paint bay: left as it is
+    missing = [p["id"] for p in parts if p["id"] not in DRAW and p["id"] not in hand_made]
     if missing:
         sys.exit(f"no drawing for: {', '.join(missing)}")
     sheet = []
     for p in parts:
+        if p["id"] in hand_made: continue
         base, detail = DRAW[p["id"]](hex_rgba(p.get("placeholderColor", "#ff00ff")))
         target = os.path.join(out, p["id"] + ".pxo")
         layers = [("base", base.px), ("detail", detail.px)]

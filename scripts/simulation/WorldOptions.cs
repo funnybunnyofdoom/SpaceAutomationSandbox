@@ -7,6 +7,9 @@ namespace SpaceAutomationSandbox.Simulation;
 /// <summary>How much of something a world has.</summary>
 public enum WorldAmount { Off, Rare, Normal, Often }
 
+/// <summary>How much ore Home starts with (#173).</summary>
+public enum HomeStock { None, Small, Normal, Rich }
+
 /// <summary>An option of the New Game screen's Advanced section (#119).</summary>
 public sealed record WorldOption(string Id, string Name, string Description);
 
@@ -38,6 +41,15 @@ public sealed class WorldOptions
     public double YearMinHours { get => _yearMin; set => _yearMin = Math.Clamp(value, YearHoursLowest, YearHoursHighest); }
     public double YearMaxHours { get => _yearMax; set => _yearMax = Math.Clamp(value, YearHoursLowest, YearHoursHighest); }
 
+    /// <summary>Home's starter deposits (#173). Only used when a world is made.</summary>
+    public HomeStock HomeResources
+    {
+        get => _homeStock;
+        set => _homeStock = Enum.IsDefined(value) ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    private HomeStock _homeStock = HomeStock.Normal;
+
     /// <summary>What a new game has if nothing is changed.</summary>
     public static WorldOptions Usual() => Every(WorldAmount.Normal);
 
@@ -65,20 +77,22 @@ public sealed class WorldOptions
     {
         var copy = new WorldOptions();
         foreach (var (id, amount) in _amounts) copy._amounts[id] = amount;
-        (copy._yearMin, copy._yearMax) = (_yearMin, _yearMax);
+        (copy._yearMin, copy._yearMax, copy._homeStock) = (_yearMin, _yearMax, _homeStock);
         return copy;
     }
 
-    public bool IsUsual => All.All(o => this[o.Id] == WorldAmount.Normal) && YearIsUsual;
+    public bool IsUsual => All.All(o => this[o.Id] == WorldAmount.Normal) && YearIsUsual && _homeStock == HomeStock.Normal;
 
     public bool YearIsUsual => _yearMin == DefaultYearMinHours && _yearMax == DefaultYearMaxHours;
 
-    public void ResetYear() => (_yearMin, _yearMax) = (DefaultYearMinHours, DefaultYearMaxHours);
+    /// <summary>What's only chosen when a world is made, back to the usual: the year (#155) and Home's ore (#173).</summary>
+    public void ResetYear() => (_yearMin, _yearMax, _homeStock) = (DefaultYearMinHours, DefaultYearMaxHours, HomeStock.Normal);
 
     /// <summary>One line: what differs from usual.</summary>
     public string Summary()
     {
         var changed = All.Where(o => this[o.Id] != WorldAmount.Normal).Select(o => $"{o.Name}: {this[o.Id].ToString().ToLowerInvariant()}").ToList();
+        if (_homeStock != HomeStock.Normal) changed.Add($"Home's ore: {_homeStock.ToString().ToLowerInvariant()}");
         if (!YearIsUsual) changed.Add($"year {Math.Min(_yearMin, _yearMax):0}–{Math.Max(_yearMin, _yearMax):0} h");
         return changed.Count == 0 ? "everything as usual" : string.Join(", ", changed);
     }
