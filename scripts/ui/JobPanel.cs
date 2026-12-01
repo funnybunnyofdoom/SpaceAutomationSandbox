@@ -39,6 +39,7 @@ public partial class JobPanel : PanelContainer
     private OptionButton _tradeHome = null!, _tradeGive = null!, _tradeWith = null!, _tradeGet = null!;
     private VBoxContainer _programRows = null!;
     private OptionButton _program = null!;
+    private readonly ProgramPicks _picks = new(); // #154
     private List<int> _programs = new();
 
     /// <summary>Opens the programs (#120), on this one if any.</summary>
@@ -206,6 +207,8 @@ public partial class JobPanel : PanelContainer
         box.AddChild(_programRows);
         _program = new OptionButton { FocusMode = FocusModeEnum.None };
         _programRows.AddChild(_program);
+        _program.ItemSelected += _ => ShowPicks();
+        _programRows.AddChild(_picks); // the program's choices, picked here (#154)
         var edit = new Button { Text = "Make or change programs...", Icon = UiIcons.Get("edit_program"), FocusMode = FocusModeEnum.None };
         edit.Pressed += () => ProgramsChosen?.Invoke(_program.Selected >= 0 && _program.Selected < _programs.Count ? _programs[_program.Selected] : null);
         _programRows.AddChild(edit);
@@ -421,6 +424,13 @@ public partial class JobPanel : PanelContainer
         foreach (var p in _sector().Programs) _program.AddItem($"{p.Name}  ({p.Count} steps)");
         if (_programs.Count == 0) _program.AddItem("(no program yet)");
         if (_craft()?.Job is ProgramJob job) Select(_program, _programs.IndexOf(job.ProgramId));
+        ShowPicks();
+    }
+
+    private void ShowPicks()
+    {
+        var program = _program.Selected >= 0 && _program.Selected < _programs.Count ? _sector().ProgramById(_programs[_program.Selected]) : null;
+        _picks.Show(_sector(), program, _craft(), _materials);
     }
 
     /// <summary>The trade stations there are (#89), and the route's current choices.</summary>
@@ -601,7 +611,7 @@ public partial class JobPanel : PanelContainer
         var craft = _craft();
         if (craft is null) return;
         if (_kind.Selected == 3) { Show(_sector().StartJob(craft.Id, new SurveyJob())); return; }
-        if (_kind.Selected == 9) { Show(_program.Selected >= 0 && _program.Selected < _programs.Count ? _sector().StartJob(craft.Id, new ProgramJob(_programs[_program.Selected])) : new ActionResult(false, "Make a program first.")); return; }
+        if (_kind.Selected == 9) { Show(_program.Selected >= 0 && _program.Selected < _programs.Count ? _sector().StartJob(craft.Id, new ProgramJob(_programs[_program.Selected]) { Picks = _picks.Picks }) : new ActionResult(false, "Make a program first.")); return; }
         if (_kind.Selected == 8) // trade routes (#89)
         {
             if (_tradeWith.Selected < 0 || _tradeWith.Selected >= _traders.Count || _tradeGet.Selected < 0 || _tradeGet.Selected >= _tradeGoods.Count || _stations.Count == 0)

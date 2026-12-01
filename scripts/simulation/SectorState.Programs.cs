@@ -38,17 +38,20 @@ public sealed partial class SectorState
     }
 
     /// <summary>Adds a program (id 0), or changes one for every ship that runs it; each keeps its place where its step is still there.</summary>
-    public ActionResult SaveProgram(int id, string name, IReadOnlyList<ProgramStep> steps, out int savedAs)
+    public ActionResult SaveProgram(int id, string name, IReadOnlyList<ProgramStep> steps, out int savedAs) => SaveProgram(id, name, steps, null, out savedAs);
+
+    /// <summary>As above, with the choices picked when a ship is given it (#154).</summary>
+    public ActionResult SaveProgram(int id, string name, IReadOnlyList<ProgramStep> steps, IReadOnlyList<ProgramChoice>? choices, out int savedAs)
     {
         savedAs = id;
         name = CleanName(name);
         if (Parts is null) return new(false, "Part data isn't loaded.");
-        if (JobProgram.Problem(name, steps, Parts.Materials) is { } why) return new(false, why);
+        if (JobProgram.Problem(name, steps, Parts.Materials, choices) is { } why) return new(false, why);
         if (id != 0 && !_programs.ContainsKey(id)) return new(false, "That program is gone.");
         if (_programs.Values.Any(p => p.Id != id && string.Equals(p.Name, name, StringComparison.OrdinalIgnoreCase))) return new(false, $"Another program is called {name}.");
         if (id == 0) id = _programs.Count == 0 ? 1 : _programs.Keys.Last() + 1;
         var before = _programs.GetValueOrDefault(id);
-        var program = _programs[id] = new JobProgram(id, name, steps);
+        var program = _programs[id] = new JobProgram(id, name, steps, choices?.Select(c => c with { Name = c.Name.Trim() }).ToList());
         savedAs = id;
         var ships = 0;
         foreach (var craft in _crafts)
@@ -81,11 +84,30 @@ public sealed partial class SectorState
         var craft = GetCraft(craftId);
         if (craft.Stats.TotalThrustN <= 0) return new(false, $"{craft.Name} can't fly.");
         if (!_programs.TryGetValue(job.ProgramId, out var program)) return new(false, "That program is gone.");
+        if (PickProblem(program, job.Picks, craft) is { } unpicked) return new(false, unpicked);
         job.Active = true;
         job.WaitReason = null;
         GoTo(job, 0);
         craft.Job = job;
         return new(true, $"{craft.Name}: running {program.Name}.");
+    }
+
+    /// <summary>Why a ship's picks for a program's choices won't do (#154), or null: every choice picked, and each still there.</summary>
+    public string? PickProblem(JobProgram program, IReadOnlyDictionary<int, string> picks, CraftState? craft = null)
+    {
+        foreach (var choice in program.Choices)
+        {
+            if (!picks.TryGetValue(choice.Id, out var pick) || pick.Length == 0) return $"Pick {choice.Name}.";
+            var ok = choice.Kind switch
+            {
+                ChoiceKind.Station => uint.TryParse(pick, out var s) && _craftsById.TryGetValue(new CraftId(s), out var station) && !station.IsWreck && IsPlayers(station)
+                                      && station.Stats.DockingPorts.Count > 0 && station.Id != craft?.Id,
+                ChoiceKind.Body => uint.TryParse(pick, out var b) && _byId.ContainsKey(new BodyId(b)),
+                _ => Parts?.Materials.Contains(pick) == true,
+            };
+            if (!ok) return $"{choice.Name}: what was picked isn't there now. Pick again.";
+        }
+        return null;
     }
 
     private static void GoTo(ProgramJob job, int stepId)
@@ -169,7 +191,8 @@ public sealed partial class SectorState
                 continue;
             }
             var op = program.Ops[at];
-            if (op.Step is not { } step) { at = op.Target; continue; }
+            if (op.Step is not { } raw) { at = op.Target; continue; }
+            var step = JobProgram.Bind(raw, job.Picks); // the ship's picks for the program's choices (#154)
             if (step.Kind == StepKind.If)
             {
                 GoTo(job, step.Id);
@@ -451,7 +474,8 @@ public sealed partial class SectorState
     /// <summary>The leg a program's step is on, if it's going somewhere.</summary>
     private (CraftState? Station, CelestialBodyState? Body) ProgramLeg(CraftState craft, ProgramJob job)
     {
-        if (!job.Begun || job.Holding || job.WaitReason is not null || !_programs.TryGetValue(job.ProgramId, out var program) || program.PlaceOf(job.StepId) is not (>= 0 and var at) || program.Ops[at].Step is not { } step) return default;
+        if (!job.Begun || job.Holding || job.WaitReason is not null || !_programs.TryGetValue(job.ProgramId, out var program) || program.PlaceOf(job.StepId) is not (>= 0 and var at) || program.Ops[at].Step is not { } raw) return default;
+        var step = JobProgram.Bind(raw, job.Picks);
         if (step.Kind == StepKind.FlyTo && step.BodyId != 0) return (null, _byId.GetValueOrDefault(new BodyId(step.BodyId)));
         if (step.Kind is not (StepKind.FlyTo or StepKind.Dock or StepKind.Load or StepKind.Unload or StepKind.Refuel or StepKind.Recharge) || step.StationId == 0) return default;
         return _craftsById.TryGetValue(new CraftId(step.StationId), out var station) && craft.DockedToCraftId != station.Id && !station.IsWreck && IsPlayers(station) && station.Id != craft.Id ? (station, null) : default;
@@ -460,7 +484,7 @@ public sealed partial class SectorState
     // --- Checking ---
 
     /// <summary>A dry run: which steps a ship would go through as things are now, and what's wrong with any of them. Changes nothing.</summary>
-    public IReadOnlyList<StepCheck> CheckProgram(CraftState craft, IReadOnlyList<ProgramStep> steps)
+    public IReadOnlyList<StepCheck> CheckProgram(CraftState craft, IReadOnlyList<ProgramStep> steps, IReadOnlyDictionary<int, string>? picks = null)
     {
         var found = new List<StepCheck>();
         Walk(steps, reached: true);
@@ -468,9 +492,11 @@ public sealed partial class SectorState
 
         void Walk(IReadOnlyList<ProgramStep> list, bool reached)
         {
-            foreach (var step in list)
+            foreach (var raw in list)
             {
-                var wrong = Wrong(craft, step);
+                // With picks (a ship running it), choices are filled in; without, a step that names one can't be checked yet (#154).
+                var step = picks is null ? raw : JobProgram.Bind(raw, picks);
+                var wrong = picks is null && UsesChoice(raw) ? null : Wrong(craft, step);
                 if (step.Kind == StepKind.If)
                 {
                     var yes = step.Until is { } test && Holds(test, craft, 0);
@@ -484,6 +510,9 @@ public sealed partial class SectorState
             }
         }
     }
+
+    private static bool UsesChoice(ProgramStep s) => s.StationChoice != 0 || s.BodyChoice != 0 || s.MaterialChoice != 0
+        || new[] { s.OnlyIf, s.Until }.Any(c => c?.Tests.Any(t => t.StationChoice != 0 || t.MaterialChoice != 0) == true);
 
     private string? Wrong(CraftState craft, ProgramStep step)
     {
@@ -507,35 +536,40 @@ public sealed partial class SectorState
         }
     }
 
-    /// <summary>A step in words.</summary>
-    public string Describe(ProgramStep step)
+    /// <summary>A step in words; a choice (#154) shows as its name in brackets.</summary>
+    public string Describe(ProgramStep step, IReadOnlyList<ProgramChoice>? choices = null)
     {
-        string Station() => step.StationId == 0 ? "where it's docked" : _craftsById.TryGetValue(new CraftId(step.StationId), out var s) ? s.Name : "(gone)";
-        string Material() => step.Material.Length == 0 ? "..." : Word(step.Material);
+        string Choice(int id) => $"[{choices?.FirstOrDefault(c => c.Id == id)?.Name ?? "a choice"}]";
+        string Station() => step.StationChoice != 0 ? Choice(step.StationChoice) : step.StationId == 0 ? "where it's docked" : _craftsById.TryGetValue(new CraftId(step.StationId), out var s) ? s.Name : "(gone)";
+        string Material() => step.MaterialChoice != 0 ? Choice(step.MaterialChoice) : step.Material.Length == 0 ? "..." : Word(step.Material);
+        string Body() => step.BodyChoice != 0 ? Choice(step.BodyChoice) : _byId.TryGetValue(new BodyId(step.BodyId), out var b) ? b.Name : "...";
         var text = step.Kind switch
         {
-            StepKind.FlyTo => $"Fly to {(step.BodyId != 0 ? _byId.TryGetValue(new BodyId(step.BodyId), out var b) ? b.Name : "(gone)" : Station())}",
+            StepKind.FlyTo => $"Fly to {(step.BodyChoice != 0 || step.BodyId != 0 ? Body() : Station())}",
             StepKind.Dock => $"Dock at {Station()}",
             StepKind.Load => $"Load {Material()} at {Station()}, {(step.Tonnes > 0 ? $"up to {step.Tonnes:0.##} t aboard" : "as much as fits")}{(step.UntilDone ? ", until it's there" : "")}",
-            StepKind.Unload => $"Unload {(step.Material.Length == 0 ? "everything but fuel" : Word(step.Material))} at {Station()}{(step.Tonnes > 0 ? $", keeping {step.Tonnes:0.##} t" : "")}{(step.UntilDone ? ", until it's gone" : "")}",
-            StepKind.Mine => $"Mine {Material()} at {(_byId.TryGetValue(new BodyId(step.BodyId), out var source) ? source.Name : "...")} until {step.Percent:0}% full",
-            StepKind.Wait => "Wait" + (step.Seconds > 0 ? $" {step.Seconds:0} s" : "") + (step.Until is { } u ? (step.Seconds > 0 ? " or" : "") + $" until {Describe(u)}" : ""),
+            StepKind.Unload => $"Unload {(step.MaterialChoice == 0 && step.Material.Length == 0 ? "everything but fuel" : Material())} at {Station()}{(step.Tonnes > 0 ? $", keeping {step.Tonnes:0.##} t" : "")}{(step.UntilDone ? ", until it's gone" : "")}",
+            StepKind.Mine => $"Mine {Material()} at {Body()} until {step.Percent:0}% full",
+            StepKind.Wait => "Wait" + (step.Seconds > 0 ? $" {step.Seconds:0} s" : "") + (step.Until is { } u ? (step.Seconds > 0 ? " or" : "") + $" until {Describe(u, choices)}" : ""),
             StepKind.Recharge => $"Recharge at {Station()} to {step.Percent:0}%{(step.Seconds > 0 ? $", {step.Seconds:0} s at most" : "")}",
             StepKind.Refuel => $"Refuel at {Station()}{(step.Tonnes > 0 ? $" to {step.Tonnes:0.##} t" : "")}",
-            StepKind.Repair => $"Repair at {(step.StationId == 0 ? "the nearest shipyard" : Station())}",
+            StepKind.Repair => $"Repair at {(step.StationId == 0 && step.StationChoice == 0 ? "the nearest shipyard" : Station())}",
             StepKind.Message => $"Say \"{step.Text}\"",
-            _ => $"If {(step.Until is { } test ? Describe(test) : "...")}",
+            _ => $"If {(step.Until is { } test ? Describe(test, choices) : "...")}",
         };
-        return text + (step.OnlyIf is { } only ? $"  [only if {Describe(only)}]" : "");
+        return text + (step.OnlyIf is { } only ? $"  (only if {Describe(only, choices)})" : "");
     }
 
     private string Word(string material) => Parts is { } p && p.Materials.Contains(material) ? p.Materials.Get(material).Name.ToLowerInvariant() : material;
 
-    public string Describe(ProgramCondition condition) => string.Join(condition.Any ? " or " : " and ", condition.Tests.Select(Describe));
+    public string Describe(ProgramCondition condition, IReadOnlyList<ProgramChoice>? choices = null) => string.Join(condition.Any ? " or " : " and ", condition.Tests.Select(t => Describe(t, choices)));
 
-    public string Describe(ProgramTest t)
+    public string Describe(ProgramTest t, IReadOnlyList<ProgramChoice>? choices = null)
     {
-        var station = t.StationId != 0 && _craftsById.TryGetValue(new CraftId(t.StationId), out var s) ? s.Name : "(no station)";
+        string Choice(int id) => $"[{choices?.FirstOrDefault(c => c.Id == id)?.Name ?? "a choice"}]";
+        var station = t.StationChoice != 0 ? Choice(t.StationChoice) : t.StationId != 0 && _craftsById.TryGetValue(new CraftId(t.StationId), out var s) ? s.Name : "(no station)";
+        if (t.MaterialChoice != 0) t = t with { Material = "" };
+        string Word(string m) => t.MaterialChoice != 0 ? Choice(t.MaterialChoice) : this.Word(m);
         var (what, unit) = t.Kind switch
         {
             TestKind.CargoPercent => ("the hold is", "% full"),

@@ -40,6 +40,8 @@ public partial class ProgramPanel : PanelContainer
     private readonly Button _save, _saveNew, _delete, _export, _run, _addYes, _addNo, _up, _down, _copy, _remove;
     private readonly List<(int Id, Button Row, Label Note)> _rows = new();
     private List<ProgramStep> _draft = new();
+    private List<ProgramChoice> _choices = new(); // #154
+    private readonly HFlowContainer _choiceRows;
     private int _id, _selected;
     private bool _dirty;
     private string? _confirm;
@@ -85,6 +87,8 @@ public partial class ProgramPanel : PanelContainer
         files.AddChild(Press("Import...", "Takes in a program file; stations are found by name, the rest is left to choose", () => Pick(FileDialog.FileModeEnum.OpenFile, "", Import)));
         files.AddChild(_export = Press("Export...", "Writes the program to a file, for another game or someone else", () => Pick(FileDialog.FileModeEnum.SaveFile, $"{BlueprintEditor.SlugFromName(_name.Text)}.json", Export)));
         box.AddChild(_users = new Label { ThemeTypeVariation = "HudText", Modulate = new Color(1, 1, 1, 0.75f) });
+        // Choices (#154): targets picked when a ship is given the program, used by steps instead of a fixed station, body or material.
+        box.AddChild(_choiceRows = new HFlowContainer { TooltipText = "Picked in the Job panel when a ship is given this program. Steps and tests can use them instead of a fixed station, body or material." });
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsStretchRatio = 1.1f, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         box.AddChild(scroll);
@@ -172,6 +176,7 @@ public partial class ProgramPanel : PanelContainer
         var program = _sector().ProgramById(id);
         _id = program?.Id ?? 0;
         _draft = program?.Steps.ToList() ?? new();
+        _choices = program?.Choices.ToList() ?? new();
         _name.Text = program?.Name ?? "";
         _selected = _draft.FirstOrDefault()?.Id ?? 0;
         _dirty = false;
@@ -220,7 +225,7 @@ public partial class ProgramPanel : PanelContainer
 
     private bool Save(int id)
     {
-        var result = _sector().SaveProgram(id, _name.Text, _draft, out var saved);
+        var result = _sector().SaveProgram(id, _name.Text, _draft, _choices, out var saved);
         Say(result.Message, result.Done ? Severity.Good : Severity.Bad);
         if (!result.Done) return false;
         _id = saved;
@@ -236,8 +241,10 @@ public partial class ProgramPanel : PanelContainer
     {
         if (_craft() is not { } craft) return;
         if ((_dirty || _id == 0) && !Save(_id)) return;
-        var result = _sector().StartJob(craft.Id, new ProgramJob(_id));
-        Say(result.Message, result.Done ? Severity.Good : Severity.Bad);
+        var sector = _sector();
+        var picks = sector.ProgramById(_id) is { } program ? ProgramPicks.Defaults(sector, program, craft) : new SortedDictionary<int, string>();
+        var result = sector.StartJob(craft.Id, new ProgramJob(_id) { Picks = picks });
+        Say(result.Done ? result.Message : result.Message + (_choices.Count > 0 ? " Give it to the ship in the Job panel to pick its choices." : ""), result.Done ? Severity.Good : Severity.Bad);
         if (result.Done) Changed?.Invoke();
         RefreshRows();
     }
@@ -286,12 +293,13 @@ public partial class ProgramPanel : PanelContainer
         {
             if (new System.IO.FileInfo(path).Length > 1_000_000) throw new FormatException("The file is too big to be a program.");
             var sector = _sector();
-            var (name, steps) = JobProgram.FromFile(System.IO.File.ReadAllText(path), _materials,
+            var (name, steps, choices) = JobProgram.FromFileWithChoices(System.IO.File.ReadAllText(path), _materials,
                 n => sector.Crafts.FirstOrDefault(c => n.Length > 0 && SectorState.IsPlayers(c) && c.Name == n)?.Id.Value ?? 0, n => sector.Bodies.FirstOrDefault(b => n.Length > 0 && b.Name == n)?.Id.Value ?? 0);
             if (_dirty && !Confirmed("import", "This program has changes that aren't saved. Import again to discard them.")) return;
             Load(0);
             _name.Text = name;
             _draft = steps;
+            _choices = choices;
             _selected = steps[0].Id;
             Edited();
             Relist();
@@ -304,10 +312,10 @@ public partial class ProgramPanel : PanelContainer
     private void Export(string path)
     {
         var sector = _sector();
-        if (JobProgram.Problem(_name.Text, _draft, _materials) is { } why) { Say(why, Severity.Bad); return; }
+        if (JobProgram.Problem(_name.Text, _draft, _materials, _choices) is { } why) { Say(why, Severity.Bad); return; }
         try
         {
-            var text = new JobProgram(_id, _name.Text.Trim(), _draft).ToFile(i => sector.Crafts.FirstOrDefault(c => c.Id.Value == i)?.Name, i => sector.Bodies.FirstOrDefault(b => b.Id.Value == i)?.Name);
+            var text = new JobProgram(_id, _name.Text.Trim(), _draft, _choices).ToFile(i => sector.Crafts.FirstOrDefault(c => c.Id.Value == i)?.Name, i => sector.Bodies.FirstOrDefault(b => b.Id.Value == i)?.Name);
             System.IO.File.WriteAllText(path.EndsWith(".json", StringComparison.OrdinalIgnoreCase) ? path : path + ".json", text);
             Say("Exported.", Severity.Good);
         }
@@ -316,8 +324,68 @@ public partial class ProgramPanel : PanelContainer
 
     // --- The steps ---
 
+    // --- Choices (#154) ---
+
+    private void ShowChoices()
+    {
+        foreach (var child in _choiceRows.GetChildren()) { _choiceRows.RemoveChild(child); child.QueueFree(); }
+        _choiceRows.AddChild(new Label { Text = _choices.Count == 0 ? "Choices: none" : "Choices:" });
+        for (var i = 0; i < _choices.Count; i++)
+        {
+            var index = i;
+            var choice = _choices[i];
+            var name = new LineEdit { Text = choice.Name, MaxLength = JobProgram.MaxChoiceName, CustomMinimumSize = new Vector2(120, 0), TooltipText = "What it's called when it's picked, e.g. Destination" };
+            name.TextChanged += t => { _choices[index] = _choices[index] with { Name = t }; Edited(); RefreshRows(); };
+            _choiceRows.AddChild(name);
+            var kind = new OptionButton { FocusMode = FocusModeEnum.None, TooltipText = "What can be picked for it" };
+            foreach (var k in new[] { "a station", "a body", "a material" }) kind.AddItem(k);
+            kind.Select((int)choice.Kind);
+            kind.ItemSelected += k =>
+            {
+                _choices[index] = _choices[index] with { Kind = (ChoiceKind)k };
+                _draft = Unchoose(_draft, _choices[index].Id); // steps that used it as the other kind no longer can
+                Edited();
+                ShowSteps();
+            };
+            _choiceRows.AddChild(kind);
+            _choiceRows.AddChild(Press("×", "Removes this choice; steps that used it go back to no target", () =>
+            {
+                _draft = Unchoose(_draft, choice.Id);
+                _choices.RemoveAt(index);
+                Edited();
+                ShowSteps();
+            }));
+        }
+        if (_choices.Count < JobProgram.MaxChoices)
+            _choiceRows.AddChild(Press("Add choice", "A station, body or material picked when a ship is given this program: \"fly to X\", \"unload at X\"", () =>
+            {
+                var id = _choices.Count == 0 ? 1 : _choices.Max(c => c.Id) + 1;
+                _choices.Add(new ProgramChoice { Id = id, Name = _choices.Count == 0 ? "Destination" : $"Choice {id}", Kind = ChoiceKind.Station });
+                Edited();
+                ShowSteps();
+            }));
+    }
+
+    /// <summary>The steps with a choice taken out of them.</summary>
+    private static List<ProgramStep> Unchoose(IEnumerable<ProgramStep> steps, int id)
+    {
+        ProgramCondition? Cond(ProgramCondition? c) => c is null ? null : c with
+        {
+            Tests = c.Tests.Select(t => t with { StationChoice = t.StationChoice == id ? 0 : t.StationChoice, MaterialChoice = t.MaterialChoice == id ? 0 : t.MaterialChoice }).ToList(),
+        };
+        ProgramStep Map(ProgramStep s) => s with
+        {
+            StationChoice = s.StationChoice == id ? 0 : s.StationChoice, BodyChoice = s.BodyChoice == id ? 0 : s.BodyChoice, MaterialChoice = s.MaterialChoice == id ? 0 : s.MaterialChoice,
+            OnlyIf = Cond(s.OnlyIf), Until = Cond(s.Until), Then = s.Then.Select(Map).ToList(), Otherwise = s.Otherwise.Select(Map).ToList(),
+        };
+        return steps.Select(Map).ToList();
+    }
+
+    private IEnumerable<ProgramChoice> ChoicesOf(ChoiceKind kind) => _choices.Where(c => c.Kind == kind && c.Name.Trim().Length > 0);
+
     private void ShowSteps()
     {
+        ShowChoices();
         foreach (var child in _steps.GetChildren()) { _steps.RemoveChild(child); child.QueueFree(); }
         _rows.Clear();
         if (_draft.Count == 0) _steps.AddChild(new Label { Text = "No steps yet: add one below, or start from the job of the craft you fly.", Modulate = new Color(1, 1, 1, 0.65f), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(580, 0) });
@@ -361,15 +429,16 @@ public partial class ProgramPanel : PanelContainer
         _sinceRefresh = 0;
         var sector = _sector();
         var craft = _craft();
-        var checks = craft is null ? new Dictionary<int, StepCheck>() : sector.CheckProgram(craft, _draft).ToDictionary(c => c.StepId);
+        var running = craft?.Job is ProgramJob { Active: true } mine && mine.ProgramId == _id && _id != 0 ? mine.Picks : null; // its picks, if it runs this (#154)
+        var checks = craft is null ? new Dictionary<int, StepCheck>() : sector.CheckProgram(craft, _draft, running).ToDictionary(c => c.StepId);
         var at = craft?.Job is ProgramJob { Active: true } job && job.ProgramId == _id && _id != 0 && !_dirty ? job.StepId : -1;
         var number = 0;
         foreach (var (id, row, note) in _rows)
         {
             number++;
             if (ProgramEdit.Find(_draft, id) is not { } step) continue;
-            row.Text = $"{(id == at ? "▶ " : "")}{number}. {sector.Describe(step)}";
-            row.TooltipText = sector.Describe(step);
+            row.Text = $"{(id == at ? "▶ " : "")}{number}. {sector.Describe(step, _choices)}";
+            row.TooltipText = sector.Describe(step, _choices);
             row.SetPressedNoSignal(id == _selected);
             var check = checks.GetValueOrDefault(id);
             note.Text = check?.Note ?? "";
@@ -421,19 +490,20 @@ public partial class ProgramPanel : PanelContainer
             case StepKind.Dock: Place(grid, step); break;
             case StepKind.Load:
                 Place(grid, step, here: true);
-                MaterialChoice(grid, step.Material, "Material", "(choose)", m => Set(Step! with { Material = m }));
+                MaterialChoice(grid, step.Material, step.MaterialChoice, "Material", "(choose)", (m, c) => Set(Step! with { Material = m, MaterialChoice = c }));
                 Number(grid, "Until aboard, t (0: as much as fits)", step.Tonnes, 0, 100_000, 0.5, v => Set(Step! with { Tonnes = v }));
                 Check(grid, "Stay until it's all there", step.UntilDone, on => Set(Step! with { UntilDone = on }));
                 break;
             case StepKind.Unload:
                 Place(grid, step, here: true);
-                MaterialChoice(grid, step.Material, "Material", "everything but fuel", m => Set(Step! with { Material = m }));
+                MaterialChoice(grid, step.Material, step.MaterialChoice, "Material", "everything but fuel", (m, c) => Set(Step! with { Material = m, MaterialChoice = c }));
                 Number(grid, "Keep aboard, t", step.Tonnes, 0, 100_000, 0.5, v => Set(Step! with { Tonnes = v }));
                 Check(grid, "Stay until it's all gone", step.UntilDone, on => Set(Step! with { UntilDone = on }));
                 break;
             case StepKind.Mine:
-                Bodies(grid, step.BodyId, "Mine at", b => b.IsMineable, id => Set(Step! with { BodyId = id }, rebuild: true));
-                MaterialChoice(grid, step.Material, "Material", "(choose)", m => Set(Step! with { Material = m }), _sector().Bodies.FirstOrDefault(b => b.Id.Value == step.BodyId)?.MineableMaterials.ToList());
+                Bodies(grid, step.BodyId, step.BodyChoice, "Mine at", b => b.IsMineable, (id, c) => Set(Step! with { BodyId = id, BodyChoice = c }, rebuild: true));
+                MaterialChoice(grid, step.Material, step.MaterialChoice, "Material", "(choose)", (m, c) => Set(Step! with { Material = m, MaterialChoice = c }),
+                    step.BodyChoice != 0 ? null : _sector().Bodies.FirstOrDefault(b => b.Id.Value == step.BodyId)?.MineableMaterials.ToList());
                 Number(grid, "Until the hold is, % full", step.Percent, 1, 100, 5, v => Set(Step! with { Percent = v }));
                 break;
             case StepKind.Wait:
@@ -505,46 +575,61 @@ public partial class ProgramPanel : PanelContainer
     private void Place(Container grid, ProgramStep step, bool bodies = false, bool here = false, bool nearestYard = false)
     {
         var option = Choice(grid, "At");
-        var places = new List<(uint Station, uint Body)>();
-        void Item(string text, uint station, uint body, string icon)
+        var places = new List<(uint Station, uint Body, int StationChoice, int BodyChoice)>();
+        var now = (step.StationChoice != 0 || step.BodyChoice != 0 ? 0 : step.StationId, step.BodyChoice != 0 || step.StationChoice != 0 ? 0 : step.BodyId, step.StationChoice, step.BodyChoice);
+        void Item(string text, (uint, uint, int, int) place, string icon)
         {
             option.AddIconItem(UiIcons.Get(icon), text);
-            places.Add((station, body));
-            if (station == step.StationId && body == step.BodyId) option.Select(option.ItemCount - 1);
+            places.Add(place);
+            if (place == now) option.Select(option.ItemCount - 1);
         }
-        Item(here ? "where it's docked" : nearestYard ? "the nearest shipyard" : "(choose)", 0, 0, "help");
-        foreach (var c in Stations()) if (!nearestYard || c.IsShipyard) Item(c.Name, c.Id.Value, 0, c.IsShipyard ? "shipyard" : c.Stats.TotalThrustN > 0 ? "fleet" : "orbit");
-        if (bodies) foreach (var b in _sector().Bodies.Where(b => b.Kind != BodyKind.Star)) Item(b.Name, 0, b.Id.Value, UiIcons.BodyIcon(b));
-        if (option.Selected < 0 || places[option.Selected] != (step.StationId, step.BodyId)) Item("(gone)", step.StationId, step.BodyId, "warn");
-        option.ItemSelected += i => Set(Step! with { StationId = places[(int)i].Station, BodyId = places[(int)i].Body });
+        Item(here ? "where it's docked" : nearestYard ? "the nearest shipyard" : "(choose)", (0, 0, 0, 0), "help");
+        foreach (var c in ChoicesOf(ChoiceKind.Station)) Item($"[{c.Name}]: picked when given", (0, 0, c.Id, 0), "target"); // #154
+        if (bodies) foreach (var c in ChoicesOf(ChoiceKind.Body)) Item($"[{c.Name}]: picked when given", (0, 0, 0, c.Id), "target");
+        foreach (var c in Stations()) if (!nearestYard || c.IsShipyard) Item(c.Name, (c.Id.Value, 0, 0, 0), c.IsShipyard ? "shipyard" : c.Stats.TotalThrustN > 0 ? "fleet" : "orbit");
+        if (bodies) foreach (var b in _sector().Bodies.Where(b => b.Kind != BodyKind.Star)) Item(b.Name, (0, b.Id.Value, 0, 0), UiIcons.BodyIcon(b));
+        if (option.Selected < 0 || places[option.Selected] != now) Item("(gone)", now, "warn");
+        option.ItemSelected += i => Set(Step! with { StationId = places[(int)i].Station, BodyId = places[(int)i].Body, StationChoice = places[(int)i].StationChoice, BodyChoice = places[(int)i].BodyChoice });
     }
 
-    private void Bodies(Container grid, uint value, string label, Func<CelestialBodyState, bool> which, Action<uint> set)
+    private void Bodies(Container grid, uint value, int choice, string label, Func<CelestialBodyState, bool> which, Action<uint, int> set)
     {
         var option = Choice(grid, label);
-        var ids = new List<uint> { 0 };
+        var ids = new List<(uint Body, int Choice)> { (0, 0) };
         option.AddItem("(choose)");
+        foreach (var c in ChoicesOf(ChoiceKind.Body)) // #154
+        {
+            option.AddIconItem(UiIcons.Get("target"), $"[{c.Name}]: picked when given");
+            ids.Add((0, c.Id));
+            if (c.Id == choice) option.Select(option.ItemCount - 1);
+        }
         foreach (var b in _sector().Bodies.Where(which))
         {
             option.AddIconItem(UiIcons.Get(UiIcons.BodyIcon(b)), b.AnySiteSurveyed ? b.Name : $"{b.Name} (unsurveyed)");
-            ids.Add(b.Id.Value);
-            if (b.Id.Value == value) option.Select(option.ItemCount - 1);
+            ids.Add((b.Id.Value, 0));
+            if (choice == 0 && b.Id.Value == value) option.Select(option.ItemCount - 1);
         }
-        option.ItemSelected += i => set(ids[(int)i]);
+        option.ItemSelected += i => set(ids[(int)i].Body, ids[(int)i].Choice);
     }
 
-    private void MaterialChoice(Container grid, string value, string? label, string none, Action<string> set, List<string>? only = null)
+    private void MaterialChoice(Container grid, string value, int choice, string? label, string none, Action<string, int> set, List<string>? only = null)
     {
         var option = Choice(grid, label);
-        var ids = new List<string> { "" };
+        var ids = new List<(string Material, int Choice)> { ("", 0) };
         option.AddItem(none);
+        foreach (var c in ChoicesOf(ChoiceKind.Material)) // #154
+        {
+            option.AddIconItem(UiIcons.Get("target"), $"[{c.Name}]: picked when given");
+            ids.Add(("", c.Id));
+            if (c.Id == choice) option.Select(option.ItemCount - 1);
+        }
         foreach (var m in _materials.Materials.Where(m => only is null || only.Contains(m.Id) || m.Id == value))
         {
             option.AddIconItem(UiIcons.Material(m.Id), m.Name);
-            ids.Add(m.Id);
-            if (m.Id == value) option.Select(option.ItemCount - 1);
+            ids.Add((m.Id, 0));
+            if (choice == 0 && m.Id == value) option.Select(option.ItemCount - 1);
         }
-        option.ItemSelected += i => set(ids[(int)i]);
+        option.ItemSelected += i => set(ids[(int)i].Material, ids[(int)i].Choice);
     }
 
     /// <summary>A condition's tests; without one, a box to tick that begins one.</summary>
@@ -591,17 +676,23 @@ public partial class ProgramPanel : PanelContainer
             if (test.Kind is TestKind.StationStockTonnes or TestKind.StationFreePorts)
             {
                 var station = Choice(row, null);
-                var ids = new List<uint> { 0 };
+                var ids = new List<(uint Station, int Choice)> { (0, 0) };
                 station.AddItem("(station)");
+                foreach (var c in ChoicesOf(ChoiceKind.Station)) // #154
+                {
+                    station.AddItem($"[{c.Name}]");
+                    ids.Add((0, c.Id));
+                    if (c.Id == test.StationChoice) station.Select(station.ItemCount - 1);
+                }
                 foreach (var c in Stations())
                 {
                     station.AddItem(c.Name);
-                    ids.Add(c.Id.Value);
-                    if (c.Id.Value == test.StationId) station.Select(station.ItemCount - 1);
+                    ids.Add((c.Id.Value, 0));
+                    if (test.StationChoice == 0 && c.Id.Value == test.StationId) station.Select(station.ItemCount - 1);
                 }
-                station.ItemSelected += i => Put(t => t with { StationId = ids[(int)i] });
+                station.ItemSelected += i => Put(t => t with { StationId = ids[(int)i].Station, StationChoice = ids[(int)i].Choice });
             }
-            if (test.Kind is TestKind.StationStockTonnes or TestKind.CargoTonnes) MaterialChoice(row, test.Material, null, "(material)", m => Put(t => t with { Material = m }));
+            if (test.Kind is TestKind.StationStockTonnes or TestKind.CargoTonnes) MaterialChoice(row, test.Material, test.MaterialChoice, null, "(material)", (m, c) => Put(t => t with { Material = m, MaterialChoice = c }));
             var below = new OptionButton { FocusMode = FocusModeEnum.None };
             below.AddItem("at least");
             below.AddItem("below");

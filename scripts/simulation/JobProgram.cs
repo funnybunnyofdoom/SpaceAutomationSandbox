@@ -14,6 +14,20 @@ public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, 
 /// <summary>What a step does when it can't be done for long enough.</summary>
 public enum StepFallback { KeepTrying, NextStep, FirstStep, StopJob }
 
+/// <summary>What a program's choice is (#154): a station, a body or a material, picked when a ship is given the program.</summary>
+public enum ChoiceKind { Station, Body, Material }
+
+/// <summary>
+/// A target picked when a ship is given the program (#154), e.g. "Destination". Steps and tests can name it instead of a fixed
+/// station, body or material; each ship running the program has its own pick.
+/// </summary>
+public sealed record ProgramChoice
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+    public ChoiceKind Kind { get; init; }
+}
+
 /// <summary>What a test looks at: the ship itself, or a station.</summary>
 public enum TestKind { CargoPercent, CargoTonnes, PowerPercent, FuelTonnes, HealthPercent, StepMinutes, StationStockTonnes, StationFreePorts }
 
@@ -25,6 +39,10 @@ public sealed record ProgramTest
     /// <summary>For the tests of a station: which.</summary>
     public uint StationId { get; init; }
     public string Material { get; init; } = "";
+
+    /// <summary>A choice (#154) to use instead of <see cref="StationId"/> or <see cref="Material"/>: its id, 0 for none.</summary>
+    public int StationChoice { get; init; }
+    public int MaterialChoice { get; init; }
     public bool Below { get; init; }
     public double Value { get; init; }
 }
@@ -48,6 +66,11 @@ public sealed record ProgramStep
 
     /// <summary>What to load, unload (empty: everything but fuel) or mine.</summary>
     public string Material { get; init; } = "";
+
+    /// <summary>A choice (#154) to use instead of the station, body or material: its id, 0 for none.</summary>
+    public int StationChoice { get; init; }
+    public int BodyChoice { get; init; }
+    public int MaterialChoice { get; init; }
 
     /// <summary>Load and refuel: until this much is aboard (0: until the hold is full). Unload: until this much is left.</summary>
     public double Tonnes { get; init; }
@@ -85,15 +108,16 @@ public sealed record ProgramStep
 /// </summary>
 public sealed class JobProgram
 {
-    public const int MaxSteps = 64, MaxDepth = 4, MaxTests = 6, MaxName = 40, MaxText = 120;
+    public const int MaxSteps = 64, MaxDepth = 4, MaxTests = 6, MaxName = 40, MaxText = 120, MaxChoices = 4, MaxChoiceName = 24;
 
     private readonly Dictionary<int, int> _places = new();
 
-    public JobProgram(int id, string name, IReadOnlyList<ProgramStep> steps)
+    public JobProgram(int id, string name, IReadOnlyList<ProgramStep> steps, IReadOnlyList<ProgramChoice>? choices = null)
     {
         Id = id;
         Name = name;
         Steps = steps;
+        Choices = choices ?? Array.Empty<ProgramChoice>();
         var ops = new List<ProgramOp>();
         Compile(steps, ops);
         Ops = ops;
@@ -103,6 +127,39 @@ public sealed class JobProgram
     public int Id { get; }
     public string Name { get; }
     public IReadOnlyList<ProgramStep> Steps { get; }
+
+    /// <summary>What's picked when a ship is given it (#154).</summary>
+    public IReadOnlyList<ProgramChoice> Choices { get; }
+
+    /// <summary>
+    /// The step with a ship's picks put in for the choices it names (#154); the step itself if it names none. A choice not picked
+    /// leaves nothing there (no station, body or material), which the step reports as it would anyway.
+    /// </summary>
+    public static ProgramStep Bind(ProgramStep step, IReadOnlyDictionary<int, string> picks)
+    {
+        if (step.StationChoice == 0 && step.BodyChoice == 0 && step.MaterialChoice == 0 && !Names(step.OnlyIf) && !Names(step.Until)) return step;
+        return step with
+        {
+            StationId = step.StationChoice != 0 ? Id(step.StationChoice) : step.StationId,
+            BodyId = step.BodyChoice != 0 ? Id(step.BodyChoice) : step.BodyId,
+            Material = step.MaterialChoice != 0 ? picks.GetValueOrDefault(step.MaterialChoice, "") : step.Material,
+            OnlyIf = Bind(step.OnlyIf, picks),
+            Until = Bind(step.Until, picks),
+        };
+        uint Id(int choice) => uint.TryParse(picks.GetValueOrDefault(choice, ""), out var id) ? id : 0;
+    }
+
+    public static ProgramCondition? Bind(ProgramCondition? condition, IReadOnlyDictionary<int, string> picks) =>
+        !Names(condition) ? condition : condition! with
+        {
+            Tests = condition.Tests.Select(t => t.StationChoice == 0 && t.MaterialChoice == 0 ? t : t with
+            {
+                StationId = t.StationChoice != 0 && uint.TryParse(picks.GetValueOrDefault(t.StationChoice, ""), out var s) ? s : t.StationChoice != 0 ? 0 : t.StationId,
+                Material = t.MaterialChoice != 0 ? picks.GetValueOrDefault(t.MaterialChoice, "") : t.Material,
+            }).ToList(),
+        };
+
+    private static bool Names(ProgramCondition? c) => c?.Tests.Any(t => t.StationChoice != 0 || t.MaterialChoice != 0) == true;
 
     /// <summary>The steps in a row, with jumps for ifs.</summary>
     internal IReadOnlyList<ProgramOp> Ops { get; }
@@ -137,11 +194,21 @@ public sealed class JobProgram
     }
 
     /// <summary>Why this isn't a program, or null.</summary>
-    public static string? Problem(string? name, IReadOnlyList<ProgramStep>? steps, MaterialCatalog materials)
+    public static string? Problem(string? name, IReadOnlyList<ProgramStep>? steps, MaterialCatalog materials, IReadOnlyList<ProgramChoice>? choices = null)
     {
         if (string.IsNullOrWhiteSpace(name)) return "Give the program a name.";
         if (name.Length > MaxName) return $"A program's name has at most {MaxName} characters.";
         if (steps is null || steps.Count == 0) return "A program needs at least one step.";
+        choices ??= Array.Empty<ProgramChoice>();
+        if (choices.Count > MaxChoices) return $"A program has at most {MaxChoices} choices.";
+        var kinds = new Dictionary<int, ChoiceKind>();
+        foreach (var c in choices)
+        {
+            if (c is null || c.Id is < 1 or > 99 || !Enum.IsDefined(c.Kind) || !kinds.TryAdd(c.Id, c.Kind)) return "A choice is broken.";
+            if (string.IsNullOrWhiteSpace(c.Name) || c.Name.Length > MaxChoiceName) return $"Give each choice a name of at most {MaxChoiceName} characters.";
+        }
+        if (choices.Select(c => c.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != choices.Count) return "Two choices have the same name.";
+        string? Uses(int id, ChoiceKind kind) => id == 0 ? null : !kinds.TryGetValue(id, out var k) ? "A step uses a choice that isn't there." : k != kind ? "A step uses a choice of the wrong kind." : null;
         var ids = new HashSet<int>();
         var count = 0;
         return Check(steps, 1);
@@ -160,6 +227,7 @@ public sealed class JobProgram
                 if (step.Text is null || step.Text.Length > MaxText) return $"A message has at most {MaxText} characters.";
                 if (step.Material is null || step.Material.Length > 0 && !materials.Contains(step.Material)) return $"Unknown material '{step.Material}'.";
                 if (step.Kind == StepKind.If && step.Until is null) return "An if has nothing to test.";
+                if ((Uses(step.StationChoice, ChoiceKind.Station) ?? Uses(step.BodyChoice, ChoiceKind.Body) ?? Uses(step.MaterialChoice, ChoiceKind.Material)) is { } badChoice) return badChoice;
                 if (step.Kind != StepKind.If && (step.Then is not { Count: 0 } || step.Otherwise is not { Count: 0 })) return "Only an if has steps inside.";
                 foreach (var condition in new[] { step.OnlyIf, step.Until })
                     if (condition is not null && Tests(condition) is { } wrong) return wrong;
@@ -177,6 +245,7 @@ public sealed class JobProgram
                 if (test is null || !Enum.IsDefined(test.Kind)) return "A test is of an unknown kind.";
                 if (!Ok(test.Value)) return "A test has a number out of range.";
                 if (test.Material is null || test.Material.Length > 0 && !materials.Contains(test.Material)) return $"Unknown material '{test.Material}'.";
+                if ((Uses(test.StationChoice, ChoiceKind.Station) ?? Uses(test.MaterialChoice, ChoiceKind.Material)) is { } badChoice) return badChoice;
             }
             return null;
         }
@@ -202,14 +271,18 @@ public sealed class JobProgram
         var stations = all.Select(s => s.StationId).Concat(all.SelectMany(s => new[] { s.OnlyIf, s.Until }).SelectMany(c => c?.Tests ?? new()).Select(t => t.StationId)).Where(i => i != 0).Distinct().OrderBy(i => i);
         return JsonSerializer.Serialize(new ProgramFile
         {
-            SchemaVersion = FileVersion, Kind = FileKind, Name = Name, Steps = Steps.ToList(),
+            SchemaVersion = FileVersion, Kind = FileKind, Name = Name, Steps = Steps.ToList(), Choices = Choices.Count > 0 ? Choices.ToList() : null,
             Stations = stations.ToDictionary(i => i.ToString(), i => stationName(i) ?? ""), Bodies = all.Select(s => s.BodyId).Where(i => i != 0).Distinct().OrderBy(i => i).ToDictionary(i => i.ToString(), i => bodyName(i) ?? ""),
         }, JsonOptions);
     }
 
     /// <summary>Reads such a file; what its stations and bodies are called is looked up here, and what isn't found is left to be chosen.</summary>
     /// <exception cref="FormatException">It can't be used; the message says why.</exception>
-    public static (string Name, List<ProgramStep> Steps) FromFile(string json, MaterialCatalog materials, Func<string, uint> station, Func<string, uint> body)
+    public static (string Name, List<ProgramStep> Steps) FromFile(string json, MaterialCatalog materials, Func<string, uint> station, Func<string, uint> body) =>
+        FromFileWithChoices(json, materials, station, body) is var (name, steps, _) ? (name, steps) : default;
+
+    /// <summary>As <see cref="FromFile"/>, with the program's choices (#154).</summary>
+    public static (string Name, List<ProgramStep> Steps, List<ProgramChoice> Choices) FromFileWithChoices(string json, MaterialCatalog materials, Func<string, uint> station, Func<string, uint> body)
     {
         if (json.Length > 1_000_000) throw new FormatException("The file is too big to be a program.");
         ProgramFile? file;
@@ -217,10 +290,10 @@ public sealed class JobProgram
         catch (JsonException) { throw new FormatException("It isn't a program file."); }
         if (file?.Kind != FileKind) throw new FormatException("It isn't a program file.");
         if (file.SchemaVersion != FileVersion) throw new FormatException($"The file is version {file.SchemaVersion}; this build reads {FileVersion}.");
-        if (Problem(file.Name, file.Steps, materials) is { } why) throw new FormatException(why);
+        if (Problem(file.Name, file.Steps, materials, file.Choices) is { } why) throw new FormatException(why);
         uint Station(uint id) => id == 0 ? 0 : station(file.Stations?.GetValueOrDefault(id.ToString()) ?? "");
         uint Body(uint id) => id == 0 ? 0 : body(file.Bodies?.GetValueOrDefault(id.ToString()) ?? "");
-        return (file.Name!, file.Steps!.Select(s => Map(s, Station, Body)).ToList());
+        return (file.Name!, file.Steps!.Select(s => Map(s, Station, Body)).ToList(), file.Choices ?? new List<ProgramChoice>());
     }
 
     private static ProgramStep Map(ProgramStep step, Func<uint, uint> station, Func<uint, uint> body)
@@ -239,6 +312,7 @@ public sealed class JobProgram
         public string? Kind { get; set; }
         public string? Name { get; set; }
         public List<ProgramStep>? Steps { get; set; }
+        public List<ProgramChoice>? Choices { get; set; }
         public Dictionary<string, string>? Stations { get; set; }
         public Dictionary<string, string>? Bodies { get; set; }
     }
@@ -272,6 +346,9 @@ public sealed class ProgramJob : ShipJob
 
     /// <summary>The mining it's doing, flown as a mining job is.</summary>
     public MiningJob? Mining { get; internal set; }
+
+    /// <summary>What was picked for each of the program's choices (#154): a station's or body's id, or a material's id. Saved.</summary>
+    public SortedDictionary<int, string> Picks { get; init; } = new();
 
     /// <summary>What it's doing, in words, set by the simulation. Not saved.</summary>
     internal string Doing { get; set; } = "";

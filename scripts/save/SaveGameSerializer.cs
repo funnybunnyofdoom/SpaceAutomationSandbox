@@ -144,7 +144,7 @@ public static class SaveGameSerializer
                         Found = p.Found, StudyTicks = p.StudyTicks, Studied = p.Studied, Done = p.Done, Result = p.Result.Length > 0 ? p.Result : null, FieldKept = p.FieldKept, CraftId = p.CraftId.Value, BodyId = p.BodyId.Value,
                     }).ToList()
                     : null,
-                Programs = sector.Programs.Count > 0 ? sector.Programs.Select(p => new ProgramDto { Id = p.Id, Name = p.Name, Steps = JsonSerializer.SerializeToNode(p.Steps, JobProgram.JsonOptions) }).ToList() : null,
+                Programs = sector.Programs.Count > 0 ? sector.Programs.Select(p => new ProgramDto { Id = p.Id, Name = p.Name, Steps = JsonSerializer.SerializeToNode(p.Steps, JobProgram.JsonOptions), Choices = p.Choices.Count > 0 ? JsonSerializer.SerializeToNode(p.Choices, JobProgram.JsonOptions) : null }).ToList() : null,
                 Favourites = sector.Favourites.Any(f => f is not null)
                     ? sector.Favourites.Select((f, i) => (f, i)).Where(x => x.f is not null).Select(x => new FavouriteDto { Slot = x.i + 1, CraftId = x.f!.Target.Craft.Value, BodyId = x.f.Target.Body.Value, Name = x.f.Name }).ToList()
                     : null,
@@ -308,6 +308,7 @@ public static class SaveGameSerializer
                             Kind = pj.Kind, Active = pj.Active, WaitReason = pj.WaitReason, CompletedCycles = pj.CompletedCycles, DeliveredKg = pj.DeliveredKg, RetryAtTick = pj.RetryAtTick,
                             Program = new ProgramJobDto
                             {
+                                Picks = pj.Picks.Count > 0 ? new SortedDictionary<int, string>(pj.Picks) : null, // #154
                                 ProgramId = pj.ProgramId, StepId = pj.StepId, Begun = pj.Begun, BegunTick = pj.BegunTick, BlockedSince = pj.BlockedSince, Holding = pj.Holding, RepairAsked = pj.RepairAsked, LastMessageTick = pj.LastMessageTick,
                                 Mining = pj.Mining is { } pm ? new JobDto { Kind = pm.Kind, SourceBodyId = pm.SourceBodyId.Value, MaterialId = pm.MaterialId, DestinationId = pm.DestinationId.Value, ReturnFraction = pm.ReturnFraction, Active = pm.Active,
                                     State = pm.State, ResumeState = pm.ResumeState, SpotBearingRad = pm.SpotBearingRad, WaitReason = pm.WaitReason, RetryAtTick = pm.RetryAtTick } : null,
@@ -673,9 +674,10 @@ public static class SaveGameSerializer
             foreach (var p in dto.Programs ?? new List<ProgramDto>()) // #120
             {
                 var steps = p.Steps?.Deserialize<List<ProgramStep>>(JobProgram.JsonOptions);
-                if (JobProgram.Problem(p.Name, steps, catalog.Materials) is { } wrong) throw new FormatException($"Program {p.Id}: {wrong}");
+                var choices = p.Choices?.Deserialize<List<ProgramChoice>>(JobProgram.JsonOptions); // #154
+                if (JobProgram.Problem(p.Name, steps, catalog.Materials, choices) is { } wrong) throw new FormatException($"Program {p.Id}: {wrong}");
                 if (p.Id <= 0 || sector.ProgramById(p.Id) is not null) throw new FormatException($"Program {p.Id} has an invalid number.");
-                sector.RestoreProgram(new JobProgram(p.Id, p.Name!, steps!));
+                sector.RestoreProgram(new JobProgram(p.Id, p.Name!, steps!, choices));
             }
             foreach (var f in dto.Favourites ?? new List<FavouriteDto>()) // #109; its target may be gone: it says so
             {
@@ -794,6 +796,7 @@ public static class SaveGameSerializer
                     {
                         Active = run.Active, WaitReason = run.WaitReason, CompletedCycles = run.CompletedCycles, DeliveredKg = run.DeliveredKg, RetryAtTick = run.RetryAtTick, StepId = place.StepId, Begun = place.Begun,
                         BegunTick = place.BegunTick, BlockedSince = place.BlockedSince, Holding = place.Holding, RepairAsked = place.RepairAsked, LastMessageTick = place.LastMessageTick, Mining = digging,
+                        Picks = new SortedDictionary<int, string>(place.Picks ?? new SortedDictionary<int, string>()),
                     });
                 }
                 else if (c.Job is { Kind: "survey" } sj)
@@ -1664,10 +1667,18 @@ public static class SaveGameSerializer
         public int Id { get; set; }
         public string? Name { get; set; }
         public JsonNode? Steps { get; set; }
+
+        /// <summary>#154; no schema change: older saves have none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public JsonNode? Choices { get; set; }
     }
 
     private sealed class ProgramJobDto
     {
+        /// <summary>#154: the ship's picks for its program's choices.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<int, string>? Picks { get; set; }
+
         public int ProgramId { get; set; }
         public int StepId { get; set; }
         public bool Begun { get; set; }

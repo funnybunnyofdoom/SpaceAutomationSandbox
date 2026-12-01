@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Programs can have choices (up to four): a station, body or material named in the program, such as "Destination" or "Cargo", that you pick each time you give the program to a ship. Steps and tests can use a choice instead of a fixed target, so one "Fly to X, unload Y" program serves any route. Each choice starts as what the ship picked before, or as its current target if that fits.
 - Repair jobs: a ship with repair drones and a cargo bay goes out to mend your damaged craft. It goes to the worst first (craft that can't move or work, then the lowest part health), in its own system before others and through warp gates. It holds beside each one while its drones work, and flies home to restock materials when its hold runs short. Start one from the Job panel's new Repair button.
 - Paint your ships: the blueprint editor's Paint button opens the hull painter. One picture covers the whole ship at 16 pixels a cell. Tools: brush and eraser (1 to 48 pixels, round or square), line, rectangle and ellipse (outline or filled; Shift makes them square or round), fill, colour picker, and swatches. A swatch is a small picture you draw, then stamp once as a unit or use as ink to tile across an area. Strokes can be mirrored left to right and front to back. It has its own undo and redo, and you can save swatches.
 - A shipyard with the new Paint Bay part builds ships painted and repaints ships docked at it, for 1 kg of metal for each cell that changes. Painted parts are hidden in flight and still show in the editor. Refits keep the paint on parts that stay.
