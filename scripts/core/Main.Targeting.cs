@@ -282,6 +282,14 @@ public partial class Main
                 ShowStatus(_sector.FlyTo(p.Id, target).Message);
                 _changedSinceSave = true;
             }));
+            // Take control of one of your own craft from where you see it (#158), as the fleet list's Fly does.
+            if (!target.Craft.IsNone && _sector.CraftOrNull(target.Craft) is { } craft && SectorState.IsPlayers(craft) && !craft.IsWreck && craft.Id != _player!.Id)
+                items.Add(($"Take control of {craft.Name}", true, () =>
+                {
+                    if (_sector.CraftOrNull(craft.Id) is not { IsWreck: false }) return;
+                    Pilot(craft.Id);
+                    _changedSinceSave = true;
+                }));
         }
         if (!CurrentTarget.IsNone) items.Add(("Clear target", true, ClearTarget));
         if (items.Count > 0) ShowPopup(items);

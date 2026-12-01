@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Right-clicking one of your ships or stations, in flight or on the map, offers Take control of it, as the fleet list's Fly does.
 - Sensor arrays: a ship with one surveys bodies from further out. Mk1 reaches 5 km (no research), Mk2 10 km (Sensors), Mk3 20 km (Advanced sensors) and Mk4 50 km (Exotic sensors). Only the best sensor aboard counts, and scouts on survey jobs use theirs too. Without one, it's 2 km as before.
 - Home has starter ore: deposits of iron ore, silicate, copper ore and ice to survey and mine. Only the deposits can be mined; Home itself can't be dug away. New Game's Advanced section sets how much: None, Small, Normal or Rich.
 - Warp gates charge for 3 seconds before sending a ship. The gate glows and pulses faster as it fills, and the ship slides into its heart and vanishes with a flash. At the far gate the ship drops out of warp in a streak of light and brakes hard into its berth, with the camera following the ship you fly. Leaving the gate while it charges calls the jump off.
