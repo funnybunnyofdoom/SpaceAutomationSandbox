@@ -104,6 +104,8 @@ public static class SaveGameSerializer
                 Events = sector.Events.Count > 0 ? sector.Events.Select(e => new EventDto { Tick = e.Tick, Text = e.Text, Kind = (int)e.Kind, CraftId = e.Target.Craft.Value, BodyId = e.Target.Body.Value }).ToList() : null,
                 Milestones = sector.MilestonesReached.Count > 0 ? new SortedDictionary<string, long>(sector.MilestonesReached.ToDictionary(m => m.Key, m => m.Value), StringComparer.Ordinal) : null,
                 MilestonesStarted = sector.MilestonesStarted,
+                Cards = sector.CardsFound.Count > 0 ? new SortedDictionary<string, long>(sector.CardsFound.ToDictionary(m => m.Key, m => m.Value), StringComparer.Ordinal) : null,
+                CardsStarted = sector.CardsStarted,
                 LargeDesigns = sector.LargeDesigns,
                 Race = sector.Race.Id == RaceCatalog.HumanId || sector.Race.IsCustom ? null : sector.Race.Id,
                 CustomRace = sector.Race.IsCustom ? JsonSerializer.SerializeToNode(sector.Race, RaceFiles.Options) : null,
@@ -625,6 +627,12 @@ public static class SaveGameSerializer
                 sector.RestoreMilestone(id, tick);
             }
             sector.MilestonesStarted = dto.MilestonesStarted;
+            foreach (var (id, tick) in dto.Cards ?? new SortedDictionary<string, long>()) // #178
+            {
+                if (tick < 0) throw new FormatException($"Discovery card {id} has an invalid time.");
+                sector.RestoreCard(id, tick);
+            }
+            sector.CardsStarted = dto.CardsStarted;
             sector.LargeDesigns = dto.LargeDesigns;
             foreach (var (id, amount) in dto.Options ?? new SortedDictionary<string, WorldAmount>()) sector.Options[id] = amount; // #119
             foreach (var m in dto.BodyMoves ?? new List<BodyMoveDto>()) // #127
@@ -1021,6 +1029,13 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool MilestonesStarted { get; set; }
+
+        /// <summary>Discovery cards found (#178), by id, with the tick (0: had from the start). No schema change: absent in older saves.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<string, long>? Cards { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool CardsStarted { get; set; }
 
         /// <summary>v32: large-ship building is open (#111).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]

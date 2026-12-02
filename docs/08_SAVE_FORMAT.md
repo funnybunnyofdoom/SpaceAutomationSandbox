@@ -39,6 +39,7 @@ The code is `scripts/save/SaveGameSerializer.cs` and `scripts/save/SaveStore.cs`
     "yearS": 241200,                  // optional (#155): the game's year in seconds, set when it began; left out for the old 87-hour year
     "researchPoints": 12.5, "unlockedTech": ["photovoltaics"], // v19, optional (#37): points to spend and techs researched
     "researchAllUnlocked": false,     // v19, optional: true for games started before research (everything open)
+    "cards": { "gas_giant": 7200 }, "cardsStarted": true, // optional (#178): discovery cards found, with the tick (0: had from the start)
                                       // (further systems are ordinary bodies: their star is a Star placed on a fixed orbit around the home star)
     "tuning": { "drillRateMultiplier": 4, "refiningRateMultiplier": 1, "fabricationRateMultiplier": 1 },  // v8, debug; omitted when all 1
     "ejectedKg": { "slag": 12000 },   // v10: mass thrown out of the sector by ejectors; omitted when none

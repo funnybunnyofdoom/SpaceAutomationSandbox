@@ -258,8 +258,9 @@ public partial class Main : Node2D
             _contractsPanel.Acted += r => { ShowStatus(r.Message); _changedSinceSave = true; };
             _contractsPanel.HaulChosen += (station, material) => SwapPanel(_contractsPanel, _jobPanel, () => _jobPanel!.OpenDelivery(station, material));
             _uiRoot.AddChild(_contractsPanel);
-            _discoveriesPanel = new DiscoveriesPanel(() => _sector, () => _player, ChoosePoint) { Visible = false }; // #122
+            _discoveriesPanel = new DiscoveriesPanel(() => _sector, () => _player, ChoosePoint, CardArt) { Visible = false }; // #122, #178
             _uiRoot.AddChild(_discoveriesPanel);
+            SetUpCards(); // #178
             _findPanel = new FindPanel(() => _sector, () => _player, () => Recent, () => CurrentTarget, t => _sector.Exists(t) ? TargetLabel(t) : "", id => _catalog.Materials.Contains(id) ? _catalog.Materials.Get(id).Name : id) { Visible = false }; // #109
             _findPanel.TargetChosen += ChooseTarget;
             _findPanel.FavouriteChosen += RecallFavourite;
@@ -409,6 +410,7 @@ public partial class Main : Node2D
         if (args.FirstOrDefault(a => a.StartsWith("--open-planner")) is { } planner) DemoPlanner(planner.Contains("=rate")); // #121
         if (args.FirstOrDefault(a => a.StartsWith("--hazard=")) is { } happens) DemoHazard(happens.Split('=').Last()); // #123
         if (args.FirstOrDefault(a => a.StartsWith("--open-discoveries")) is { } discover) DemoPoints(discover.Split('=').Last()); // #122
+        if (System.Array.IndexOf(args, "--open-cards") >= 0) DemoCards(); // #178
         if (System.Array.IndexOf(args, "--open-find") >= 0) _findPanel?.Open(); // #109
         if (System.Array.IndexOf(args, "--open-log") >= 0) _logPanel?.Open(); // #100
         if (System.Array.IndexOf(args, "--open-milestones") >= 0) _milestonesPanel?.Open(); // #38
@@ -1159,6 +1161,7 @@ public partial class Main : Node2D
         QueueRedraw();
         _backdrop.QueueRedraw();
         UpdateNebula(delta); // #181
+        UpdateCards(); // #178
         DevScreenshot();
     }
 

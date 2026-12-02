@@ -8,7 +8,10 @@ using SpaceAutomationSandbox.Simulation;
 
 namespace SpaceAutomationSandbox.UI;
 
-/// <summary>Points of interest (#122): what can be decided where you are, what's been found, and the signs of what hasn't.</summary>
+/// <summary>
+/// Points of interest (#122): what can be decided where you are, what's been found, and the signs of what hasn't; and, in its Cards tab,
+/// the discovery cards collected (#178), with those still to find as dark shapes.
+/// </summary>
 public partial class DiscoveriesPanel : PanelContainer
 {
     private const double RefreshSeconds = 0.5;
@@ -20,11 +23,16 @@ public partial class DiscoveriesPanel : PanelContainer
     private readonly List<Action> _live = new();
     private string _key = "";
     private double _sinceRefresh;
+    private readonly Func<string, Texture2D?> _art;
+    private readonly Button _placesTab, _cardsTab;
+    private bool _showCards;
+    private string _selected = "";
 
     /// <param name="choose">A point of interest and what's chosen there.</param>
-    public DiscoveriesPanel(Func<SectorState> sector, Func<CraftState?> pilot, Action<int, string> choose)
+    /// <param name="art">A discovery card's picture, by card id.</param>
+    public DiscoveriesPanel(Func<SectorState> sector, Func<CraftState?> pilot, Action<int, string> choose, Func<string, Texture2D?>? art = null)
     {
-        (_sector, _pilot, _choose) = (sector, pilot, choose);
+        (_sector, _pilot, _choose, _art) = (sector, pilot, choose, art ?? (_ => null));
         SetAnchorsPreset(LayoutPreset.RightWide);
         OffsetLeft = -472;
         OffsetRight = -12;
@@ -37,6 +45,15 @@ public partial class DiscoveriesPanel : PanelContainer
         InputActions.TitleWithKey(title, "DISCOVERIES", InputActions.Discoveries);
         title.AddThemeFontSizeOverride("font_size", 18);
         outer.AddChild(title);
+        var tabs = new HBoxContainer();
+        outer.AddChild(tabs);
+        var group = new ButtonGroup();
+        _placesTab = new Button { Text = "Places", ToggleMode = true, ButtonGroup = group, ButtonPressed = true, FocusMode = FocusModeEnum.None };
+        _cardsTab = new Button { Text = "Cards", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None };
+        _placesTab.Pressed += () => { _showCards = false; _key = ""; Refresh(); };
+        _cardsTab.Pressed += () => { _showCards = true; _key = ""; Refresh(); };
+        tabs.AddChild(_placesTab);
+        tabs.AddChild(_cardsTab);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         outer.AddChild(scroll);
         _box.AddThemeConstantOverride("separation", 5);
@@ -54,6 +71,14 @@ public partial class DiscoveriesPanel : PanelContainer
         Refresh();
     }
 
+    /// <summary>Opens the Cards tab on one card (from the card that slid in, #178).</summary>
+    public void OpenCard(string id)
+    {
+        (_showCards, _selected) = (true, id);
+        _cardsTab.ButtonPressed = true;
+        Open();
+    }
+
     public override void _Process(double delta)
     {
         if (!Visible) return;
@@ -65,6 +90,12 @@ public partial class DiscoveriesPanel : PanelContainer
     {
         _sinceRefresh = 0;
         var sector = _sector();
+        if (_showCards)
+        {
+            var cardsKey = $"cards|{_selected}|{string.Join(",", sector.CardsFound.Keys)}";
+            if (cardsKey != _key) RebuildCards(sector, cardsKey);
+            return;
+        }
         var pilot = _pilot();
         var here = pilot is null ? null : sector.StarAt(pilot.Position);
         var found = sector.Points.Where(p => p.Found).OrderBy(p => p.Done).ThenBy(p => pilot is null || sector.PointBlocker(pilot, p) is not null).ThenBy(p => sector.StarOf(p.Parent)?.Id == here?.Id ? 0 : 1).ThenBy(p => p.Id).ToList();
@@ -114,6 +145,67 @@ public partial class DiscoveriesPanel : PanelContainer
             row.Set(new HudRow(Icon(sector.KindOf(point)), $"{point.Name}: {point.Result}", Severity.Muted, Link: target.IsNone ? null : target));
             _box.AddChild(row);
         }
+    }
+
+    private void Clear()
+    {
+        _live.Clear();
+        foreach (var child in _box.GetChildren()) { _box.RemoveChild(child); child.QueueFree(); }
+    }
+
+    private void RebuildCards(SectorState sector, string key)
+    {
+        _key = key;
+        Clear();
+        var found = sector.CardsFound;
+        if (DiscoveryCards.Find(_selected) is { } chosen && found.ContainsKey(chosen.Id)) // the card, large
+        {
+            _box.AddChild(Picture(chosen.Id, new Vector2(432, 270), false));
+            _box.AddChild(UiTheme.Header(chosen.Title));
+            var lore = Text(chosen.Lore);
+            lore.Modulate = Colors.White;
+            _box.AddChild(lore);
+        }
+        _box.AddChild(UiTheme.Header($"Collected {found.Count} of {DiscoveryCards.All.Count}"));
+        Say("A card for each first find: kinds of world and star, life, riches, remains and peoples. Click one to see it large.");
+        foreach (var group in DiscoveryCards.All.GroupBy(c => c.Group))
+        {
+            _box.AddChild(new Label { Text = group.Key, ThemeTypeVariation = "HudText", Modulate = UiTheme.Accent });
+            var grid = new GridContainer { Columns = 3 };
+            grid.AddThemeConstantOverride("h_separation", 6);
+            grid.AddThemeConstantOverride("v_separation", 6);
+            _box.AddChild(grid);
+            foreach (var card in group)
+            {
+                var have = found.ContainsKey(card.Id);
+                var cell = new VBoxContainer { TooltipText = have ? card.Title : "Not found yet" };
+                cell.AddChild(Picture(card.Id, new Vector2(136, 85), !have));
+                cell.AddChild(new Label { Text = have ? card.Title : "?", ThemeTypeVariation = "HudText", ClipText = true, CustomMinimumSize = new Vector2(136, 0), Modulate = new Color(1, 1, 1, have ? 0.9f : 0.4f) });
+                if (have)
+                {
+                    var id = card.Id;
+                    cell.MouseFilter = MouseFilterEnum.Stop;
+                    cell.MouseDefaultCursorShape = CursorShape.PointingHand;
+                    cell.GuiInput += e => { if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) { _selected = id; _key = ""; Refresh(); } };
+                }
+                grid.AddChild(cell);
+            }
+        }
+    }
+
+    /// <summary>A card's picture in a frame; one not found is a dark shape.</summary>
+    private Control Picture(string id, Vector2 size, bool hidden)
+    {
+        var frame = new PanelContainer { CustomMinimumSize = size, MouseFilter = MouseFilterEnum.Ignore };
+        var back = new StyleBoxFlat { BgColor = new Color(0.02f, 0.03f, 0.07f), BorderColor = new Color(UiTheme.Accent, hidden ? 0.15f : 0.5f) };
+        back.SetBorderWidthAll(1);
+        frame.AddThemeStyleboxOverride("panel", back);
+        frame.AddChild(new TextureRect
+        {
+            Texture = _art(id), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+            TextureFilter = TextureFilterEnum.Nearest, MouseFilter = MouseFilterEnum.Ignore, Modulate = hidden ? new Color(0.05f, 0.06f, 0.1f) : Colors.White,
+        });
+        return frame;
     }
 
     private void AddOpen(SectorState sector, CraftState? pilot, PointOfInterest point)

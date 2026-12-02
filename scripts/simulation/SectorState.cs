@@ -294,6 +294,7 @@ public sealed partial class SectorState
         StepEjection();
         EndPowerTick();
         StepMilestones(); // #38
+        StepCards(); // #178
         StepLargeDesigns(); // #111
         Tick++;
     }
