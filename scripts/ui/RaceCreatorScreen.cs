@@ -136,7 +136,7 @@ public partial class RaceCreatorScreen : Control
 
         Section("Known technology");
         var techs = Grid(2);
-        foreach (var tech in catalog.Research.Techs)
+        foreach (var tech in catalog.Research.Techs.Where(t => !t.OnlyFound))
         {
             var check = new CheckBox { Text = $"{tech.Name}  ({RacePoints.Tech(tech):0})", TooltipText = tech.Description, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             check.Toggled += on => Set(_race with { Tech = catalog.Research.Techs.Select(t => t.Id).Where(id => id == tech.Id ? on : _race.Tech.Contains(id)).ToList() });

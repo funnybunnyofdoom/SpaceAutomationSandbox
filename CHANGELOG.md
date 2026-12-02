@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The precursor trail: once you open a star system beyond Home, old signals point to a site left by the people who moved their star. Land beside it and study it for three minutes to read a chapter of their story and earn research; each chapter points to the next site in another system (sensor arrays find them from further off). Six chapters end in Precursor engineering, which can't be researched any other way: the Precursor heart, 25 MW from a handful of exotic ore a year. A milestone and a discovery card mark it.
 - Discovery cards: the first time you find a kind of world or star, native life, exotic ore, a derelict, ruin or anomaly, or meet a people, a card slides up with a pixel picture and a line of lore. Click it, or open Discoveries, Cards, to see your collection; those still to find are dark shapes. What a game starts with is collected quietly.
 - The galaxy view has nebula clouds, thicker round each system and tinted by its sky, and lanes between systems carry moving lights: your ships' traffic in the interface colour, your trade with a civilization in theirs, more lights with more ships.
 - Space has depth: soft nebula clouds and small distant galaxies lie behind the stars, and each layer drifts at its own pace as you fly, the stars most. Every star system has its own sky, tinted by its star (red dwarfs warm reds, blue stars cool blues, yellow stars golds), easing into the next as you travel.

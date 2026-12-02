@@ -54,6 +54,8 @@ public static class DiscoveryCards
             s => AnyPoint(s, PointType.Ruin)),
         new("anomaly", "Remains", "An anomaly", "The instruments disagree with each other, and with physics. Worth a closer look.", "anomaly",
             s => AnyPoint(s, PointType.Anomaly)),
+        new("precursor", "Remains", "The precursors", "They moved their star, and left a trail for whoever came next. We are whoever came next.", "precursor",
+            s => s.TrailSites.Any(p => p.Found)),
         new("civ_human", "Peoples", "Humans", "Restless, stubborn and endlessly curious, they carry their gardens with them wherever they go.", "civ_human",
             s => Met(s, "human")),
         new("civ_robotic", "Peoples", "Robotic", "Minds of metal and current that need no air and fear no dark. They remember everything.", "civ_robotic",

@@ -35,6 +35,12 @@ public sealed record PointKind
     public string Description { get; init; } = "";
     public PointType Type { get; init; }
 
+    /// <summary>The precursor trail (#198): a ruin kind placed one chapter at a time, never by <see cref="PerSystem"/>; <see cref="Names"/> are the chapters' titles.</summary>
+    public bool Trail { get; init; }
+
+    /// <summary>A trail's chapters, read at each site in turn.</summary>
+    public List<string> Chapters { get; init; } = new();
+
     /// <summary>How many a star system has, on average, by the game's option.</summary>
     public PointAmounts PerSystem { get; init; } = new(0, 0, 0);
 
@@ -118,6 +124,8 @@ public sealed class PointCatalog
         if (kind.Type != PointType.Ruin && !(kind.MinOrbitM > 0 && kind.MaxOrbitM > kind.MinOrbitM)) throw new FormatException("it needs minOrbitM and a larger maxOrbitM.");
         if (!(kind.MinResearch >= 0) || !(kind.MaxResearch >= kind.MinResearch)) throw new FormatException("maxResearch must be at least minResearch.");
         if (kind.Type != PointType.Derelict && !(kind.StudySeconds > 0)) throw new FormatException("studySeconds must be above 0.");
+        if (kind.Trail && (kind.Type != PointType.Ruin || kind.Chapters is null || kind.Chapters.Count != kind.Names.Count || kind.Chapters.Any(string.IsNullOrWhiteSpace) || kind.PerSystem.Often > 0))
+            throw new FormatException("a trail is a ruin with a chapter for each name, and none per system.");
         foreach (var goods in kind.Cargo.Concat(kind.Outcomes.SelectMany(o => o.Ore)))
             if (!catalog.Materials.Contains(goods.Material ?? "") || goods.MinKg < 0 || goods.MaxKg < goods.MinKg) throw new FormatException($"'{goods.Material}' {goods.MinKg} to {goods.MaxKg} kg isn't right.");
         foreach (var (material, kg) in kind.ClaimKg)

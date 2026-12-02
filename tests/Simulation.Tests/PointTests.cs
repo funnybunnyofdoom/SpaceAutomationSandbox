@@ -63,7 +63,8 @@ public sealed class PointTests
     public void The_games_kinds_are_usable()
     {
         Assert.Empty(Catalog.Points.Problems);
-        Assert.Equal(new[] { PointType.Derelict, PointType.Ruin, PointType.Anomaly }, Catalog.Points.Kinds.Select(k => k.Type).Order());
+        Assert.Equal(new[] { PointType.Derelict, PointType.Ruin, PointType.Ruin, PointType.Anomaly }, Catalog.Points.Kinds.Select(k => k.Type).Order());
+        Assert.Equal("precursor", Assert.Single(Catalog.Points.Kinds, k => k.Trail).Id); // #198
         Assert.Equal(5, Catalog.Points.Find("derelict")!.Designs.Count);
     }
 

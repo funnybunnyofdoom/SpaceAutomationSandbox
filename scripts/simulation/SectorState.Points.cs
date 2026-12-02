@@ -159,7 +159,7 @@ public sealed partial class SectorState
                 // In sight: low enough, and above the horizon from there.
                 var body = GetBody(point.Parent);
                 var up = craft.Position - GetPosition(point.Parent);
-                if (up.Length - body.RadiusM > kind.DetectM) continue;
+                if (up.Length - body.RadiusM > kind.DetectM + (kind.Trail ? SurveyRangeOf(craft) : 0)) continue; // sensors find the trail sooner (#198)
                 var gap = Math.Abs(Math.IEEERemainder(Math.Atan2(up.Y, up.X) - point.BearingRad, 2 * Math.PI));
                 if (gap > Math.Max(Math.Acos(Math.Min(1, body.RadiusM / Math.Max(up.Length, body.RadiusM))), kind.UseM / Math.Max(body.RadiusM, 1))) continue;
             }
@@ -179,6 +179,7 @@ public sealed partial class SectorState
         AddEvent(kind.Type switch
         {
             PointType.Derelict => $"{by.Name} found a derelict near {where}: {point.Name}.",
+            PointType.Ruin when kind.Trail => $"{by.Name} found a precursor site on {where}: {point.Name}.",
             PointType.Ruin => $"{by.Name} found ruins on {where}: {point.Name}.",
             _ => $"{by.Name} found something strange near {where}: {point.Name}.",
         }, EventKind.Discovery, TargetOf(point));
@@ -294,7 +295,7 @@ public sealed partial class SectorState
 
     /// <summary>The dearest technology that could be researched next and isn't above the ruin's limit.</summary>
     private TechDefinition? TechIn(PointKind kind) => ResearchAllUnlocked ? null : Tech.Techs
-        .Where(t => !IsTechUnlocked(t.Id) && t.Cost <= kind.MaxTechCost && (t.Requires ?? new List<string>()).All(IsTechUnlocked))
+        .Where(t => !IsTechUnlocked(t.Id) && !t.OnlyFound && t.Cost <= kind.MaxTechCost && (t.Requires ?? new List<string>()).All(IsTechUnlocked))
         .OrderByDescending(t => t.Cost).ThenBy(t => t.Id, StringComparer.Ordinal).FirstOrDefault();
 
     /// <summary>What can be decided about one now, by the craft there; empty when there's nothing (yet).</summary>
@@ -313,6 +314,8 @@ public sealed partial class SectorState
                     new PointChoice("claim", "Claim it", cost + "It's yours as it is: a shipyard or repair drones mend the rest.", away ?? (shortfall.Count > 0 ? $"Your hold lacks {Describe(shortfall)}." : null)),
                     new PointChoice("salvage", "Leave it to salvagers", "Ships with a salvage job will take it apart. With a salvage arm you can do it yourself at any time.", away),
                 };
+            case PointType.Ruin when point.Studied && kind.Trail:
+                return new[] { TrailChoice(point, kind, away) };
             case PointType.Ruin when point.Studied:
                 var choices = new List<PointChoice> { new("research", "Keep the records", $"{ResearchIn(point, kind):0} research points.", away) };
                 if (TechIn(kind) is { } tech) choices.Add(new("tech", $"Learn {tech.Name}", $"That technology is researched (it costs {tech.Cost:0} points).", away));
@@ -354,6 +357,8 @@ public sealed partial class SectorState
                 Finish(point, $"{gained:0} research points.");
                 AddEvent($"{point.Name} gave {gained:0} research points.", EventKind.Discovery, TargetOf(point));
                 return new(true, $"{gained:0} research points.");
+            case "read":
+                return ReadChapter(point, kind);
             case "tech":
                 var tech = TechIn(kind)!;
                 _unlockedTech.Add(tech.Id);

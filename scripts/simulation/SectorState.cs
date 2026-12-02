@@ -282,6 +282,7 @@ public sealed partial class SectorState
         StepResearch(); // labs make research points (#37)
         StepSurvey();
         StepPoints(); // points of interest (#122)
+        StepTrail(); // the precursor trail (#198)
 
         // Shipyards advance after movement, so a finished craft is placed against the yard's new position.
         StepRepairs(); // the fabricator repairs before it builds (#3)

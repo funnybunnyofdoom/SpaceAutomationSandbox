@@ -40,6 +40,7 @@ public static class Milestones
         new("dismantled", "A world dismantled", "Mine a body away completely.", _ => false), // noted when it happens
         new("megastructure", "Builder of worlds", "Finish a megastructure.", _ => false), // #126: noted when it happens
         new("moved_world", "Mover of worlds", "Move a world to a new orbit.", _ => false), // #127: noted when it happens
+        new("precursors", "Those who moved their star", "Follow the precursor trail to its end.", _ => false), // #198: noted when it happens
     };
 }
 

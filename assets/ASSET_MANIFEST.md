@@ -11,6 +11,7 @@ Module cell size: **16×16 pixels per 2 m cell** (decided 2026-11-23, #46).
 | `assets/art/ui/boot_splash.png` | `tools/art/make_placeholder_art.py` | 320×180 drawing, scaled ×4 | original, project-owned | Placeholder boot splash (#67) |
 | `assets/art/test/test_tile.png` | `art_source/pixelorama/test/test_tile.pxo` | 16×16, top-left | original, project-owned | Phase 0 pipeline check only (to be created) |
 | `assets/art/ship_parts/autocannon.png` | `art_source/pixelorama/ship_parts/autocannon.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Autocannon (#85) |
+| `assets/art/ship_parts/precursor_heart.png` | `art_source/pixelorama/ship_parts/precursor_heart.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Precursor heart (#198) |
 | `assets/art/ship_parts/laser.png` | `art_source/pixelorama/ship_parts/laser.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Laser (#85) |
 | `assets/art/ship_parts/*_mk2.png`, `*_mk3.png`, `*_mk4.png` (tiers added by #133, #134: 44) | `art_source/pixelorama/ship_parts/*.pxo` (drawn by `tools/art/make_part_art.py`: the Mk1 drawing with tier pips) | 16×16, centre; rotation 0 faces up | original, project-owned | Part tiers Mk2 to Mk4 |
 | `assets/art/ship_parts/mass_driver.png` | `art_source/pixelorama/ship_parts/mass_driver.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Mass driver (#127, #130) |
@@ -79,7 +80,7 @@ Module cell size: **16×16 pixels per 2 m cell** (decided 2026-11-23, #46).
 | `assets/art/ship_parts/thruster_mk3.png` | `art_source/pixelorama/ship_parts/thruster_mk3.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Thruster Mk3 (#46) |
 | `assets/art/ship_parts/drill_mk3.png` | `art_source/pixelorama/ship_parts/drill_mk3.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Mining drill Mk3 (#46) |
 | `assets/art/ship_parts/solar_panel_mk3.png` | `art_source/pixelorama/ship_parts/solar_panel_mk3.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Solar panel Mk3 (#46) |
-| `assets/art/cards/*.png` (15) | `art_source/pixelorama/cards/*.pxo` (drawn by `tools/art/make_card_art.py`) | 64×40 | original, project-owned, no AI | Discovery card pictures (#178) |
+| `assets/art/cards/*.png` (16) | `art_source/pixelorama/cards/*.pxo` (drawn by `tools/art/make_card_art.py`) | 64×40 | original, project-owned, no AI | Discovery card pictures (#178) |
 | `assets/art/portraits/*.png` (4) | `art_source/pixelorama/portraits/*.pxo` (drawn by `tools/art/make_portrait_art.py`) | 64×80 (4:5) | original, project-owned, no AI | Race portraits: human, robotic, alien (Ixari), technophile (#160) |
 | `assets/art/bodies/rock.png` | `art_source/pixelorama/bodies/rock.pxo` (drawn by `tools/art/make_body_art.py`) | 128×128 tile | original, project-owned | Rock: asteroids (#71) |
 | `assets/art/bodies/ice.png` | `art_source/pixelorama/bodies/ice.pxo` (drawn by `tools/art/make_body_art.py`) | 128×128 tile | original, project-owned | Ice: icy bodies (#71) |

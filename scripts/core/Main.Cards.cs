@@ -65,8 +65,8 @@ public partial class Main
     /// <summary>Dev/test hook <c>--open-cards</c>: every card found, one sliding in, and the Cards tab open on it.</summary>
     private void DemoCards()
     {
-        foreach (var card in DiscoveryCards.All.Where(c => !c.Id.StartsWith("civ_") || _sector.CardsFound.ContainsKey(c.Id)).Take(14)) _sector.RestoreCard(card.Id, 1);
+        foreach (var card in DiscoveryCards.All.Where(c => !c.Id.StartsWith("civ_") || _sector.CardsFound.ContainsKey(c.Id)).Take(16)) _sector.RestoreCard(card.Id, 1);
         if (DiscoveryCards.Find("gas_giant") is { } giant) _cardToast?.Show(giant);
-        OpenCard("ruin");
+        OpenCard("precursor");
     }
 }

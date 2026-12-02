@@ -230,12 +230,28 @@ def anomaly():
     return space("anomaly", (150, 110, 240, 255)), f
 
 
+def precursor():
+    f = Layer()
+    sh = ramp(hexc("#ffe0a0"), warm=(255, 255, 240, 255))
+    ball(f, 40, 20, 6, "#ffe0a0", bias=0.3)  # their star
+    ring = hexc("#7ad8e8")
+    for a in range(0, 360, 30):  # a ring of engines round it
+        ang = math.radians(a)
+        x, y = round(40 + math.cos(ang) * 11), round(20 + math.sin(ang) * 11)
+        f.rect(x - 1, y - 1, x, y, ring)
+    for i in range(1, 9):  # its trail, where it has been
+        x = 40 - 3.5 * i - 4
+        f.rect(round(x), 20, round(x) + 1, 20, mix(sh[3], (20, 20, 40, 255), i / 11))
+    f.shape(40, 20, 1.5, 1.5, [WHITE] * 4)
+    return space("precursor", (120, 210, 230, 255), (40, 20)), f
+
+
 CARDS = {
     "planet": planet, "moon": moon, "asteroid": asteroid, "ice_body": ice_body, "gas_giant": gas_giant, "comet": comet,
     "star_yellow": lambda: star("#ffd060", "#ffb040", "yellow"), "star_red": lambda: star("#ff6a4a", "#c03a3a", "red"),
     "star_blue": lambda: star("#a8c8ff", "#5a8aff", "blue"),
     "life_plants": life_plants, "life_animals": life_animals, "exotic_ore": exotic_ore,
-    "derelict": derelict, "ruin": ruin, "anomaly": anomaly,
+    "derelict": derelict, "ruin": ruin, "anomaly": anomaly, "precursor": precursor,
 }
 
 

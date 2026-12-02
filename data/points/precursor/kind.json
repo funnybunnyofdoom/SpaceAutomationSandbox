@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "precursor",
+  "name": "Precursor site",
+  "type": "ruin",
+  "trail": true,
+  "description": "A site left by the people who moved their star. Land beside it and study it; each one points to the next.",
+  "perSystem": {
+    "rare": 0,
+    "normal": 0,
+    "often": 0
+  },
+  "detectM": 3000,
+  "hintM": 6000,
+  "useM": 600,
+  "studySeconds": 180,
+  "minResearch": 30,
+  "maxResearch": 180,
+  "maxTechCost": 0,
+  "names": [
+    "The First Beacon",
+    "The Shipwrights' Hall",
+    "The Long Calculation",
+    "The Choir of Engines",
+    "The Last Harbour",
+    "The Empty Orbit"
+  ],
+  "chapters": [
+    "A beacon still answering after a million years. Its makers left no name we can say; their mark is a star with a ring round it. The signal repeats one idea: follow.",
+    "Their yards built ships the size of moons, then took the moons apart to build more. They counted every tonne, as we do. Nothing was wasted; everything was moved.",
+    "Here they worked out how to push a star: a mirror of light on one side, the star's own fire for an engine. It would take ten thousand years. They began at once.",
+    "Engines ringed their sun like a choir, singing it forward a little each century. Their worlds came with it, every moon in its place, every city lit.",
+    "Before they left they built this harbour for whoever came next, and filled it with what they knew. They hoped we would be kind to each other. They hoped we would follow.",
+    "Their star's old orbit is empty. They went on, sun and worlds together, towards somewhere they wanted to see. The last thing they left is how they did it, and now it is yours."
+  ]
+}

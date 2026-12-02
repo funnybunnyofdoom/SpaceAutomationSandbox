@@ -649,6 +649,15 @@ def fusion_reactor(a):
     return b, d
 
 
+def precursor_heart(a):
+    """The precursors' generator (#198): a bright core in a ring, with their mark, a star with a ring round it."""
+    b, d = panel(), Img()
+    d.ring(8, 8, 5.2, 6.6, shade(a, 0.45)); d.ring(8, 8, 6.2, 6.8, OUT)
+    for x, y in ((8, 2), (8, 13), (2, 8), (13, 8)): d.set(x, y, shade(a, 1.4))
+    d.disc(8, 8, 3.4, shade(a, 0.7)); d.disc(8, 8, 2.2, a); d.disc(8, 8, 1.1, (255, 255, 255, 255))
+    return b, d
+
+
 def mass_driver(a):
     """A long launch rail pointing up, with coils along it and a hopper of rock at the bottom (#127)."""
     b, d = panel(), Img()
@@ -682,7 +691,7 @@ DRAW = {
     "rocket": rocket, "ion_drive": ion_drive,
     "solar_array": solar_array, "heat_collector": heat_collector, "methane_generator": methane_generator,
     "methalox_rocket": methalox_rocket, "nuclear_rocket": nuclear_rocket, "isotope_separator": isotope_separator,
-    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver,
+    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart,
 }
 
 

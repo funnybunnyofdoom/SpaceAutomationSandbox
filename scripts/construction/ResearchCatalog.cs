@@ -14,6 +14,9 @@ public sealed record TechDefinition
     public List<string>? Requires { get; init; }
     public List<string>? Parts { get; init; }
     public string Description { get; init; } = "";
+
+    /// <summary>Can't be researched: only found (the precursor trail's technology, #198).</summary>
+    public bool OnlyFound { get; init; }
 }
 
 /// <summary>

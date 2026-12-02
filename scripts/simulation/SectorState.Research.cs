@@ -56,6 +56,7 @@ public sealed partial class SectorState
     {
         if (!Tech.TryGet(techId, out var tech)) return $"Unknown tech '{techId}'.";
         if (IsTechUnlocked(techId)) return $"{tech.Name} is already researched.";
+        if (tech.OnlyFound) return $"{tech.Name} can't be researched: it's found at the end of the precursor trail.";
         var missing = (tech.Requires ?? new List<string>()).Where(r => !IsTechUnlocked(r)).ToList();
         if (missing.Count > 0)
             return $"{tech.Name} needs " + string.Join(" and ", missing.Select(r => Tech.TryGet(r, out var t) ? t.Name : r)) + " first.";
