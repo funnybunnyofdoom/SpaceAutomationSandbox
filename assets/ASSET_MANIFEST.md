@@ -79,6 +79,7 @@ Module cell size: **16×16 pixels per 2 m cell** (decided 2026-11-23, #46).
 | `assets/art/ship_parts/thruster_mk3.png` | `art_source/pixelorama/ship_parts/thruster_mk3.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Thruster Mk3 (#46) |
 | `assets/art/ship_parts/drill_mk3.png` | `art_source/pixelorama/ship_parts/drill_mk3.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Mining drill Mk3 (#46) |
 | `assets/art/ship_parts/solar_panel_mk3.png` | `art_source/pixelorama/ship_parts/solar_panel_mk3.pxo` (drawn by `tools/art/make_part_art.py`) | 16×16, centre; rotation 0 faces up | original, project-owned | Solar panel Mk3 (#46) |
+| `assets/art/portraits/*.png` (4) | `art_source/pixelorama/portraits/*.pxo` (drawn by `tools/art/make_portrait_art.py`) | 64×80 (4:5) | original, project-owned, no AI | Race portraits: human, robotic, alien (Ixari), technophile (#160) |
 | `assets/art/bodies/rock.png` | `art_source/pixelorama/bodies/rock.pxo` (drawn by `tools/art/make_body_art.py`) | 128×128 tile | original, project-owned | Rock: asteroids (#71) |
 | `assets/art/bodies/ice.png` | `art_source/pixelorama/bodies/ice.pxo` (drawn by `tools/art/make_body_art.py`) | 128×128 tile | original, project-owned | Ice: icy bodies (#71) |
 | `assets/art/bodies/planet.png` | `art_source/pixelorama/bodies/planet.pxo` (drawn by `tools/art/make_body_art.py`) | 128×128 tile | original, project-owned | Rocky planet (#71) |

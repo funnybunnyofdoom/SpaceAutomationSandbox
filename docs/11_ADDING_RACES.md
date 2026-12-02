@@ -5,7 +5,7 @@ A race is a folder in `data/races/`. Add one and it's in the New Game screen; no
 | File | Required | What it is |
 | --- | --- | --- |
 | `race.json` | yes | The race (below) |
-| `portrait.webp` or `portrait.png` | no | 4:5, about 1120 × 1400. Without one it gets a plain picture in its colour. After adding it, open the project in Godot once so it's imported |
+| `portrait.webp` or `portrait.png` | no | 4:5, about 1120 × 1400. Without one, a built-in race uses its pixel portrait in `assets/art/portraits/<id>.png` if there is one (#160), else a plain picture in its colour. After adding it, open the project in Godot once so it's imported |
 | `ship.json` | no | Its own starting ship: a design file, as the blueprint editor saves them |
 | `shipyard.json` | no | Its own starting shipyard |
 | `patrol.json`, `raider.json`, `trade_station.json` | no | Its civilizations' own patrol ship, raider and trade station (#125). Ships need 1 to 4 weapons; a station a docking port; at most 30 parts. Larger raids and every third patrol ship carry missiles: its guns become missile launchers |

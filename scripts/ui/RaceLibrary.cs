@@ -51,9 +51,7 @@ public static class RaceLibrary
         if (picture is not null) return Texture(picture);
         if (race.IsCustom && race.Picture.Length == 0 && Own(race.Id) is { } own) return own;
         var from = race.IsCustom ? race.Picture : race.Id;
-        if (from.Length > 0 && from.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_'))
-            foreach (var extension in new[] { "webp", "png" })
-                if ($"{Dir}/{from}/portrait.{extension}" is var path && ResourceLoader.Exists(path)) return GD.Load<Texture2D>(path);
+        if (BuiltInPortraitPath(from) is { } path) return GD.Load<Texture2D>(path);
         var accent = race.Accent.Length > 0 && Color.HtmlIsValid(race.Accent) ? new Color(race.Accent) : UiTheme.Cyan;
         var gradient = new Gradient();
         gradient.SetColor(0, accent);
@@ -84,8 +82,19 @@ public static class RaceLibrary
 
     public static bool HasPicture(string id) => File.Exists(PictureOf(id));
 
-    /// <summary>A built-in race has a portrait file in its folder (none at the moment: they're to come).</summary>
-    public static bool HasBuiltInPortrait(string id) => new[] { "webp", "png" }.Any(e => ResourceLoader.Exists($"{Dir}/{id}/portrait.{e}"));
+    /// <summary>A built-in race has a portrait: a file in its folder, else the game's own pixel portrait (#160).</summary>
+    public static bool HasBuiltInPortrait(string id) => BuiltInPortraitPath(id) is not null;
+
+    /// <summary>The game's pixel portraits, drawn by tools/art/make_portrait_art.py; a race folder's own portrait comes first.</summary>
+    public const string PortraitArtDir = "res://assets/art/portraits";
+
+    private static string? BuiltInPortraitPath(string id)
+    {
+        if (id.Length == 0 || !id.All(c => c is >= 'a' and <= 'z' or >= '0' and <= '9' or '_')) return null;
+        foreach (var path in new[] { $"{Dir}/{id}/portrait.webp", $"{Dir}/{id}/portrait.png", $"{PortraitArtDir}/{id}.png" })
+            if (ResourceLoader.Exists(path)) return path;
+        return null;
+    }
 
     /// <summary>Reads a picture from disk: checked, cropped to 4:5 and scaled. Null with the reason when it can't be used.</summary>
     public static Image? ReadPicture(string path, out string problem)
