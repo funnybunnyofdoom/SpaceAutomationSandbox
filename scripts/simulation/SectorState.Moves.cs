@@ -6,7 +6,13 @@ using SpaceAutomationSandbox.Construction;
 namespace SpaceAutomationSandbox.Simulation;
 
 /// <summary>A body's move to a new orbit round the same parent (#127): when, how much rock it throws, and how much has gone.</summary>
-public sealed record BodyMove(long StartTick, long EndTick, long ReactionKg, long ThrownKg);
+public sealed record BodyMove(long StartTick, long EndTick, long ReactionKg, long ThrownKg)
+{
+    /// <summary>A warp to another star system (#132): the star it goes round when the charge is full, and how far out; none for a move.</summary>
+    public BodyId WarpStar { get; init; }
+    public double WarpRadiusM { get; init; }
+    public bool IsWarp => !WarpStar.IsNone;
+}
 
 /// <summary>What moving a body would take, or why it can't.</summary>
 public sealed record MovePlan(double DeltaVMps, long ReactionKg, int Drivers, double ThrowKgPerS, double Seconds, double PowerKW, IReadOnlyList<string> Problems)
@@ -68,6 +74,7 @@ public sealed partial class SectorState
         var problems = new List<string>();
         var body = GetBody(bodyId);
         if (body.Orbit is not { } orbit || !_byId.TryGetValue(orbit.Parent, out var parent) || body.Kind == BodyKind.Star) return new(0, 0, 0, 0, 0, 0, new[] { "It doesn't orbit anything that can be changed." });
+        if (!toParent.IsNone && _byId.TryGetValue(toParent, out var to) && to.Kind == BodyKind.Star && StarOf(bodyId) != to) return PlanWorldWarp(body, toParent, radiusM); // #132
         if (!toParent.IsNone && toParent != orbit.Parent) return PlanTransfer(body, orbit, toParent, radiusM);
         if (!IsTechUnlocked("planetary_engineering")) problems.Add("Research Planetary engineering first.");
         if (_moves.ContainsKey(bodyId)) problems.Add("It's moving already.");
@@ -102,6 +109,7 @@ public sealed partial class SectorState
     /// <summary>Starts a move: its orbit becomes the move, and rock begins to leave it.</summary>
     public ActionResult StartMove(BodyId bodyId, double radiusM, BodyId toParent = default)
     {
+        if (!toParent.IsNone && _byId.TryGetValue(toParent, out var to) && to.Kind == BodyKind.Star && StarOf(bodyId) != to) return StartWorldWarp(GetBody(bodyId), toParent, radiusM); // #132
         if (!toParent.IsNone && GetBody(bodyId).Orbit is { } current && toParent != current.Parent) return StartTransfer(GetBody(bodyId), toParent, radiusM); // #131
         var plan = PlanMove(bodyId, radiusM);
         if (!plan.CanStart) return new(false, plan.Problems[0]);
@@ -139,6 +147,7 @@ public sealed partial class SectorState
             if (!_byId.TryGetValue(id, out var body)) { _moves.Remove(id); continue; }
             if (body.Orbit?.Move is { IsTransfer: true } transfer && !_byId.ContainsKey(transfer.FromParent)) { Stall(body, move); continue; } // its old world is gone (#131)
             if (Tick < move.StartTick) continue;
+            if (move.IsWarp) { StepWorldWarp(body, move); continue; } // #132
             if (Tick >= move.EndTick) { Finish(body, move, move.ReactionKg - move.ThrownKg); continue; }
             var (_, _, kw, drivers) = DriversOn(body);
             var powered = drivers.Count > 0;
@@ -148,6 +157,19 @@ public sealed partial class SectorState
             Throw(body, due);
             _moves[id] = move with { ThrownKg = move.ThrownKg + due };
         }
+    }
+
+    /// <summary>A world charging to warp (#132): it throws its share while its drivers have power, and jumps when the charge is full.</summary>
+    private void StepWorldWarp(CelestialBodyState world, BodyMove move)
+    {
+        if (Tick >= move.EndTick) { Jump(world, move); return; }
+        var (_, _, kw, drivers) = DriversOn(world);
+        var powered = drivers.Count > 0;
+        foreach (var craft in drivers) powered &= UseMachinePower(craft, kw / drivers.Count * FixedStepClock.TickSeconds);
+        if (!powered || WarpEngineAt(world.Id) is null) { CallOffWarp(world); return; }
+        var due = (long)(move.ReactionKg * (double)(Tick + 1 - move.StartTick) / (move.EndTick - move.StartTick)) - move.ThrownKg;
+        ThrowForWarp(world, due);
+        _moves[world.Id] = move with { ThrownKg = move.ThrownKg + due };
     }
 
     private void Throw(CelestialBodyState body, long kg)

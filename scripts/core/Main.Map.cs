@@ -242,6 +242,15 @@ public partial class Main
             if (state == "open" && travel.TryGetValue((Math.Min(a.Id.Value, b.Id.Value), Math.Max(a.Id.Value, b.Id.Value)), out var ships)) MapText(note, $"{ships:N0} ships", font, UiTheme.Accent);
         }
 
+        // Worlds charging to warp to another system (#132): a dashed line to where they're going, with the world's name and the time left.
+        foreach (var (id, move) in _sector.Moves)
+            if (move.IsWarp && _sector.Exists(new TargetRef(CraftId.None, id)) && _sector.StarOf(id) is { } fromStar && stars.FirstOrDefault(s => s.Id == move.WarpStar) is { } toStar)
+            {
+                var (from, end) = (At(fromStar), At(toStar));
+                DashedLine(from, end, new Color(WarpColor, 0.9f), 2.5f * ui, 14 * ui);
+                MapText((from + end) / 2 + new Vector2(8, 10) * ui, $"{_sector.GetBody(id).Name} warping: {(move.EndTick - _sector.Tick) * FixedStepClock.TickSeconds / 3600:0.0} h", font, WarpColor);
+            }
+
         var here = _player is { } me ? _sector.StarAt(me.Position)?.Id : null;
         foreach (var star in stars)
         {

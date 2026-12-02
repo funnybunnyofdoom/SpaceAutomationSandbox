@@ -75,8 +75,17 @@ public partial class Main
             var px = (float)radiusM * _pixelsPerMetre;
             if (px is > 4 and < 200_000) DashedArc(ToPixels(_sector.GetPositionAt(parent, renderTimeS)), px, colour, 1.5f * _uiRoot.Scale.X);
         }
-        foreach (var (id, _) in _sector.Moves)
-            if (_sector.Exists(new TargetRef(CraftId.None, id)) && _sector.GetBody(id).Orbit is { } orbit) Ring(orbit.Parent, orbit.RadiusM, new Color(MegaColor, 0.8f));
+        foreach (var (id, move) in _sector.Moves)
+        {
+            if (!_sector.Exists(new TargetRef(CraftId.None, id)) || _sector.GetBody(id).Orbit is not { } orbit) continue;
+            if (!move.IsWarp) { Ring(orbit.Parent, orbit.RadiusM, new Color(MegaColor, 0.8f)); continue; }
+            Ring(move.WarpStar, move.WarpRadiusM, new Color(WarpColor, 0.8f)); // where it will arrive (#132)
+            // A world charging to warp glows, faster as it fills, as a gate does (#157).
+            var body = _sector.GetBody(id);
+            var full = System.Math.Clamp((double)(_sector.Tick - move.StartTick) / System.Math.Max(1, move.EndTick - move.StartTick), 0, 1);
+            var radius = (float)body.RadiusM * _pixelsPerMetre * (1.25f + 0.08f * (float)System.Math.Sin(_effectClock * (2 + 8 * full)));
+            if (radius > 3) DrawArc(ToPixels(_sector.GetPositionAt(id, renderTimeS)), radius, 0, Mathf.Tau, 96, new Color(WarpColor, 0.3f + 0.5f * (float)full), (2 + 4 * (float)full) * _uiRoot.Scale.X);
+        }
         if (_megaPanel?.Planned is { } plan && _sector.Exists(new TargetRef(CraftId.None, plan.Body)) && _sector.GetBody(plan.Body).Orbit is not null && !_sector.Moves.ContainsKey(plan.Body))
             Ring(plan.Parent, plan.RadiusM, new Color(Palette.Warning, 0.7f)); // round another world too (#131)
     }
@@ -108,6 +117,12 @@ public partial class Main
             _sector.AddCraft(station);
             _sector.RestoreLanding(station.Id, rock.Id, new Vector2D(0, -(rock.RadiusM + 6)));
             _sector.DebugAnchor(station.Id);
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--demo-world-warp")) // dev (#132): Rock-1 with a finished warp engine, charging for another system
+        {
+            if (_sector.Stars.Count < 2) SectorGenerator.GenerateSystem(_sector, 1);
+            if (_sector.FoundMega("world_engine", rock.Id).Done) _sector.DebugBuildMega(_sector.Megas.Last().Id, 3);
+            ShowStatus(_sector.StartMove(rock.Id, 1_200_000, _sector.Stars.First(s => s != _sector.StarOf(rock.Id)).Id).Message);
         }
         _sector.SetTarget(_player.Id, rock.Id);
         _megaPanel?.Open();

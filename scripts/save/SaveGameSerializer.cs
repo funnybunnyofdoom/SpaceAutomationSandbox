@@ -134,7 +134,7 @@ public static class SaveGameSerializer
                         }).ToList(),
                     }
                     : null,
-                BodyMoves = sector.Moves.Count > 0 ? sector.Moves.OrderBy(m => m.Key.Value).Select(m => new BodyMoveDto { BodyId = m.Key.Value, StartTick = m.Value.StartTick, EndTick = m.Value.EndTick, ReactionKg = m.Value.ReactionKg, ThrownKg = m.Value.ThrownKg }).ToList() : null,
+                BodyMoves = sector.Moves.Count > 0 ? sector.Moves.OrderBy(m => m.Key.Value).Select(m => new BodyMoveDto { BodyId = m.Key.Value, StartTick = m.Value.StartTick, EndTick = m.Value.EndTick, ReactionKg = m.Value.ReactionKg, ThrownKg = m.Value.ThrownKg, WarpStarId = m.Value.WarpStar.Value, WarpRadiusM = m.Value.WarpRadiusM }).ToList() : null,
                 Megastructures = sector.Megas.Count > 0
                     ? sector.Megas.Select(m => new MegaDto { Id = m.Id, Kind = m.KindId, Name = m.Name, BodyId = m.BodyId.Value, HubId = m.HubId.Value, Stages = m.Stages, Working = m.Working, WorkTicks = m.WorkTicks, Paused = m.Paused, Neglected = m.Neglected, BuiltKg = m.BuiltKg }).ToList()
                     : null,
@@ -632,7 +632,8 @@ public static class SaveGameSerializer
                 if (sector.Bodies.All(b => b.Id.Value != m.BodyId) || m.EndTick <= m.StartTick || m.ThrownKg < 0 || m.ThrownKg > m.ReactionKg) throw new FormatException($"A move of body {m.BodyId} is invalid.");
                 if (sector.Bodies.First(b => b.Id.Value == m.BodyId).Orbit?.Move is { IsTransfer: true } transfer && sector.Bodies.All(b => b.Id != transfer.FromParent))
                     throw new FormatException($"Body {m.BodyId} moves from a world that isn't there."); // #131
-                sector.RestoreMove(new BodyId(m.BodyId), new BodyMove(m.StartTick, m.EndTick, m.ReactionKg, m.ThrownKg));
+                if (m.WarpStarId != 0 && (sector.Bodies.All(b => b.Id.Value != m.WarpStarId || b.Kind != BodyKind.Star) || !(m.WarpRadiusM > 0))) throw new FormatException($"A warp of body {m.BodyId} is invalid."); // #132
+                sector.RestoreMove(new BodyId(m.BodyId), new BodyMove(m.StartTick, m.EndTick, m.ReactionKg, m.ThrownKg) { WarpStar = new BodyId(m.WarpStarId), WarpRadiusM = m.WarpRadiusM });
             }
             foreach (var m in dto.Megastructures ?? new List<MegaDto>()) // #126; its kind or hub may be gone since: it waits
             {
@@ -1287,6 +1288,13 @@ public static class SaveGameSerializer
         public long EndTick { get; set; }
         public long ReactionKg { get; set; }
         public long ThrownKg { get; set; }
+
+        /// <summary>#132: a warp to another system, round this star at this radius. No schema change: older saves have none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint WarpStarId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double WarpRadiusM { get; set; }
     }
 
     private sealed class CraftDto

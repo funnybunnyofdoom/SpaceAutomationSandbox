@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "world_engine",
+  "name": "World warp engine",
+  "description": "Rings of warp coils round a whole world. Finished, with mass drivers anchored on the world, it charges and carries the world, with everything on it and round it, to another star system (Megastructures panel, Move a world, Round: another star).",
+  "tech": "world_warping",
+  "place": "world",
+  "altitudeM": 4000,
+  "stages": [
+    {
+      "name": "Coil foundations",
+      "materialsKg": {
+        "metal": 120000,
+        "composites": 60000,
+        "superconductors": 20000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Warp coils",
+      "materialsKg": {
+        "superconductors": 40000,
+        "electronics": 20000,
+        "exotic_ore": 15000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Field lattice",
+      "materialsKg": {
+        "superconductors": 40000,
+        "electronics": 30000,
+        "exotic_ore": 25000
+      },
+      "workMinutes": 45
+    }
+  ],
+  "effect": {
+    "warpsWorld": true
+  },
+  "upkeepKgPerHour": {
+    "electronics": 100
+  },
+  "grievance": 10
+}

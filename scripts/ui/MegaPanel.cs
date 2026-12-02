@@ -66,7 +66,7 @@ public partial class MegaPanel : PanelContainer
         var roundRow = new HBoxContainer();
         roundRow.AddChild(new Label { Text = "Round" });
         roundRow.AddChild(_round);
-        _round.ItemSelected += _ => ShowPlan();
+        _round.ItemSelected += _ => { SuggestRadius(); ShowPlan(); };
         _move.AddChild(UiTheme.Header("Move a world"));
         _move.AddChild(roundRow);
         _move.AddChild(row);
@@ -81,6 +81,16 @@ public partial class MegaPanel : PanelContainer
         };
     }
 
+    /// <summary>A radius to start from when the world to go round changes: where it is, a few radii out, or (another star) far out.</summary>
+    private void SuggestRadius()
+    {
+        var sector = _sector();
+        if (_moving.IsNone || !sector.Exists(new TargetRef(CraftId.None, RoundId))) return;
+        var round = sector.GetBody(RoundId);
+        var orbit = sector.GetBody(_moving).Orbit;
+        _radius.SetValueNoSignal(Math.Round((round.Id == orbit?.Parent ? orbit.RadiusM * 0.8 : round.Kind == BodyKind.Star ? 1_200_000 : round.RadiusM * 3) / 1000));
+    }
+
     /// <summary>Dev: plans the move round the named world (#131), if it's one of the choices.</summary>
     public void PickRound(string name)
     {
@@ -88,7 +98,7 @@ public partial class MegaPanel : PanelContainer
         var index = _roundIds.FindIndex(id => sector.GetBody(id).Name == name);
         if (index < 0) return;
         _round.Select(index);
-        _radius.SetValueNoSignal(Math.Round(sector.GetBody(_roundIds[index]).RadiusM * 3 / 1000));
+        SuggestRadius();
         ShowPlan();
     }
 
@@ -146,6 +156,12 @@ public partial class MegaPanel : PanelContainer
                 _round.AddItem(world.Id == orbit.Parent ? $"{world.Name} (where it is)" : world.Name);
                 _roundIds.Add(world.Id);
             }
+            if (sector.IsTechUnlocked("world_warping")) // #132: other systems' stars, by warp
+                foreach (var star in sector.WarpTargets(body.Id))
+                {
+                    _round.AddItem($"{star.Name}, another system (warp)");
+                    _roundIds.Add(star.Id);
+                }
             _round.Select(0);
             _radius.SetValueNoSignal(Math.Round((orbit.Move is null ? orbit.RadiusM : orbit.RadiusM) / 1000 * 0.8));
         }
@@ -162,14 +178,19 @@ public partial class MegaPanel : PanelContainer
         if (sector.Moves.TryGetValue(_moving, out var move))
         {
             var share = (double)(sector.Tick - move.StartTick) / (move.EndTick - move.StartTick);
-            rows.Add(new HudRow("speed", $"Moving: {(move.EndTick - sector.Tick) * FixedStepClock.TickSeconds / 3600:0.0} h left", Severity.Good, Math.Clamp(share, 0, 1)));
+            rows.Add(new HudRow("speed", move.IsWarp && sector.Exists(new TargetRef(CraftId.None, move.WarpStar))
+                ? $"Charging to warp to {sector.GetBody(move.WarpStar).Name}: {(move.EndTick - sector.Tick) * FixedStepClock.TickSeconds / 3600:0.0} h left"
+                : $"Moving: {(move.EndTick - sector.Tick) * FixedStepClock.TickSeconds / 3600:0.0} h left", Severity.Good, Math.Clamp(share, 0, 1)));
             rows.Add(new HudRow("mat_rock", $"{move.ThrownKg / 1000.0:N0} of {move.ReactionKg / 1000.0:N0} t of rock thrown", Severity.Muted));
             _plan.Set(rows);
             _start.Disabled = true;
             return;
         }
         var plan = sector.PlanMove(_moving, _radius.Value * 1000, RoundId);
-        rows.Add(new HudRow("speed", $"{plan.DeltaVMps:0.0} m/s of change: {plan.ReactionKg / 1000.0:N0} t of its rock thrown", Severity.Normal, Tip: $"Mass drivers throw rock at {SectorState.DriverExhaustMps / 1000:0} km/s"));
+        var warping = sector.Exists(new TargetRef(CraftId.None, RoundId)) && sector.GetBody(RoundId).Kind == BodyKind.Star && sector.StarOf(_moving) != sector.GetBody(RoundId);
+        rows.Add(warping
+            ? new HudRow("gate", $"Warp: {plan.ReactionKg / 1000.0:N0} t of its rock thrown while it charges, then it jumps with everything on it and round it", Severity.Normal, Tip: "Needs a finished World warp engine round it and mass drivers on it, powered all the way")
+            : new HudRow("speed", $"{plan.DeltaVMps:0.0} m/s of change: {plan.ReactionKg / 1000.0:N0} t of its rock thrown", Severity.Normal, Tip: $"Mass drivers throw rock at {SectorState.DriverExhaustMps / 1000:0} km/s"));
         rows.Add(new HudRow("power", plan.Drivers > 0 ? $"{plan.Drivers} mass drivers: {plan.ThrowKgPerS / 1000:0.#} t/s, {plan.PowerKW / 1000:0} MW while it moves" : "No mass drivers anchored on it", plan.Drivers > 0 ? Severity.Normal : Severity.Warning));
         if (!double.IsInfinity(plan.Seconds)) rows.Add(new HudRow("clock", $"{plan.Seconds / 3600:0.0} h to get there"));
         foreach (var problem in plan.Problems) rows.Add(new HudRow("warn", problem, Severity.Warning));
@@ -258,6 +279,7 @@ public partial class MegaPanel : PanelContainer
             if (e.PowerKW > 0) what.Add($"{e.PowerKW * share / 1000:0.#} MW{(e.PowerToSystem ? " to your stations in the system" : "")}");
             if (e.LiftKgPerMinute > 0) what.Add($"lifts {e.LiftKgPerMinute * share / 1000:0.#} t a minute");
             if (e.FabricationKgPerS > 0) what.Add($"builds {e.FabricationKgPerS * share:0} kg/s more");
+            if (e.WarpsWorld) what.Add(share >= 1 ? "a warp to another star system (Move a world, Round)" : "a warp once all its stages are done"); // #132
             gives.Set(p.Neglected ? new HudRow("warn", $"Stopped: its hub lacks {Kg(kind.UpkeepKgPerHour)} an hour for upkeep", Severity.Bad)
                 : new HudRow("ok", share > 0 ? "Gives " + string.Join(", ", what) : "Gives nothing until its first stage is done", share > 0 ? Severity.Good : Severity.Muted));
         });

@@ -89,6 +89,8 @@
     { "id": "advanced_teleportation", "name": "Advanced teleportation", "cost": 60, "requires": ["superconductors", "teleportation"], "parts": ["teleporter_mk3"],
       "description": "Mk3 teleporters: reach 15 km." },
     { "id": "exotic_teleportation", "name": "Exotic teleportation", "cost": 90, "requires": ["exotic_engineering", "advanced_teleportation"], "parts": ["teleporter_mk4"],
-      "description": "Mk4 teleporters: reach 50 km, across most of a planet's moons and rocks, built with exotic ore." }
+      "description": "Mk4 teleporters: reach 50 km, across most of a planet's moons and rocks, built with exotic ore." },
+    { "id": "world_warping", "name": "World warping", "cost": 900, "requires": ["planetary_engineering", "exotic_engineering"], "parts": [],
+      "description": "The World warp engine megastructure: with mass drivers, it carries a whole world, with everything on it and round it, to another star system." }
   ]
 }

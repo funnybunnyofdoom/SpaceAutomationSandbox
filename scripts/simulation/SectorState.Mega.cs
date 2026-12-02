@@ -81,9 +81,10 @@ public sealed partial class SectorState
         {
             MegaPlace.Star => body.Kind == BodyKind.Star,
             MegaPlace.RockyPlanet => body.Kind is BodyKind.Planet or BodyKind.Moon && body.BulkMaterialId == CelestialBodyState.RockMaterial,
+            MegaPlace.World => body.Kind is BodyKind.Planet or BodyKind.Moon or BodyKind.Asteroid && body.Id.Value < PointBodyIdBase, // #132
             _ => body.Kind is BodyKind.Planet or BodyKind.GasGiant or BodyKind.Moon,
         };
-        if (!fits) return kind.Place switch { MegaPlace.Star => "It goes round a star.", MegaPlace.RockyPlanet => "It stands on a rocky planet or moon.", _ => "It goes round a planet or moon." };
+        if (!fits) return kind.Place switch { MegaPlace.Star => "It goes round a star.", MegaPlace.RockyPlanet => "It stands on a rocky planet or moon.", MegaPlace.World => "It goes round a rocky or icy world: a planet, moon or rock.", _ => "It goes round a planet or moon." };
         if (_megas.Any(m => m.KindId == kind.Id && m.BodyId == body.Id)) return $"{body.Name} already has one.";
         return null;
     }
