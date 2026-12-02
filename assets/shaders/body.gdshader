@@ -31,6 +31,10 @@ uniform bool has_flora = false;      // native plants (#92)
 uniform float site_flora[MAX_SITES]; // cover 0..1
 uniform vec3 flora_color = vec3(0.3, 0.6, 0.25);
 
+uniform vec4 atmosphere = vec4(0.0); // (#180) colour; a = thickness as a share of the radius, 0 for none
+uniform float city_lights = 0.0;     // (#180) 0..1: lights on the night side of a civilization's world or Home
+uniform vec3 city_color = vec3(1.0, 0.82, 0.45);
+
 varying vec2 at_px;
 
 void vertex() {
@@ -94,6 +98,13 @@ float vein_at(vec2 p) {
 	return max(m, 0.45 * (1.0 - clamp(w0 + w1 + w2, 0.0, 1.0))); // too far out for veins: a plain tint
 }
 
+// The night side (#180): about a quarter of daylight past the terminator, which is dithered over a narrow band.
+float night_shade(vec2 n, vec2 cell) {
+	float d = dot(n, light_dir);
+	float night = 1.0 - smoothstep(-0.22, 0.06, d + (bayer(cell) - 0.5) * 0.12);
+	return mix(1.0, 0.42, floor(night * 3.0 + 0.5) / 3.0);
+}
+
 vec3 solid(vec2 p, vec2 cell) {
 	vec3 bulk = base_color * ground(p);
 	vec3 col = bulk;
@@ -152,7 +163,19 @@ vec3 solid(vec2 p, vec2 cell) {
 	float lit = dot(n, light_dir) * 0.9 + sqrt(max(0.0, 1.0 - dot(n, n))) * 0.35;
 	float level = clamp(lit * 0.5 + 0.5, 0.0, 1.0) * 4.0;
 	float step_at = floor(level) + step(bayer(cell) * 0.35 + 0.65, fract(level));
-	col *= mix(0.42, 1.08, step_at / 4.0);
+	col *= mix(0.42, 1.08, step_at / 4.0) * night_shade(n, cell);
+
+	// City lights (#180): clusters of tiny lights where it's night, none in daylight.
+	if (city_lights > 0.0) {
+		float night = 1.0 - smoothstep(-0.3, 0.02, dot(n, light_dir));
+		if (night > 0.0) {
+			float grid = max(radius_m / 150.0, 1.0 / ppm);
+			vec2 c = floor(p / grid);
+			float region = patches(p / (radius_m * 0.11) + 3.0);
+			float chance = region > 0.6 ? 0.16 * city_lights : 0.008 * city_lights;
+			if (hash(c + 17.0) < chance * night) col = mix(col, city_color * (0.75 + 0.5 * hash(c + 5.0)), 0.9);
+		}
+	}
 	return col;
 }
 
@@ -177,7 +200,17 @@ vec3 gas(vec2 p, vec2 cell) {
 	float lit = dot(n, light_dir) * 0.9 + sqrt(max(0.0, 1.0 - dot(n, n))) * 0.35;
 	float level = clamp(lit * 0.5 + 0.5, 0.0, 1.0) * 4.0;
 	float step_at = floor(level) + step(bayer(cell) * 0.35 + 0.65, fract(level));
-	return col * mix(0.42, 1.08, step_at / 4.0);
+	return col * mix(0.42, 1.08, step_at / 4.0) * night_shade(n, cell);
+}
+
+// The air round a world (#180): a thin rim, bright on the day side, faint on the night side, in dithered steps.
+float air(vec2 exact, float from_centre, vec2 cell) {
+	float depth = max(radius_m * atmosphere.a, 2.5 / ppm);
+	float q = (from_centre - radius_m) / depth; // 0 at the ground, 1 at the top of the air, below 0 inside
+	if (atmosphere.a <= 0.0 || q > 1.0 || q < -1.5) return 0.0;
+	float day = clamp(dot(exact / max(from_centre, 0.001), light_dir) * 0.75 + 0.4, 0.06, 1.0);
+	float thick = q >= 0.0 ? 1.0 - q : 1.0 + q / 1.5;
+	return floor(thick * 3.0 + bayer(cell)) / 3.0 * day;
 }
 
 void fragment() {
@@ -208,10 +241,10 @@ void fragment() {
 			COLOR = vec4(base_color, 0.55 * bands * bands);
 		}
 	} else if (edge <= 0.0) {
-		COLOR = vec4(0.0);
-	} else if (kind == GAS) {
-		COLOR = vec4(gas(p, cell), edge);
+		COLOR = vec4(atmosphere.rgb, 0.55 * air(exact, from_centre, floor(at_px / 2.0)));
 	} else {
-		COLOR = vec4(solid(p, cell), edge);
+		vec3 col = kind == GAS ? gas(p, cell) : solid(p, cell);
+		col = mix(col, atmosphere.rgb, 0.45 * air(exact, from_centre, cell));
+		COLOR = vec4(col, edge);
 	}
 }

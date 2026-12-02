@@ -198,7 +198,7 @@ public partial class Main
         var radiusPx = Mathf.Max(isStar ? 3f : 2f, (float)body.RadiusM * _pixelsPerMetre);
         var half = GetViewportRect().Size / 2;
         var view = new Rect2(-half, half * 2);
-        var reachPx = isStar ? radiusPx * CoronaRadii + 2 : radiusPx + 1;
+        var reachPx = isStar ? radiusPx * CoronaRadii + 2 : radiusPx * (1 + AtmosphereOf(body).A) + 4;
         var screen = new Rect2(centre - new Vector2(reachPx, reachPx), new Vector2(reachPx, reachPx) * 2).Intersection(view);
         if (screen.HasArea())
         {
@@ -242,6 +242,8 @@ public partial class Main
             visual.Material.SetShaderParameter("base_color", Rgb(BodyColor(body)));
             visual.Material.SetShaderParameter("tile_offset", new Vector2(Mathf.Floor(BodyVariation(body.Id, 4) * 128), Mathf.Floor(BodyVariation(body.Id, 5) * 128)));
             if (_surfaces.TryGetValue("ore_veins", out var veins)) visual.Material.SetShaderParameter("veins", veins.Texture);
+            var air = AtmosphereOf(body);
+            visual.Material.SetShaderParameter("atmosphere", new Vector4(air.R, air.G, air.B, air.A));
             _bodyVisuals[body.Id] = visual;
         }
         SetVisible(visual, true);
@@ -262,6 +264,7 @@ public partial class Main
             var length = System.Math.Sqrt(d.X * d.X + d.Y * d.Y);
             if (length > 0) material.SetShaderParameter("light_dir", new Vector2((float)(d.X / length), (float)(d.Y / length)));
         }
+        material.SetShaderParameter("city_lights", HasCityLights(body) ? 1f : 0f);
         SendSites(body, visual);
         SendCraters(body, visual, centre);
         RenderingServer.CanvasItemClear(visual.Item);
@@ -269,6 +272,37 @@ public partial class Main
     }
 
     private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);
+
+    // --- Air and city lights (#180; the creator's choices: planets and gas giants have air, civilizations' worlds and Home have lights) ---
+
+    /// <summary>A world's air: its colour, and A its thickness as a share of its radius (0: none). View only.</summary>
+    private Color AtmosphereOf(CelestialBodyState body)
+    {
+        if (body.Kind == BodyKind.GasGiant) { var c = BodyColor(body).Lerp(Colors.White, 0.35f); return new Color(c.R, c.G, c.B, 0.07f); }
+        if (body.Kind != BodyKind.Planet || body.Id.Value >= SectorState.PointBodyIdBase) return new Color(0, 0, 0, 0);
+        var sky = new Color(0.45f, 0.72f, 1f).Lerp(BodyColor(body), body.HasLife ? 0.1f : 0.4f);
+        return new Color(sky.R, sky.G, sky.B, 0.05f);
+    }
+
+    private readonly HashSet<BodyId> _litWorlds = new();
+    private int _litWorldsFactions = -1;
+    private SectorState? _litWorldsOf;
+
+    /// <summary>Home, and each civilization's biggest planet in its home system.</summary>
+    private bool HasCityLights(CelestialBodyState body)
+    {
+        if (body.Kind != BodyKind.Planet) return false;
+        if (_litWorldsOf != _sector || _litWorldsFactions != _sector.Factions.Count)
+        {
+            _litWorlds.Clear();
+            (_litWorldsOf, _litWorldsFactions) = (_sector, _sector.Factions.Count);
+            if (_sector.Bodies.FirstOrDefault(b => b.Kind == BodyKind.Planet) is { } home) _litWorlds.Add(home.Id);
+            foreach (var faction in _sector.Factions)
+                if (_sector.Bodies.Where(b => b.Kind == BodyKind.Planet && _sector.StarOf(b.Id)?.Id == faction.HomeStarId).OrderByDescending(b => b.RadiusM).ThenBy(b => b.Id.Value).FirstOrDefault() is { } world)
+                    _litWorlds.Add(world.Id);
+        }
+        return _litWorlds.Contains(body.Id);
+    }
 
     private Color MaterialColor(string id) => _materialColors.GetValueOrDefault(id, Colors.Gray);
 
