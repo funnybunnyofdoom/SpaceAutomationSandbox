@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The galaxy view has nebula clouds, thicker round each system and tinted by its sky, and lanes between systems carry moving lights: your ships' traffic in the interface colour, your trade with a civilization in theirs, more lights with more ships.
 - Space has depth: soft nebula clouds and small distant galaxies lie behind the stars, and each layer drifts at its own pace as you fly, the stars most. Every star system has its own sky, tinted by its star (red dwarfs warm reds, blue stars cool blues, yellow stars golds), easing into the next as you travel.
 - Worlds have a night side: past the line where day ends they fall to about a quarter of daylight. Planets have a thin glow of air at their rim, brighter on the day side, and gas giants a thicker haze. Home and each civilization's main world show clusters of city lights at night.
 - Race portraits are back, as pixel art in the game's own style: a Human spacer in a flight suit; and, after the creator's Batriship designs, a sleek Robotic machine with a camera head and cable bundles, an Ixari under a pointed purple shell with four dark eyes and amber wings, and a pale, crested Technophile in a white and gold robe with a staff, each against space, some before their banner. They show on the New Game screen, in the race creator, the pause menu, saves, loading and civilizations' panels. A portrait file in a race's folder still takes their place.

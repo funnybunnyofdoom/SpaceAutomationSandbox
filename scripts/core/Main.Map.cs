@@ -192,6 +192,14 @@ public partial class Main
         if (_galaxyPoints.Length > 0) RenderingServer.CanvasItemAddTriangleArray(GetCanvasItem(), _galaxyIndices!, _galaxyPoints, _galaxyColors!);
     }
 
+    /// <summary>The civilization a route trades with, if one end is its trade station.</summary>
+    private Faction? TradePartner(MapRoute route)
+    {
+        foreach (var end in new[] { route.From, route.To })
+            if (_sector.CraftOrNull(end.Craft) is { IsTradeStation: true } station) return _sector.FactionById(station.FactionId);
+        return null;
+    }
+
     private void DrawGalaxy()
     {
         DrawRect(new Rect2(-GetViewportRect().Size, GetViewportRect().Size * 2), new Color(0.01f, 0.01f, 0.03f, 0.92f));
@@ -215,15 +223,26 @@ public partial class Main
             return middle + new Vector2((float)(d.X * scale), (float)(d.Y * scale));
         }
 
-        // Ships on routes between systems, joined by the pair of systems.
+        DrawGalaxyClouds(stars.Select(s => (s, At(s))).ToList()); // #184
+
+        // Ships on routes between systems, joined by the pair of systems; trade with a civilization counted apart, in its colour (#184).
         var travel = new Dictionary<(uint, uint), int>();
+        var trade = new Dictionary<(uint, uint), (int Ships, Faction Faction)>();
         if (_mapPanel is { ShowsRoutes: true })
             foreach (var route in Routes())
                 if (_sector.SystemOf(route.From) is { } a && _sector.SystemOf(route.To) is { } b && a != b)
                 {
                     var pair = (Math.Min(a.Value, b.Value), Math.Max(a.Value, b.Value));
                     travel[pair] = travel.GetValueOrDefault(pair) + route.Ships;
+                    if (TradePartner(route) is { } partner) trade[pair] = (trade.GetValueOrDefault(pair).Ships + route.Ships, partner);
                 }
+        foreach (var ((low, high), ships) in travel) // lights along every busy lane
+        {
+            if (stars.FirstOrDefault(s => s.Id.Value == low) is not { } a || stars.FirstOrDefault(s => s.Id.Value == high) is not { } b) continue;
+            var traded = trade.GetValueOrDefault((low, high));
+            if (ships - traded.Ships > 0) DrawLanePulses(At(a), At(b), ships - traded.Ships, UiTheme.Accent, ui, (int)low);
+            if (traded.Ships > 0) DrawLanePulses(At(b), At(a), traded.Ships, CivilizationColor(traded.Faction), ui, (int)high + 7);
+        }
         foreach (var gate in _sector.Crafts.Where(SectorState.IsGate))
         {
             var (state, to) = GateState(gate);
