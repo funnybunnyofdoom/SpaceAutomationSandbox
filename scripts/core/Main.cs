@@ -1116,6 +1116,7 @@ public partial class Main : Node2D
         {
             QueueRedraw();
             _backdrop.QueueRedraw();
+            UpdateNebula(delta); // #181
             MenuFrame(delta); // #98
             DevScreenshot();
             return;
@@ -1157,6 +1158,7 @@ public partial class Main : Node2D
         _hudCost.Add(System.Diagnostics.Stopwatch.GetElapsedTime(hudStart).TotalMilliseconds);
         QueueRedraw();
         _backdrop.QueueRedraw();
+        UpdateNebula(delta); // #181
         DevScreenshot();
     }
 

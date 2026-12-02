@@ -102,8 +102,13 @@ public partial class Main
             for (var i = 0; i < _starIndices.Length; i++) _starIndices[i] = i;
         }
         if (_starPoints.Length == 0) return;
-        on.DrawSetTransform(_camera.Position, 0, Vector2.One);
-        RenderingServer.CanvasItemAddTriangleArray(on.GetCanvasItem(), _starIndices!, _starPoints, _starColors!);
+        // The stars move a little as the view moves (#181), wrapped round the window: four copies cover it.
+        var shift = StarOffset(size);
+        foreach (var copy in new[] { shift, shift - new Vector2(size.X, 0), shift - new Vector2(0, size.Y), shift - size })
+        {
+            on.DrawSetTransform(_camera.Position + copy, 0, Vector2.One);
+            RenderingServer.CanvasItemAddTriangleArray(on.GetCanvasItem(), _starIndices!, _starPoints, _starColors!);
+        }
         on.DrawSetTransform(Vector2.Zero, 0, Vector2.One);
     }
 }

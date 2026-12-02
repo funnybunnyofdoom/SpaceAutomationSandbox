@@ -54,6 +54,7 @@ public partial class Main
     /// <summary>Makes the layers under this node, and loads the body art.</summary>
     private void SetUpBodyArt()
     {
+        SetUpNebula(); // #181: behind everything
         _backdrop = new Node2D { Name = "Backdrop", ShowBehindParent = true };
         _backdrop.Draw += DrawBackdrop;
         AddChild(_backdrop);
