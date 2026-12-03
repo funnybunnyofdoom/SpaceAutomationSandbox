@@ -157,6 +157,7 @@ public sealed partial class SectorState
         var station = GetCraft(ship.DockedToCraftId);
         ship.DockedToCraftId = CraftId.None;
         ship.Velocity = station.Velocity;
+        Make("undock", ship.Position, velocity: station.Velocity); // clamps open (#182)
         return new(true, $"{ship.Name} undocked from {station.Name}.");
     }
 
@@ -168,6 +169,7 @@ public sealed partial class SectorState
         ship.Position = ship.PreviousPosition = BerthPosition(station, port, ship.CollisionRadiusM, station.Position);
         ship.Velocity = station.Velocity;
         ship.HeadingRad = ship.PreviousHeadingRad = DockedHeading(station, port);
+        Make("dock", ship.Position + (station.Position - ship.Position) * 0.85 * (ship.CollisionRadiusM / System.Math.Max(1, ship.Position.DistanceTo(station.Position))), velocity: station.Velocity); // clamps close (#182)
     }
 
     /// <summary>Restores a saved dock without moving the ship (its saved position is already at the berth).</summary>
@@ -198,6 +200,7 @@ public sealed partial class SectorState
             if (!controls.Brake && controls.Thrusting && ownDeltaV.Length > 0)
             {
                 ship.DockedToCraftId = CraftId.None;
+                Make("undock", ship.Position, velocity: station.Velocity); // #182
                 ship.Velocity = station.Velocity + ownDeltaV;
                 ship.Position = berth + ownDeltaV * FixedStepClock.TickSeconds;
                 continue;

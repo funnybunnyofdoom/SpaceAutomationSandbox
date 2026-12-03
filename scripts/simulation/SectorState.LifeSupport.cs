@@ -170,6 +170,7 @@ public sealed partial class SectorState
         var room = to.Stats.CrewCapacity - to.Crew;
         if (room < count) return new(false, $"{to.Name} has habitat room for {Math.Max(0, room)} more.");
         if (!docked && PayTeleport(from, to, count * TeleportCrewKg) is { } cant) return new(false, cant); // #174
+        if (!docked) { Make("teleport", from.Position, velocity: from.Velocity); Make("teleport", to.Position, velocity: to.Velocity); } // #182
         from.Crew -= count;
         to.Crew += count;
         return new(true, $"Moved {count} crew from {from.Name} to {to.Name}.");

@@ -28,42 +28,126 @@ public partial class Main
             var width = Mathf.Max(2f, 60 * _pixelsPerMetre);
             var hub = _sector.Exists(new TargetRef(project.HubId, BodyId.None)) ? ToPixels(InterpolatedPosition(_sector.GetCraft(project.HubId))) : centre;
             var start = Mathf.Atan2(hub.Y - centre.Y, hub.X - centre.X);
+            // #185: pixel pieces, more with each stage; the stage at work as scaffolding. Far out, lines.
+            var piece = Mathf.Max(12 * ui, 160 * _pixelsPerMetre);
+            var pieces = PartSprites.Atlas is not null && radius > 3 * piece;
+            var stage = project.Working && project.Stages < kind.Stages.Count ? 1f / kind.Stages.Count : 0f; // the stage at work
             switch (kind.Place)
             {
                 case MegaPlace.RockyPlanet: // a cable from the ground straight up to the hub
+                {
                     var foot = centre + (hub - centre).Normalized() * (float)body.RadiusM * _pixelsPerMetre;
                     var top = foot.Lerp(hub, built);
-                    DrawLine(foot, top, colour, width);
+                    if (pieces)
+                    {
+                        PieceRun(foot, top, "mega_cable", piece, colour.A);
+                        PieceRun(top, foot.Lerp(hub, built + stage), "mega_scaffold", piece, 1, sparks: true, body);
+                        for (var i = 0; i < 3 && built > 0; i++) // climbers riding up and down
+                        {
+                            var t = Mathf.PosMod((float)(renderTimeS / 240 + i / 3.0), 2f);
+                            Piece(foot.Lerp(top, t < 1 ? t : 2 - t), piece * 0.8f, (top - foot).Angle(), "mega_climber", 1);
+                        }
+                        FlushBatch();
+                    }
+                    else DrawLine(foot, top, colour, width);
                     if (built < 1) DashedLine(top, hub, new Color(MegaColor, 0.3f), Mathf.Max(1f, width / 2));
                     break;
+                }
                 case MegaPlace.Star: // collectors on a circle, more with each stage
+                {
                     if (radius > 6) DashedArc(centre, radius, new Color(MegaColor, 0.15f), 1);
                     var count = (int)(240 * built);
+                    var collector = Mathf.Max(8 * ui, 400 * _pixelsPerMetre);
                     for (var i = 0; i < count; i++)
                     {
                         var angle = Mathf.Tau * i / 240 + (float)(renderTimeS * 0.0005);
-                        DrawRect(new Rect2(centre + Vector2.FromAngle(angle) * radius - Vector2.One * 1.5f * ui, Vector2.One * 3 * ui), colour);
+                        var at = centre + Vector2.FromAngle(angle) * radius;
+                        if (pieces && collector >= 8) Piece(at, collector, angle, "mega_collector", colour.A);
+                        else DrawRect(new Rect2(at - Vector2.One * 1.5f * ui, Vector2.One * 3 * ui), colour);
                     }
+                    if (pieces) FlushBatch();
                     break;
+                }
                 default:
                     if (kind.HubBuilds) // a frame round the hub, an edge a stage
                     {
                         var size = Mathf.Max(24 * ui, 400 * _pixelsPerMetre);
                         var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
+                        var edges = Mathf.CeilToInt(built * 4);
+                        var working = stage > 0 ? Mathf.CeilToInt((built + stage) * 4) : edges;
                         for (var i = 0; i < 4; i++)
-                            if (i < Mathf.CeilToInt(built * 4)) DrawLine(hub + corners[i] * size, hub + corners[(i + 1) % 4] * size, colour, Mathf.Max(2f, 30 * _pixelsPerMetre));
-                            else DashedLine(hub + corners[i] * size, hub + corners[(i + 1) % 4] * size, new Color(MegaColor, 0.3f), 1);
+                        {
+                            var (from, to) = (hub + corners[i] * size, hub + corners[(i + 1) % 4] * size);
+                            if (i < edges)
+                                if (pieces && size >= 24) PieceRun(from, to, "mega_girder", Mathf.Max(12 * ui, size / 4), colour.A);
+                                else DrawLine(from, to, colour, Mathf.Max(2f, 30 * _pixelsPerMetre));
+                            else if (i < working && pieces) PieceRun(from, to, "mega_scaffold", Mathf.Max(12 * ui, size / 4), 1, sparks: true, body);
+                            else DashedLine(from, to, new Color(MegaColor, 0.3f), 1);
+                        }
+                        if (pieces) FlushBatch();
                     }
-                    else // a ring growing round from the hub
+                    else // a ring growing round from the hub (a warp engine's of coils)
                     {
                         if (radius < 3) break;
-                        if (built > 0) DrawArc(centre, radius, start, start + Mathf.Tau * built, Mathf.Clamp((int)(radius / 4), 16, 512), colour, width);
+                        if (pieces)
+                        {
+                            PieceArc(centre, radius, start, start + Mathf.Tau * built, kind.Effect.WarpsWorld ? "mega_coil" : "mega_ring", piece, colour.A);
+                            if (stage > 0) PieceArc(centre, radius, start + Mathf.Tau * built, start + Mathf.Tau * (built + stage), "mega_scaffold", piece, 1, sparks: true, body);
+                            FlushBatch();
+                        }
+                        else if (built > 0) DrawArc(centre, radius, start, start + Mathf.Tau * built, Mathf.Clamp((int)(radius / 4), 16, 512), colour, width);
                         if (built < 1) DashedArc(centre, radius, new Color(MegaColor, 0.25f), 1);
                     }
                     break;
             }
             if (_mapMode) MapIcon("mega", hub + new Vector2(0, -16) * ui, 16 * ui);
         }
+    }
+
+    /// <summary>One piece, its length along <paramref name="angle"/>.</summary>
+    private void Piece(Vector2 at, float size, float angle, string sprite, float alpha)
+    {
+        if (!PartSprites.TryCorners($"fx:{sprite}", 0, out var a, out var b, out var c, out var d)) return;
+        Sprite(at, size, angle, (a, b, c, d), new Color(1, 1, 1, alpha));
+    }
+
+    /// <summary>Pieces end to end along a straight run, those on screen; scaffolding throws a welding spark now and then.</summary>
+    private void PieceRun(Vector2 from, Vector2 to, string sprite, float size, float alpha, bool sparks = false, CelestialBodyState? body = null)
+    {
+        var length = from.DistanceTo(to);
+        if (length < 1) return;
+        var count = Mathf.Min(20_000, Mathf.CeilToInt(length / size));
+        var view = new Rect2(-GetViewportRect().Size / 2, GetViewportRect().Size).Grow(size);
+        var angle = (to - from).Angle();
+        for (var i = 0; i < count; i++)
+        {
+            var at = from.Lerp(to, (i + 0.5f) / count);
+            if (!view.HasPoint(at)) continue;
+            Piece(at, size, angle, sprite, alpha);
+            if (sparks) Weld(at, size, body);
+        }
+    }
+
+    private void PieceArc(Vector2 centre, float radius, float from, float to, string sprite, float size, float alpha, bool sparks = false, CelestialBodyState? body = null)
+    {
+        var count = Mathf.Min(20_000, Mathf.CeilToInt(Mathf.Abs(to - from) * radius / size));
+        var view = new Rect2(-GetViewportRect().Size / 2, GetViewportRect().Size).Grow(size);
+        for (var i = 0; i < count; i++)
+        {
+            var angle = Mathf.Lerp(from, to, (i + 0.5f) / count);
+            var at = centre + Vector2.FromAngle(angle) * radius;
+            if (!view.HasPoint(at)) continue;
+            Piece(at, size, angle + Mathf.Pi / 2, sprite, alpha);
+            if (sparks) Weld(at, size, body);
+        }
+    }
+
+    /// <summary>A welding spark on scaffolding (effects at full).</summary>
+    private void Weld(Vector2 at, float size, CelestialBodyState? body)
+    {
+        if (!FullEffects || _fxRandom.NextDouble() > 0.02) return;
+        var world = _viewCentre + new Vector2D((at.X + (_fxRandom.NextSingle() - 0.5f) * size) / _pixelsPerMetre, (at.Y + (_fxRandom.NextSingle() - 0.5f) * size) / _pixelsPerMetre);
+        Spawn("spark", 3, world, 0.35, 6, new Color(1f, 0.85f, 0.45f), body is null ? default : _sector.GetVelocityAt(body.Id, _sector.TimeS), fades: false, minPx: 6);
     }
 
     /// <summary>Moving worlds (#127): the new orbit of a body being moved, or planned in the panel, as a dashed circle.</summary>
@@ -103,6 +187,7 @@ public partial class Main
         {
             if (_sector.KindOf(project) is not { } kind) continue;
             _sector.DebugBuildMega(project.Id, project.KindId == "orbital_ring" ? 2 : 1);
+            project.Working = true; // the next stage at work: scaffolding (#185)
         }
         // Mass drivers on Rock-1, targeted, to plan a move (#127).
         var rock = _sector.Bodies.First(b => b.Name == "Rock-1");

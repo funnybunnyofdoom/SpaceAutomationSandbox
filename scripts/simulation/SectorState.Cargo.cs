@@ -30,6 +30,8 @@ public sealed partial class SectorState
 
         if (!docked && PayTeleport(from, to, kg) is { } cant) return new(false, cant);
 
+        if (docked) MakeCargo(from, to); // crates between them (#182)
+        else { Make("teleport", from.Position, velocity: from.Velocity); Make("teleport", to.Position, velocity: to.Velocity); } // a shimmer at both ends (#182)
         using (Inventory.Move()) // between your own craft: not made or used (#186)
         {
             from.Inventory.TryRemove(new Dictionary<string, long> { [materialId] = kg });

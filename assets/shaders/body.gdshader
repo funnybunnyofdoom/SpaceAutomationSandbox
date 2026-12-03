@@ -32,8 +32,6 @@ uniform float site_flora[MAX_SITES]; // cover 0..1
 uniform vec3 flora_color = vec3(0.3, 0.6, 0.25);
 
 uniform vec4 atmosphere = vec4(0.0); // (#180) colour; a = thickness as a share of the radius, 0 for none
-uniform float city_lights = 0.0;     // (#180) 0..1: lights on the night side of a civilization's world or Home
-uniform vec3 city_color = vec3(1.0, 0.82, 0.45);
 
 varying vec2 at_px;
 
@@ -165,17 +163,6 @@ vec3 solid(vec2 p, vec2 cell) {
 	float step_at = floor(level) + step(bayer(cell) * 0.35 + 0.65, fract(level));
 	col *= mix(0.42, 1.08, step_at / 4.0) * night_shade(n, cell);
 
-	// City lights (#180): clusters of tiny lights where it's night, none in daylight.
-	if (city_lights > 0.0) {
-		float night = 1.0 - smoothstep(-0.3, 0.02, dot(n, light_dir));
-		if (night > 0.0) {
-			float grid = max(radius_m / 150.0, 1.0 / ppm);
-			vec2 c = floor(p / grid);
-			float region = patches(p / (radius_m * 0.11) + 3.0);
-			float chance = region > 0.6 ? 0.16 * city_lights : 0.008 * city_lights;
-			if (hash(c + 17.0) < chance * night) col = mix(col, city_color * (0.75 + 0.5 * hash(c + 5.0)), 0.9);
-		}
-	}
 	return col;
 }
 

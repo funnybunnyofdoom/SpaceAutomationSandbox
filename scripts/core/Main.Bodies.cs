@@ -265,7 +265,6 @@ public partial class Main
             var length = System.Math.Sqrt(d.X * d.X + d.Y * d.Y);
             if (length > 0) material.SetShaderParameter("light_dir", new Vector2((float)(d.X / length), (float)(d.Y / length)));
         }
-        material.SetShaderParameter("city_lights", HasCityLights(body) ? 1f : 0f);
         SendSites(body, visual);
         SendCraters(body, visual, centre);
         RenderingServer.CanvasItemClear(visual.Item);
@@ -274,7 +273,7 @@ public partial class Main
 
     private static Vector3 Rgb(Color c) => new(c.R, c.G, c.B);
 
-    // --- Air and city lights (#180; the creator's choices: planets and gas giants have air, civilizations' worlds and Home have lights) ---
+    // --- Air (#180; the creator's choice: planets and gas giants have air) ---
 
     /// <summary>A world's air: its colour, and A its thickness as a share of its radius (0: none). View only.</summary>
     private Color AtmosphereOf(CelestialBodyState body)
@@ -285,25 +284,6 @@ public partial class Main
         return new Color(sky.R, sky.G, sky.B, 0.05f);
     }
 
-    private readonly HashSet<BodyId> _litWorlds = new();
-    private int _litWorldsFactions = -1;
-    private SectorState? _litWorldsOf;
-
-    /// <summary>Home, and each civilization's biggest planet in its home system.</summary>
-    private bool HasCityLights(CelestialBodyState body)
-    {
-        if (body.Kind != BodyKind.Planet) return false;
-        if (_litWorldsOf != _sector || _litWorldsFactions != _sector.Factions.Count)
-        {
-            _litWorlds.Clear();
-            (_litWorldsOf, _litWorldsFactions) = (_sector, _sector.Factions.Count);
-            if (_sector.Bodies.FirstOrDefault(b => b.Kind == BodyKind.Planet) is { } home) _litWorlds.Add(home.Id);
-            foreach (var faction in _sector.Factions)
-                if (_sector.Bodies.Where(b => b.Kind == BodyKind.Planet && _sector.StarOf(b.Id)?.Id == faction.HomeStarId).OrderByDescending(b => b.RadiusM).ThenBy(b => b.Id.Value).FirstOrDefault() is { } world)
-                    _litWorlds.Add(world.Id);
-        }
-        return _litWorlds.Contains(body.Id);
-    }
 
     private Color MaterialColor(string id) => _materialColors.GetValueOrDefault(id, Colors.Gray);
 

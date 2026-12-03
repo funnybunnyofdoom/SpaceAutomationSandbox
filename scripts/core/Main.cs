@@ -453,6 +453,12 @@ public partial class Main : Node2D
         SetUpBodyView(args); // #71-#74 check
         SetUpStress(args); // #39 performance check
         if (System.Array.IndexOf(args, "--goals") >= 0) { _goalsOn = true; _goalsDone.Add("survey"); } // #65 check: one goal done
+        if (System.Array.IndexOf(args, "--demo-damage") >= 0 && _sector.Crafts.FirstOrDefault(c => c.IsShipyard && SectorState.IsPlayers(c)) is { } hurt) // #183 check
+        {
+            var cells = hurt.Design.Cells.Select(c => c.Pos).ToList();
+            for (var i = 0; i < cells.Count; i++) if (i % 2 == 0) _sector.DebugDamagePart(hurt.Id, cells[i], new[] { 0.8, 0.55, 0.35, 0.15 }[i / 2 % 4]);
+            _sector.DebugDamagePart(hurt.Id, cells[^1], 0); // one broken off
+        }
         if (System.Array.IndexOf(args, "--demo-crash") >= 0 && _player != null)
         {
             // Dev/test hook: drop the player onto Home tail first at 30 m/s, to see damage (#34).
@@ -1517,12 +1523,13 @@ public partial class Main : Node2D
             var corners = (World(rect.Position), World(rect.Position + new Vector2(rect.Size.X, 0)), World(rect.End), World(rect.Position + new Vector2(0, rect.Size.Y)));
             if (paint.Painted(cell.Pos)) { } // its paint is drawn instead
             else if (sprites && PartSprites.TryCorners(cell.PartId, cell.Rotation, out var uv0, out var uv1, out var uv2, out var uv3))
-                // Damaged parts (#34) darken towards black-red as they lose health (the sprite is tinted).
-                BatchSprite(corners, (uv0, uv1, uv2, uv3), HullTint(craft).Lerp(new Color(0.35f, 0.12f, 0.12f), damaged));
+                // Damaged parts (#34) darken a little; scorch and torn plating show the rest (#183).
+                BatchSprite(corners, (uv0, uv1, uv2, uv3), HullTint(craft).Lerp(new Color(0.35f, 0.12f, 0.12f), damaged * 0.35f));
             else
                 BatchQuad(corners.Item1, corners.Item2, corners.Item3, corners.Item4,
                     _partColors.GetValueOrDefault(cell.PartId, Colors.Magenta).Lerp(new Color(0.25f, 0.05f, 0.05f), damaged));
-            if (craft.PartHealth.TryGetValue(cell.Pos, out var cracked) && cracked < 0.75 && cellPx >= 4f) // a crack marks damage beyond the darker colour (#68)
+            if (sprites) DamageOverlays(craft, cell, corners); // over paint too (#183)
+            else if (craft.PartHealth.TryGetValue(cell.Pos, out var cracked) && cracked < 0.75 && cellPx >= 4f) // a crack marks damage beyond the darker colour (#68)
                 _crackLines.Add((World(rect.Position + rect.Size * new Vector2(0.2f, 0.15f)), World(rect.Position + rect.Size * new Vector2(0.75f, 0.85f)), Mathf.Max(1f, cellPx / 8)));
 
             // Only rear-facing thrusters fire on throttle (docs/06); others stay dark for now.
@@ -1537,6 +1544,7 @@ public partial class Main : Node2D
                         World(flameTop + new Vector2(0, cellPx * length)), cell.PartId == "ion_drive" ? IonGlowColor : FlameColor);
             }
         }
+        RunningLights(craft, cellPx, World); // #182: over paint, never tinted by it
     }
 
     private Vector2D InterpolatedPosition(CraftState craft)

@@ -23,7 +23,7 @@ public partial class Main
         public double Born, Life;
         public float SizeM, Spin, MinPx;
         public Color Tint;
-        public bool Fades;
+        public bool Fades, Backwards;
     }
 
     private readonly List<Fx> _fx = new();
@@ -80,10 +80,10 @@ public partial class Main
         BatchSprite((Turn(-1, -1), Turn(1, -1), Turn(1, 1), Turn(-1, 1)), uv, tint);
     }
 
-    private void Spawn(string sprite, int frames, Vector2D at, double life, float sizeM, Color tint, Vector2D velocity = default, float spin = 0, bool fades = true, float minPx = 6)
+    private void Spawn(string sprite, int frames, Vector2D at, double life, float sizeM, Color tint, Vector2D velocity = default, float spin = 0, bool fades = true, float minPx = 6, bool backwards = false)
     {
         if (_fx.Count >= MostEffects) return;
-        _fx.Add(new Fx { Sprite = sprite, Frames = frames, At = at, Velocity = velocity, Born = _fxLast, Life = life, SizeM = sizeM, Tint = tint, Spin = spin, Fades = fades, MinPx = minPx });
+        _fx.Add(new Fx { Sprite = sprite, Frames = frames, At = at, Velocity = velocity, Born = _fxLast, Life = life, SizeM = sizeM, Tint = tint, Spin = spin, Fades = fades, MinPx = minPx, Backwards = backwards });
     }
 
     private Vector2D Jitter(double metres) => new((_fxRandom.NextDouble() - 0.5) * 2 * metres, (_fxRandom.NextDouble() - 0.5) * 2 * metres);
@@ -136,6 +136,19 @@ public partial class Main
                 case "ship_built" or "mega_stage":
                     Spawn("glint", 1, noise.At, 0.8, 12, new Color(0.7f, 1f, 0.9f), minPx: 12);
                     break;
+                case "cargo" when _warp.Speed <= 10: // #182: crates slide across, in real time whatever the speed of the game
+                {
+                    const double life = 0.9;
+                    var velocity = (noise.To - noise.At) * (1 / (life * Math.Max(1, _warp.Speed))) + noise.Velocity;
+                    for (var k = 0; k < (FullEffects ? 2 : 1); k++) Spawn("crate", 1, noise.At + Jitter(0.6) - velocity * (k * 0.25), life, 1.4f, Colors.White, velocity, fades: false, minPx: 5);
+                    break;
+                }
+                case "teleport":
+                    Spawn("shimmer", 3, noise.At, 0.6, 10, new Color(0.55f, 0.95f, 1f), noise.Velocity, minPx: 12);
+                    break;
+                case "dock" or "undock":
+                    Spawn("clamp", 3, noise.At, 0.8, 6, Colors.White, noise.Velocity, fades: noise.Kind == "undock", minPx: 10, backwards: noise.Kind == "undock");
+                    break;
             }
         }
         _fxHeard = _sector.NoiseCount;
@@ -153,6 +166,7 @@ public partial class Main
                     var down = craft.Position - _sector.GetPosition(craft.LandedOnBodyId);
                     var foot = craft.Position - down * (craft.CollisionRadiusM / Math.Max(down.Length, 1));
                     Spawn("dust", 2, foot + Jitter(2), 1.2, 5, Colors.White, craft.Velocity + down * (1.5 / Math.Max(down.Length, 1)));
+                    if (_fxRandom.NextDouble() < 0.6) Spawn("spark", 3, foot + Jitter(1), 0.3, 3, new Color(1f, 0.75f, 0.35f), craft.Velocity + Jitter(3), fades: false, minPx: 4); // drill sparks (#182)
                 }
                 if (craft.Cruising && _fxRandom.NextDouble() < chance * 4)
                     Spawn("streak", 1, craft.Position - craft.Velocity * (0.02 + _fxRandom.NextDouble() * 0.03) + Jitter(craft.CollisionRadiusM), 0.4, 14, new Color(0.7f, 0.85f, 1f, 0.6f), craft.Velocity * 0.9);
@@ -170,7 +184,9 @@ public partial class Main
             var at = ToPixels(fx.At);
             var size = Mathf.Max(fx.MinPx * _uiRoot.Scale.X, fx.SizeM * _pixelsPerMetre);
             if (!view.HasPoint(at) || size < 2) continue;
-            var name = fx.Frames > 1 ? $"fx:{fx.Sprite}_{Math.Min(fx.Frames - 1, (int)(age * fx.Frames))}" : fx.Sprite.StartsWith("debris", StringComparison.Ordinal) ? $"fx:{fx.Sprite}" : $"fx:{fx.Sprite}";
+            var frame = Math.Min(fx.Frames - 1, (int)(age * fx.Frames));
+            if (fx.Backwards) frame = fx.Frames - 1 - frame;
+            var name = fx.Frames > 1 ? $"fx:{fx.Sprite}_{frame}" : fx.Sprite.StartsWith("debris", StringComparison.Ordinal) ? $"fx:{fx.Sprite}" : $"fx:{fx.Sprite}";
             if (!PartSprites.TryCorners(name, 0, out var a, out var b, out var c, out var d)) continue;
             var tint = fx.Tint;
             if (fx.Fades) tint.A *= (float)(1 - age);
