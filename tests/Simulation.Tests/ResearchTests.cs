@@ -132,7 +132,7 @@ public class ResearchTests
             firstStar ??= star;
             classes.Add(star.StarClass);
         }
-        Assert.Equal(3, classes.Count);
+        Assert.Superset(new HashSet<StarClass> { StarClass.Red, StarClass.Yellow, StarClass.Blue }, classes); // and now and then a strange one (#191)
         // The first system always has exotic ore (so the Mk3 path is open).
         Assert.Contains(sector.Bodies, b => sector.StarOf(b.Id)?.Id == firstStar!.Id && b.DepositsKg.ContainsKey("exotic_ore"));
         Assert.Contains(Catalog.Recipes.Recipes, r => r.InputsKg!.ContainsKey("exotic_ore") && r.OutputsKg!.ContainsKey("superconductors"));

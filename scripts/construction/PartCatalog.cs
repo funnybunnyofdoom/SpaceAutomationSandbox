@@ -133,6 +133,9 @@ public sealed record PartDefinition
     /// <summary>A sensor's reach (#172): a craft with it aboard surveys bodies this far from their surface. The best aboard counts.</summary>
     public double SurveyRangeM { get; init; }
 
+    /// <summary>A gas scoop (#191): kg of gas it gathers a second while flying in a nebula, into the hold as fuel (and some deuterium).</summary>
+    public double ScoopKgPerS { get; init; }
+
     /// <summary>A teleporter's reach (#174): cargo and crew move to and from your craft this far away (the gap between hulls).</summary>
     public double TeleportRangeM { get; init; }
 

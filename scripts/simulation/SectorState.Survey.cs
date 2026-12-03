@@ -47,7 +47,7 @@ public sealed partial class SectorState
     private int SurveyAround(CraftState craft, bool wholeBody)
     {
         var count = 0;
-        var range = SurveyRangeOf(craft);
+        var range = SurveyRangeHere(craft);
         for (var i = 0; i < _bodies.Count; i++)
         {
             var body = _bodies[i];

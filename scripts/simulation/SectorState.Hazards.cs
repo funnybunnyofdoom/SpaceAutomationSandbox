@@ -5,7 +5,7 @@ using SpaceAutomationSandbox.Construction;
 
 namespace SpaceAutomationSandbox.Simulation;
 
-public enum HazardKind { SolarFlare, MeteorShower, Comet }
+public enum HazardKind { SolarFlare, MeteorShower, Comet, Rogue }
 
 /// <summary>Something happening, or about to happen, in a star system (#123). Forecast until <see cref="StartTick"/>.</summary>
 public sealed class Hazard
@@ -124,13 +124,13 @@ public sealed partial class SectorState
             var hazard = _hazards[i];
             if (!hazard.Begun && Tick >= hazard.StartTick) BeginHazard(hazard);
             if (!hazard.Begun) continue;
-            if (hazard.Kind == HazardKind.Comet && !_byId.ContainsKey(hazard.Body)) { _hazards.RemoveAt(i); continue; } // mined away
+            if (hazard.Kind is HazardKind.Comet or HazardKind.Rogue && !_byId.ContainsKey(hazard.Body)) { _hazards.RemoveAt(i); continue; } // mined away
             if (Tick >= hazard.EndTick) { EndHazard(hazard); _hazards.RemoveAt(i); continue; }
             switch (hazard.Kind)
             {
                 case HazardKind.SolarFlare: StepFlare(hazard); break;
                 case HazardKind.MeteorShower: StepShower(hazard); break;
-                case HazardKind.Comet when !hazard.Warned && Tick >= hazard.EndTick - CometLeavingTicks:
+                case HazardKind.Comet or HazardKind.Rogue when !hazard.Warned && Tick >= hazard.EndTick - CometLeavingTicks:
                     hazard.Warned = true;
                     if (Concerns(hazard)) AddEvent($"{GetBody(hazard.Body).Name} leaves in 10 minutes.", EventKind.Discovery, new TargetRef(CraftId.None, hazard.Body));
                     break;
@@ -142,12 +142,12 @@ public sealed partial class SectorState
     private void ScheduleHazards()
     {
         foreach (var star in _stars)
-            foreach (var kind in new[] { HazardKind.SolarFlare, HazardKind.MeteorShower, HazardKind.Comet })
+            foreach (var kind in new[] { HazardKind.SolarFlare, HazardKind.MeteorShower, HazardKind.Comet, HazardKind.Rogue })
             {
                 var amount = Options[OptionOf(kind)];
                 var key = (star.Id.Value, kind);
-                if (amount == WorldAmount.Off) { _hazardNext.Remove(key); continue; }
-                var mean = MeanHours(amount) * 3600 * FixedStepClock.TicksPerSecond;
+                if (amount == WorldAmount.Off || kind == HazardKind.Rogue && star.Orbit is null) { _hazardNext.Remove(key); continue; } // rogue worlds come to systems opened since (#191)
+                var mean = MeanHours(amount) * 3600 * FixedStepClock.TicksPerSecond * (kind == HazardKind.Rogue ? 4 : 1);
                 // A first one, or the option now has more of them: drawn (again).
                 if (!_hazardNext.TryGetValue(key, out var due) || due - Tick > 1.5 * mean + 1)
                 {
@@ -172,7 +172,7 @@ public sealed partial class SectorState
             var among = lived.Count > 0 ? lived : planets;
             body = among[(int)(rng.NextDouble() * among.Count)].Id;
         }
-        var minutes = kind switch { HazardKind.SolarFlare => rng.Range(3, 6), HazardKind.MeteorShower => rng.Range(6, 10), _ => rng.Range(180, 270) };
+        var minutes = kind switch { HazardKind.SolarFlare => rng.Range(3, 6), HazardKind.MeteorShower => rng.Range(6, 10), HazardKind.Rogue => rng.Range(240, 360), _ => rng.Range(180, 270) };
         var start = Tick + lead;
         var hazard = new Hazard(_nextHazardId++, kind, star.Id, body, start, start + (long)(minutes * 60 * FixedStepClock.TicksPerSecond), rng.NextUInt64());
         _hazards.Add(hazard);
@@ -181,8 +181,9 @@ public sealed partial class SectorState
             {
                 HazardKind.SolarFlare => $"{star.Name} will flare in 5 minutes: shadow, docking or shields protect.",
                 HazardKind.MeteorShower => $"Meteors will cross {GetBody(body).Name}'s neighbourhood in 5 minutes: dock, move or raise shields.",
+                HazardKind.Rogue => $"A rogue world, wandering between the stars, will pass {star.Name} in 5 minutes.",
                 _ => $"A comet will pass {star.Name} in 5 minutes.",
-            }, kind == HazardKind.Comet ? EventKind.Discovery : EventKind.Danger, new TargetRef(CraftId.None, body.IsNone ? star.Id : body));
+            }, kind is HazardKind.Comet or HazardKind.Rogue ? EventKind.Discovery : EventKind.Danger, new TargetRef(CraftId.None, body.IsNone ? star.Id : body));
         return hazard;
     }
 
@@ -197,7 +198,7 @@ public sealed partial class SectorState
     /// <summary>The player has something in its system: worth telling.</summary>
     private bool Concerns(Hazard hazard) => _crafts.Any(c => IsPlayers(c) && !c.IsWreck && StarAt(c.Position)?.Id == hazard.Star);
 
-    private static bool Dangerous(Hazard hazard) => hazard.Kind != HazardKind.Comet;
+    private static bool Dangerous(Hazard hazard) => hazard.Kind is not (HazardKind.Comet or HazardKind.Rogue);
 
     private bool InMeteorZone(CelestialBodyState planet, Vector2D point) => GetPosition(planet.Id).DistanceTo(point) <= planet.RadiusM + MeteorZoneM;
 
@@ -214,11 +215,13 @@ public sealed partial class SectorState
         hazard.Begun = true;
         var star = GetBody(hazard.Star);
         if (hazard.Kind == HazardKind.Comet) MakeComet(hazard, star);
+        if (hazard.Kind == HazardKind.Rogue) MakeRogue(hazard, star); // #191
         if (!Concerns(hazard)) return;
         switch (hazard.Kind)
         {
             case HazardKind.SolarFlare: AddEvent($"{star.Name} is flaring.", EventKind.Danger, TargetRef.Of(star)); break;
             case HazardKind.MeteorShower when _byId.TryGetValue(hazard.Body, out var planet): AddEvent($"Meteors are crossing {planet.Name}'s neighbourhood.", EventKind.Danger, TargetRef.Of(planet)); break;
+            case HazardKind.Rogue: AddEvent($"{GetBody(hazard.Body).Name} is drifting through: a dark world rich in metals and ice, here for {(hazard.EndTick - Tick) / (3600.0 * FixedStepClock.TicksPerSecond):0.0} hours.", EventKind.Discovery, new TargetRef(CraftId.None, hazard.Body)); break;
             case HazardKind.Comet: AddEvent($"{GetBody(hazard.Body).Name} is passing: rare ices, for the next {(hazard.EndTick - Tick) / (3600.0 * FixedStepClock.TicksPerSecond):0.0} hours.", EventKind.Discovery, new TargetRef(CraftId.None, hazard.Body)); break;
         }
     }
@@ -422,12 +425,13 @@ public sealed partial class SectorState
         {
             HazardKind.SolarFlare => $"Solar flare from {star.Name}",
             HazardKind.MeteorShower => $"Meteors near {GetBody(hazard.Body).Name}",
+            HazardKind.Rogue => _byId.TryGetValue(hazard.Body, out var rogue) ? $"{rogue.Name} is drifting through" : $"A rogue world comes to {star.Name}",
             _ => _byId.TryGetValue(hazard.Body, out var comet) ? $"{comet.Name} is passing" : $"A comet comes to {star.Name}",
         };
         return hazard.Begun ? $"{what}: {time} left" : $"{what} in {time}";
     }
 
-    public static bool IsComet(CelestialBodyState body) => body.Id.Value >= CometBodyIdBase;
+    public static bool IsComet(CelestialBodyState body) => body.Id.Value >= CometBodyIdBase && body.Id.Value < WormholeBodyIdBase; // visitors: comets and rogue worlds (#191)
 
     // --- Shelter ---
 

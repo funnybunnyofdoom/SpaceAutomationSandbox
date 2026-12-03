@@ -107,6 +107,9 @@ public static class SaveGameSerializer
                 Cards = sector.CardsFound.Count > 0 ? new SortedDictionary<string, long>(sector.CardsFound.ToDictionary(m => m.Key, m => m.Value), StringComparer.Ordinal) : null,
                 CardsStarted = sector.CardsStarted,
                 Stats = StatsToDto(sector.Stats),
+                Wormholes = sector.Wormholes.Count > 0 ? sector.Wormholes.Select(w => new WormholeDto { Id = w.Id, MouthA = w.MouthA.Value, MouthB = w.MouthB.Value, OpenTick = w.OpenTick, CloseTick = w.CloseTick, Warned = w.Warned, Anchored = w.Anchored }).ToList() : null,
+                WormholeNextTick = sector.WormholeNextTick,
+                NextWormholeId = sector.NextWormholeId > 1 ? sector.NextWormholeId : 0,
                 ChatterTicks = sector.LastChatterTicks.Count > 0 ? new SortedDictionary<int, long>(sector.LastChatterTicks.ToDictionary(c => c.Key, c => c.Value)) : null,
                 ChatterWarned = sector.ChatterWarned.Count > 0 ? sector.ChatterWarned.OrderBy(i => i).ToList() : null,
                 People = sector.People.Count > 0 ? sector.People.Select(p => new PersonDto { Id = p.Id, Name = p.Name, Trait = p.TraitId, Role = p.Role.ToString().ToLowerInvariant(), Craft = p.Craft.Value, LastSpokeTick = p.LastSpokeTick }).ToList() : null,
@@ -189,6 +192,7 @@ public static class SaveGameSerializer
                     MassKg = b.MassKg,
                     OriginalMassKg = b.OriginalMassKg != b.MassKg ? b.OriginalMassKg : 0,
                     StarClass = b.StarClass,
+                    Nebula = b.Nebula,
                     Craters = b.Craters.Count > 0 ? b.Craters.Select(c => new CraterDto { BearingRad = c.BearingRad, MassKg = c.MassKg }).ToList() : null,
                     DensityKgPerM3 = b.DensityKgPerM3,
                     IsMineable = b.IsMineable,
@@ -701,6 +705,13 @@ public static class SaveGameSerializer
                 if (p.Id <= 0 || sector.ProgramById(p.Id) is not null) throw new FormatException($"Program {p.Id} has an invalid number.");
                 sector.RestoreProgram(new JobProgram(p.Id, p.Name!, steps!, choices));
             }
+            foreach (var w in dto.Wormholes ?? new List<WormholeDto>()) // #192
+            {
+                if (w.Id <= 0 || w.CloseTick < w.OpenTick || sector.Bodies.All(b => b.Id.Value != w.MouthA) || sector.Bodies.All(b => b.Id.Value != w.MouthB)) throw new FormatException($"Wormhole {w.Id} is broken.");
+                sector.RestoreWormhole(new Wormhole { Id = w.Id, MouthA = new BodyId(w.MouthA), MouthB = new BodyId(w.MouthB), OpenTick = w.OpenTick, CloseTick = w.CloseTick, Warned = w.Warned, Anchored = w.Anchored });
+            }
+            sector.WormholeNextTick = dto.WormholeNextTick;
+            sector.RestoreNextWormholeId(dto.NextWormholeId);
             sector.RestoreChatter(dto.ChatterTicks ?? new SortedDictionary<int, long>(), dto.ChatterWarned ?? new List<int>()); // #177
             foreach (var p in dto.People ?? new List<PersonDto>()) // #176
             {
@@ -920,6 +931,7 @@ public static class SaveGameSerializer
                 sector.AddBody(new CelestialBodyState(new BodyId(b.Id), b.Name ?? "", b.Kind, b.MassKg, b.DensityKgPerM3, b.IsMineable, orbit,
                     b.DepositsKg, b.OriginalMassKg > 0 ? b.OriginalMassKg : null));
                 sector.GetBody(new BodyId(b.Id)).StarClass = b.StarClass;
+                sector.GetBody(new BodyId(b.Id)).Nebula = b.Nebula; // #191
                 sector.GetBody(new BodyId(b.Id)).DepositsOnly = b.DepositsOnly; // #173
                 if (b.GivenName is { Length: > 0 } given) sector.GetBody(new BodyId(b.Id)).Rename(given);
                 if (b.Craters is { } craters)
@@ -1063,6 +1075,16 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool CardsStarted { get; set; }
+
+        /// <summary>Wormholes (#192): those open, and when the next opens. No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<WormholeDto>? Wormholes { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long WormholeNextTick { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int NextWormholeId { get; set; }
 
         /// <summary>Radio chatter (#177): when each civilization last spoke, and which have warned you. No schema change.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1253,6 +1275,10 @@ public static class SaveGameSerializer
         /// <summary>v19: a star's type (#25); omitted for yellow.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public StarClass StarClass { get; set; }
+
+        /// <summary>A star whose system is in a nebula (#191). No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Nebula { get; set; }
 
         /// <summary>v19 (later addition, optional, #28): pits dug by mining.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1759,6 +1785,21 @@ public static class SaveGameSerializer
         public bool FieldKept { get; set; }
         public uint CraftId { get; set; }
         public uint BodyId { get; set; }
+    }
+
+    private sealed class WormholeDto
+    {
+        public int Id { get; set; }
+        public uint MouthA { get; set; }
+        public uint MouthB { get; set; }
+        public long OpenTick { get; set; }
+        public long CloseTick { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Warned { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Anchored { get; set; }
     }
 
     private sealed class PersonDto

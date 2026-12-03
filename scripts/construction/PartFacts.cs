@@ -66,6 +66,7 @@ public static class PartFacts
         Add(p.ShieldCapacity > 0, "shield", $"Shield: takes {N(p.ShieldCapacity)} parts' worth of damage, full again in {N(p.ShieldCapacity / Math.Max(p.ShieldRechargePerS, 1e-9))} s.");
         Add(p.SalvageRateKgPerS > 0, "salvage", $"Cuts up wrecks within reach at {N(p.SalvageRateKgPerS)} kg/s.");
         Add(p.RepairRateKgPerS > 0, "hull", $"Repairs this craft and craft docked to it at {N(p.RepairRateKgPerS)} kg/s.");
+        Add(p.ScoopKgPerS > 0, "mat_fuel", $"Gathers {N(p.ScoopKgPerS)} kg of gas a second while flying in a nebula: fuel, and a little deuterium.");
         Add(p.SurveyRangeM > 0, "survey", $"Surveys bodies within {N(p.SurveyRangeM / 1000)} km of their surface (2 km without a sensor). Only the best sensor aboard counts.");
         Add(p.TeleportRangeM > 0, "freight", $"Teleports cargo, crew and kits to and from your craft within {N(p.TeleportRangeM / 1000)} km, from the cargo panel, without docking.");
         Add(p.TeleportRangeM > 0, "battery", $"Each move takes {N(p.TeleportKJPerTonneKm)} kJ a tonne for every km, plus half that, from stored energy.");
@@ -97,7 +98,7 @@ public static class PartFacts
         : p.CargoCapacityKg > 0 || p.AntimatterCapacityKg > 0 || p.TeleportRangeM > 0 ? "Storage"
         : p.IsControlSource || p.IsAnchorClamp || p.IsFoundation ? "Structure"
         : p.Id == "paint_bay" || p.MiningRateKgPerS > 0 || p.RefiningRateKgPerS > 0 || p.FabricationRateKgPerS > 0 || p.ConverterKW > 0 || p.EjectionRateKgPerS > 0
-          || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 || p.SurveyRangeM > 0 ? "Industry"
+          || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 || p.SurveyRangeM > 0 || p.ScoopKgPerS > 0 ? "Industry"
         : "Structure";
 
     private static string N(double value) => value.ToString("#,0.####", CultureInfo.InvariantCulture);

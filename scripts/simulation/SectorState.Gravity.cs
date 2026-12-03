@@ -36,7 +36,7 @@ public sealed partial class SectorState
         var positions = AllBodyPositions(timeS);
         for (var i = 0; i < _bodies.Count; i++)
         {
-            var reach = _bodies[i].RadiusM * GravityReachRadii;
+            var reach = _bodies[i].RadiusM * (IsBlackHole(_bodies[i]) ? BlackHoleReachRadii : GravityReachRadii); // #191
             if (reach >= bestReach) continue;
             var offset = point - positions[i];
             if (offset.X * offset.X + offset.Y * offset.Y <= reach * reach) { best = i; bestReach = reach; }
@@ -53,7 +53,7 @@ public sealed partial class SectorState
         var body = _bodies[index];
         var toCentre = BodyPositionAt(index, timeS) - point;
         var distance = Math.Max(toCentre.Length, body.RadiusM);
-        var g = SurfaceGravityMps2(body.Kind) * (body.RadiusM / distance) * (body.RadiusM / distance);
+        var g = (IsBlackHole(body) ? BlackHoleGravityMps2 : SurfaceGravityMps2(body.Kind)) * (body.RadiusM / distance) * (body.RadiusM / distance);
         return toCentre * (g / Math.Max(toCentre.Length, 1e-9));
     }
 

@@ -67,10 +67,11 @@ public sealed partial class SectorState
     public (Vector2D Centre, double RadiusM)? PointHint(PointOfInterest point, double timeS)
     {
         if (point.Found || point.Done || KindOf(point) is not { } kind || PointPosition(point, timeS) is not { } at) return null;
-        if (kind.Type == PointType.Ruin) return (GetPositionAt(point.Parent, timeS), GetBody(point.Parent).RadiusM + kind.HintM); // somewhere on it
+        var hint = kind.HintM * (InNebula(at) ? 2 : 1); // a nebula hides things (#191)
+        if (kind.Type == PointType.Ruin) return (GetPositionAt(point.Parent, timeS), GetBody(point.Parent).RadiusM + hint); // somewhere on it
         var rng = new DeterministicRandom(point.Roll ^ 0x48494E54UL);
         var angle = rng.Range(0, 2 * Math.PI);
-        return (at + new Vector2D(Math.Cos(angle), Math.Sin(angle)) * (rng.Range(0.2, 0.75) * kind.HintM), kind.HintM);
+        return (at + new Vector2D(Math.Cos(angle), Math.Sin(angle)) * (rng.Range(0.2, 0.75) * hint), hint);
     }
 
     // --- Placing ---
@@ -159,7 +160,7 @@ public sealed partial class SectorState
                 // In sight: low enough, and above the horizon from there.
                 var body = GetBody(point.Parent);
                 var up = craft.Position - GetPosition(point.Parent);
-                if (up.Length - body.RadiusM > kind.DetectM + (kind.Trail ? SurveyRangeOf(craft) : 0)) continue; // sensors find the trail sooner (#198)
+                if (up.Length - body.RadiusM > kind.DetectM + (kind.Trail ? SurveyRangeHere(craft) : 0)) continue; // sensors find the trail sooner (#198)
                 var gap = Math.Abs(Math.IEEERemainder(Math.Atan2(up.Y, up.X) - point.BearingRad, 2 * Math.PI));
                 if (gap > Math.Max(Math.Acos(Math.Min(1, body.RadiusM / Math.Max(up.Length, body.RadiusM))), kind.UseM / Math.Max(body.RadiusM, 1))) continue;
             }

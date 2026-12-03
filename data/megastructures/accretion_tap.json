@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "accretion_tap",
+  "name": "Accretion tap",
+  "description": "Collectors in the glow of a black hole's falling matter. Each finished ring powers every station of yours in its system, far beyond any swarm.",
+  "tech": "black_hole_engineering",
+  "place": "blackHole",
+  "altitudeM": 120000,
+  "stages": [
+    {
+      "name": "First collector ring",
+      "materialsKg": {
+        "metal": 60000,
+        "superconductors": 20000,
+        "electronics": 20000
+      },
+      "workMinutes": 40
+    },
+    {
+      "name": "Second collector ring",
+      "materialsKg": {
+        "metal": 60000,
+        "superconductors": 20000,
+        "electronics": 20000
+      },
+      "workMinutes": 40
+    },
+    {
+      "name": "Field shaper",
+      "materialsKg": {
+        "superconductors": 30000,
+        "exotic_ore": 20000,
+        "electronics": 20000
+      },
+      "workMinutes": 60
+    }
+  ],
+  "effect": {
+    "powerKW": 200000,
+    "powerToSystem": true
+  },
+  "upkeepKgPerHour": {
+    "electronics": 150
+  },
+  "grievance": 10
+}

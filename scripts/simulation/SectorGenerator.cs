@@ -171,6 +171,9 @@ public static class SectorGenerator
     /// home, is on the first system's moon and on about half of the others'. Returns the star and the
     /// planet a warp gate is placed at. Mineable bodies start unsurveyed.
     /// </summary>
+    /// <summary>Chances for a system opened from now on (#191).</summary>
+    public const double BlackHoleChance = 0.05, PulsarChance = 1.0 / 14, NebulaChance = 0.2;
+
     public static (CelestialBodyState Star, CelestialBodyState GatePlanet) GenerateSystem(SectorState sector, int index)
     {
         if (index < 1) throw new ArgumentOutOfRangeException(nameof(index));
@@ -183,6 +186,12 @@ public static class SectorGenerator
         var star = Body(sector, name, BodyKind.Star, rng.Range(25_000, 40_000), StarDensityKgPerM3, false, place);
         var roll = rng.Range(0, 1);
         star.StarClass = roll < 0.4 ? StarClass.Red : roll < 0.75 ? StarClass.Yellow : StarClass.Blue;
+        // #191: black holes, pulsars and nebulae, from a stream of their own so everything else about the system is as it was.
+        var strange = new DeterministicRandom(sector.Seed ^ (0x5354524E47454EUL * (ulong)index));
+        var kindRoll = strange.NextDouble();
+        if (kindRoll < BlackHoleChance) star.StarClass = StarClass.BlackHole;
+        else if (kindRoll < BlackHoleChance + PulsarChance) star.StarClass = StarClass.Pulsar;
+        star.Nebula = strange.NextDouble() < NebulaChance;
         var exotic = index == 1 || rng.Range(0, 1) < 0.5;
 
         var phase = rng.Range(0, 2 * Math.PI);
@@ -221,6 +230,9 @@ public static class SectorGenerator
         }
         // Native life (#91), from its own rolls, so the rest of the system is unchanged.
         foreach (var planet in sector.Bodies.Where(b => b.Orbit?.Parent == star.Id && b.Kind == BodyKind.Planet).ToList()) SectorState.MaybeAddLife(sector, star, planet);
+        if (star.StarClass == StarClass.Pulsar) // #191: its worlds are rich in exotic ore
+            foreach (var body in sector.Bodies.Where(b => b.Orbit is { } o && (o.Parent == star.Id || sector.Bodies.Any(p => p.Id == o.Parent && p.Orbit?.Parent == star.Id)) && b.IsMineable && b.Kind is BodyKind.Planet or BodyKind.Moon).ToList())
+                body.AddDeposit("exotic_ore", 300_000 + 100_000 * (long)(strange.NextDouble() * 4));
         return (star, first);
     }
 

@@ -92,6 +92,12 @@
       "description": "Mk4 teleporters: reach 50 km, across most of a planet's moons and rocks, built with exotic ore." },
     { "id": "world_warping", "name": "World warping", "cost": 900, "requires": ["planetary_engineering", "exotic_engineering"], "parts": [],
       "description": "The World warp engine megastructure: with mass drivers, it carries a whole world, with everything on it and round it, to another star system." },
+    { "id": "nebula_scooping", "name": "Nebula scooping", "cost": 40, "requires": ["electric_propulsion"], "parts": ["gas_scoop"],
+      "description": "Gas scoops: flying through a nebula, a ship gathers hydrogen as fuel, and a little deuterium." },
+    { "id": "black_hole_engineering", "name": "Black hole engineering", "cost": 700, "requires": ["stellar_engineering", "exotic_engineering"], "parts": [],
+      "description": "The accretion tap megastructure: round a black hole, it powers every station of yours in that system." },
+    { "id": "wormhole_physics", "name": "Wormhole physics", "cost": 600, "requires": ["quantum_jumps", "exotic_engineering"], "parts": [],
+      "description": "The wormhole anchor megastructure: built round an open wormhole's mouth before it closes, it keeps the wormhole open for good." },
     { "id": "precursor_engineering", "name": "Precursor engineering", "cost": 0, "onlyFound": true, "parts": ["precursor_heart"],
       "description": "What the precursors left at the end of their trail: the Precursor heart, 25 MW from a handful of exotic ore a year. Can't be researched: follow the trail to its end." }
   ]

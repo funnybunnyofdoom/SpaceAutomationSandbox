@@ -248,6 +248,35 @@ public sealed partial class SectorState
         return null;
     }
 
+    /// <summary>
+    /// The first hop towards a target in another system, over gates and open wormholes the craft fits (#192): a gate to dock at, or a
+    /// wormhole's mouth to fly into. Both null when the target is in this system; <paramref name="noRoute"/> when it can't be reached.
+    /// </summary>
+    private (CraftState? Gate, CelestialBodyState? Mouth) RouteHop(CraftState craft, Vector2D target, out bool noRoute)
+    {
+        noRoute = false;
+        if (_wormholes.Count == 0) return (GateHop(craft, target, out noRoute), null);
+        if (StarAt(craft.Position) is not { } here || StarAt(target) is not { } there || here.Id == there.Id) return (null, null);
+        var edges = _gateLinks.Select(l => ((CraftState?)l.Gate, (CelestialBodyState?)null, l.From, l.To))
+            .Concat(WormholeLinks(craft).Select(w => ((CraftState?)null, (CelestialBodyState?)w.Mouth, w.From, w.To))).ToList();
+        var firstHop = new Dictionary<BodyId, (CraftState?, CelestialBodyState?)> { [here.Id] = (null, null) };
+        var frontier = new Queue<BodyId>();
+        frontier.Enqueue(here.Id);
+        while (frontier.Count > 0)
+        {
+            var system = frontier.Dequeue();
+            foreach (var (gate, mouth, from, to) in edges)
+            {
+                if (from != system || firstHop.ContainsKey(to)) continue;
+                firstHop[to] = system == here.Id ? (gate, mouth) : firstHop[system];
+                if (to == there.Id) return firstHop[to];
+                frontier.Enqueue(to);
+            }
+        }
+        noRoute = true;
+        return (null, null);
+    }
+
     /// <summary>Where the job's current leg goes, as a point (station or body centre), or null.</summary>
     private Vector2D? JobTargetPoint(CraftState craft)
     {
@@ -264,7 +293,14 @@ public sealed partial class SectorState
     {
         if (_stars.Count < 2) return false; // one system: nothing to route
         if (JobTargetPoint(craft) is not { } target) return false;
-        var hop = GateHop(craft, target, out var noRoute);
+        var (hop, mouth) = RouteHop(craft, target, out var noRoute);
+        if (mouth is not null) // #192: into the wormhole, and out of the other side
+        {
+            if (craft.IsDocked) { TryUndock(craft.Id); craft.Controls = ShipControls.Idle; return true; }
+            craft.Controls = NavigateTo(craft, GetPosition(mouth.Id), GetVelocityAt(mouth.Id, TimeS), BodyId.None, JobCruiseSpeedMps, 0);
+            job.ServiceStatus = $"flying to {mouth.Name}";
+            return true;
+        }
         if (hop is null)
         {
             if (!noRoute) return false;

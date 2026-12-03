@@ -46,7 +46,7 @@ public partial class Main
                 var (near, gap) = (-1, float.MaxValue);
                 for (var i = 0; i < systems.Count; i++)
                     if (systems[i].At.DistanceTo(px) is var d && d < gap) (near, gap) = (i, d);
-                var round = near < 0 ? 0 : Mathf.Clamp(1 - gap / 260f, 0, 1); // thicker round a system
+                var round = near < 0 ? 0 : Mathf.Clamp(1 - gap / (systems[near].Star.Nebula ? 420f : 260f), 0, 1) * (systems[near].Star.Nebula ? 1.6f : 1); // thicker round a system, much more in a nebula (#191)
                 var c = Mathf.Clamp((n - 0.55f + 0.25f * round) * 3f, 0, 1);
                 var band = Mathf.Floor(c * 4 + Bayer(x, y) * 0.9f) / 4f; // dithered steps, like every sky
                 if (band <= 0) continue;

@@ -200,6 +200,10 @@ public partial class Main
         return null;
     }
 
+    /// <summary>A star's type in words, and its nebula (#191).</summary>
+    public static string StarTypeName(CelestialBodyState star) =>
+        star.StarClass switch { StarClass.Red => "red dwarf", StarClass.Blue => "blue star", StarClass.BlackHole => "black hole", StarClass.Pulsar => "pulsar", _ => "yellow star" } + (star.Nebula ? " in a nebula" : "");
+
     private void DrawGalaxy()
     {
         DrawRect(new Rect2(-GetViewportRect().Size, GetViewportRect().Size * 2), new Color(0.01f, 0.01f, 0.03f, 0.92f));
@@ -261,6 +265,18 @@ public partial class Main
             if (state == "open" && travel.TryGetValue((Math.Min(a.Id.Value, b.Id.Value), Math.Max(a.Id.Value, b.Id.Value)), out var ships)) MapText(note, $"{ships:N0} ships", font, UiTheme.Accent);
         }
 
+        // Wormholes (#192): a wavering violet line while open, solid when anchored, with the time left.
+        foreach (var hole in _sector.Wormholes)
+        {
+            if (_sector.StarOf(hole.MouthA) is not { } a || _sector.StarOf(hole.MouthB) is not { } b || a == b) continue;
+            var (from, end) = (At(a), At(b));
+            var colour = new Color(0.75f, 0.55f, 1f, hole.Anchored ? 0.9f : 0.45f + 0.3f * Mathf.Sin(Time.GetTicksMsec() / 300f));
+            if (hole.Anchored) DrawLine(from, end, colour, 2.5f * ui);
+            else DashedLine(from, end, colour, 2f * ui, 6 * ui);
+            var hours = (hole.CloseTick - _sector.Tick) * FixedStepClock.TickSeconds / 3600;
+            MapText((from + end) / 2 + new Vector2(8, 22) * ui, hole.Anchored ? "wormhole, anchored" : $"wormhole, {hours:0.0} h left", font, colour with { A = 1 });
+        }
+
         // Worlds charging to warp to another system (#132): a dashed line to where they're going, with the world's name and the time left.
         foreach (var (id, move) in _sector.Moves)
             if (move.IsWarp && _sector.Exists(new TargetRef(CraftId.None, id)) && _sector.StarOf(id) is { } fromStar && stars.FirstOrDefault(s => s.Id == move.WarpStar) is { } toStar)
@@ -284,7 +300,7 @@ public partial class Main
             var enemies = craft.Count(c => !c.IsWreck && _sector.IsEnemy(c));
             var x = at.X - 60 * ui;
             var y = at.Y + 46 * ui;
-            var type = star.StarClass switch { StarClass.Red => "red dwarf", StarClass.Blue => "blue star", _ => "yellow star" };
+            var type = StarTypeName(star);
             MapText(new Vector2(x, y), $"{star.Name}{(star.Id == here ? "  (you are here)" : "")}, {type}", font, NameColor);
             y += font + 6 * ui;
             // Icons with counts.

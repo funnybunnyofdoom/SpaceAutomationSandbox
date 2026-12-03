@@ -29,6 +29,10 @@ public enum StarClass
     Red,
     /// <summary>A bright blue star: double the sunlight.</summary>
     Blue,
+    /// <summary>A black hole (#191): no light; a deadly pull.</summary>
+    BlackHole,
+    /// <summary>A pulsar (#191): a quarter of the light; a sweeping beam.</summary>
+    Pulsar,
 }
 
 /// <summary>
@@ -331,7 +335,10 @@ public sealed class CelestialBodyState
     public StarClass StarClass { get; internal set; }
 
     /// <summary>Sunlight compared with a yellow star at the same distance.</summary>
-    public double SunlightFactor => StarClass switch { StarClass.Red => 0.5, StarClass.Blue => 2.0, _ => 1.0 };
+    public double SunlightFactor => StarClass switch { StarClass.Red => 0.5, StarClass.Blue => 2.0, StarClass.BlackHole => 0, StarClass.Pulsar => 0.25, _ => 1.0 };
+
+    /// <summary>A star whose system is draped in a nebula (#191): gas to scoop, and it hides things.</summary>
+    public bool Nebula { get; internal set; }
 
     /// <summary>
     /// Whether every site has been surveyed (#70; bodies that can't be mined count as surveyed).

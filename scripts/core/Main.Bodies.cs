@@ -156,7 +156,24 @@ public partial class Main
     }
 
     private static Color StarTint(CelestialBodyState star) =>
-        star.StarClass switch { StarClass.Red => new Color(1f, 0.55f, 0.4f), StarClass.Blue => new Color(0.6f, 0.75f, 1f), _ => StarColor };
+        star.StarClass switch { StarClass.Red => new Color(1f, 0.55f, 0.4f), StarClass.Blue => new Color(0.6f, 0.75f, 1f), StarClass.BlackHole => new Color(1f, 0.6f, 0.3f), StarClass.Pulsar => new Color(0.6f, 0.95f, 1f), _ => StarColor };
+
+    /// <summary>A wormhole's mouth (#192): turning rings of violet light, at least a few pixels across; brighter while anchored.</summary>
+    private void DrawWormholeMouth(CelestialBodyState body, Vector2 centre, float radiusPx, double renderTimeS)
+    {
+        var size = Mathf.Max(10f * _uiRoot.Scale.X, radiusPx * 2.5f);
+        var anchored = _sector.WormholeAt(body.Id) is { Anchored: true };
+        for (var ring = 0; ring < 4; ring++)
+        {
+            var r = size * (1 - ring * 0.2f);
+            var spin = (float)(renderTimeS * (0.6 + ring * 0.35)) * (ring % 2 == 0 ? 1 : -1);
+            var colour = new Color(0.55f + ring * 0.1f, 0.4f + ring * 0.12f, 1f, 0.5f + ring * 0.12f);
+            for (var arc = 0; arc < 3; arc++) DrawArc(centre, r, spin + arc * Mathf.Tau / 3, spin + arc * Mathf.Tau / 3 + Mathf.Tau / 5, 12, colour, Mathf.Max(1.5f, size * 0.08f));
+        }
+        DrawCircle(centre, size * 0.25f, anchored ? new Color(0.95f, 0.9f, 1f) : new Color(0.1f, 0.05f, 0.2f));
+        if (InMenu) return;
+        DrawString(ThemeDB.FallbackFont, centre + new Vector2(size + 4, 4), body.Name + (anchored ? " (anchored)" : ""), HorizontalAlignment.Left, -1, 12, new Color(0.8f, 0.7f, 1f));
+    }
 
     /// <summary>Which surface a body has: by its kind and bulk, never by its ore (which a survey has to find, #74).</summary>
     private static string SurfaceOf(CelestialBodyState body) => body.Kind switch
@@ -199,7 +216,8 @@ public partial class Main
         var radiusPx = Mathf.Max(isStar ? 3f : 2f, (float)body.RadiusM * _pixelsPerMetre);
         var half = GetViewportRect().Size / 2;
         var view = new Rect2(-half, half * 2);
-        var reachPx = isStar ? radiusPx * CoronaRadii + 2 : radiusPx * (1 + AtmosphereOf(body).A) + 4;
+        var reachPx = isStar ? radiusPx * (body.StarClass switch { StarClass.Pulsar => 12f, StarClass.BlackHole => 4.3f, _ => CoronaRadii }) + 2 : radiusPx * (1 + AtmosphereOf(body).A) + 4;
+        if (SectorState.IsWormholeMouth(body)) { DrawWormholeMouth(body, centre, radiusPx, renderTimeS); return; } // #192
         var screen = new Rect2(centre - new Vector2(reachPx, reachPx), new Vector2(reachPx, reachPx) * 2).Intersection(view);
         if (screen.HasArea())
         {
@@ -239,7 +257,7 @@ public partial class Main
             RenderingServer.CanvasItemSetParent(visual.Item, _bodyLayer.GetCanvasItem());
             RenderingServer.CanvasItemSetMaterial(visual.Item, visual.Material.GetRid());
             RenderingServer.CanvasItemSetDrawIndex(visual.Item, (int)body.Id.Value);
-            visual.Material.SetShaderParameter("kind", body.Kind switch { BodyKind.Star => 2, BodyKind.GasGiant => 1, _ => 0 });
+            visual.Material.SetShaderParameter("kind", body.Kind switch { BodyKind.Star when body.StarClass == StarClass.BlackHole => 3, BodyKind.Star => 2, BodyKind.GasGiant => 1, _ => 0 });
             visual.Material.SetShaderParameter("base_color", Rgb(BodyColor(body)));
             visual.Material.SetShaderParameter("tile_offset", new Vector2(Mathf.Floor(BodyVariation(body.Id, 4) * 128), Mathf.Floor(BodyVariation(body.Id, 5) * 128)));
             if (_surfaces.TryGetValue("ore_veins", out var veins)) visual.Material.SetShaderParameter("veins", veins.Texture);
@@ -257,6 +275,7 @@ public partial class Main
             material.SetShaderParameter("surface_mean", _surfaces[surface].Mean);
         }
         material.SetShaderParameter("centre_px", centre);
+        material.SetShaderParameter("beam_angle", body.StarClass == StarClass.Pulsar && body.Kind == BodyKind.Star ? (float)_sector.PulsarBeamRad(body, renderTimeS) : -10f); // #191
         material.SetShaderParameter("ppm", _pixelsPerMetre);
         material.SetShaderParameter("radius_m", radiusPx / _pixelsPerMetre);
         if (body.Kind != BodyKind.Star && _sector.StarOf(body.Id) is { } star)

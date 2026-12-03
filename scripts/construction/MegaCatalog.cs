@@ -7,7 +7,7 @@ using System.Text.Json.Serialization;
 namespace SpaceAutomationSandbox.Construction;
 
 /// <summary>Where a megastructure goes (#126): round a planet, on a rocky planet, round a star, or round any rocky or icy world (#132).</summary>
-public enum MegaPlace { Planet, RockyPlanet, Star, World }
+public enum MegaPlace { Planet, RockyPlanet, Star, World, BlackHole, Wormhole }
 
 /// <summary>One stage of a megastructure: what it takes, and how long it then works.</summary>
 public sealed record MegaStage
@@ -35,6 +35,9 @@ public sealed record MegaEffect
 
     /// <summary>Finished, it can warp its world to another star system (#132).</summary>
     public bool WarpsWorld { get; init; }
+
+    /// <summary>Finished round a wormhole's mouth, it keeps the wormhole open for good (#192).</summary>
+    public bool AnchorsWormhole { get; init; }
 }
 
 /// <summary>A kind of megastructure, from data/megastructures/&lt;id&gt;.json.</summary>

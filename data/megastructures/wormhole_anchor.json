@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "id": "wormhole_anchor",
+  "name": "Wormhole anchor",
+  "description": "A cage of exotic matter round a wormhole's mouth. Finished before the wormhole closes, it holds it open for good: a free link between two systems.",
+  "tech": "wormhole_physics",
+  "place": "wormhole",
+  "altitudeM": 1500,
+  "stages": [
+    {
+      "name": "Exotic frame",
+      "materialsKg": {
+        "metal": 40000,
+        "superconductors": 15000,
+        "exotic_ore": 10000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Throat stabilisers",
+      "materialsKg": {
+        "superconductors": 20000,
+        "exotic_ore": 20000,
+        "electronics": 10000
+      },
+      "workMinutes": 45
+    }
+  ],
+  "effect": {
+    "anchorsWormhole": true
+  },
+  "upkeepKgPerHour": {
+    "exotic_ore": 20
+  },
+  "grievance": 0
+}

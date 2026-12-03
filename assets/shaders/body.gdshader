@@ -6,6 +6,7 @@ shader_type canvas_item;
 const int SOLID = 0;
 const int GAS = 1;
 const int STAR = 2;
+const int BLACK_HOLE = 3; // #191
 const float TILE = 128.0;
 const int MAX_CRATERS = 64;
 const int MAX_SITES = 24;
@@ -31,6 +32,7 @@ uniform bool has_flora = false;      // native plants (#92)
 uniform float site_flora[MAX_SITES]; // cover 0..1
 uniform vec3 flora_color = vec3(0.3, 0.6, 0.25);
 
+uniform float beam_angle = -10.0;   // (#191) a pulsar's beam direction, radians; below -5 none
 uniform vec4 atmosphere = vec4(0.0); // (#180) colour; a = thickness as a share of the radius, 0 for none
 
 varying vec2 at_px;
@@ -200,6 +202,27 @@ float air(vec2 exact, float from_centre, vec2 cell) {
 	return floor(thick * 3.0 + bayer(cell)) / 3.0 * day;
 }
 
+// (#191) Black at its edge, a thin bright ring of bent light, and a dithered accretion disk turning round it.
+vec4 black_hole(vec2 exact, float from_centre, vec2 cell) {
+	float q = from_centre / radius_m;
+	if (q <= 1.0) return vec4(0.0, 0.0, 0.01, 1.0);
+	if (q <= 1.12) return vec4(mix(vec3(1.0, 0.85, 0.6), vec3(1.0), floor(bayer(cell) + 0.5)), 1.0);
+	if (q < 1.6 || q > 4.2) return vec4(0.0);
+	float a = atan(exact.y, exact.x) + TIME * TAU * 30.0 / 3600.0 / q;
+	float streak = 0.5 + 0.5 * sin(a * 9.0 + q * 6.0);
+	float heat = 1.0 - (q - 1.6) / 2.6;
+	float level = floor(clamp(heat * 0.8 + streak * 0.35, 0.0, 1.0) * 4.0 + bayer(cell) * 0.9) / 4.0;
+	return vec4(mix(vec3(0.9, 0.35, 0.1), vec3(1.0, 0.95, 0.8), level), level * 0.9);
+}
+
+// (#191) A pulsar's two beams, sweeping round, over its corona out to the edge of what's drawn; alpha below 0: not on a beam.
+vec4 pulsar_beam(vec2 exact, float from_centre, vec2 cell) {
+	float q = from_centre / radius_m;
+	float off = abs(mod(atan(exact.y, exact.x) - beam_angle + PI * 0.5, PI) - PI * 0.5);
+	if (q <= 1.0 || off * q >= 0.12 + 0.05 * bayer(cell)) return vec4(-1.0);
+	return vec4(mix(vec3(0.6, 0.9, 1.0), vec3(1.0), 1.0 - off * q / 0.17), clamp(1.4 - q / 10.0, 0.0, 0.9));
+}
+
 void fragment() {
 	vec2 exact = (at_px - centre_px) / ppm;
 	// Everything but the outline is worked out on a pixel grid fixed to the body: 1 m up close, coarser further out.
@@ -210,7 +233,12 @@ void fragment() {
 	float edge = clamp((radius_m - from_centre) * ppm + 0.5, 0.0, 1.0); // the real outline
 	if (length(p) > radius_m) p *= radius_m * 0.9999 / length(p);
 
-	if (kind == STAR) {
+	vec4 beam = kind == STAR && beam_angle > -5.0 ? pulsar_beam(exact, from_centre, cell) : vec4(-1.0);
+	if (kind == BLACK_HOLE) {
+		COLOR = black_hole(exact, from_centre, cell);
+	} else if (beam.a >= 0.0) {
+		COLOR = beam;
+	} else if (kind == STAR) {
 		float q = from_centre / radius_m;
 		// A slow pulse: TIME wraps at an hour, so a whole number of beats.
 		float pulse = 0.5 + 0.5 * sin(TIME * TAU * 600.0 / 3600.0);

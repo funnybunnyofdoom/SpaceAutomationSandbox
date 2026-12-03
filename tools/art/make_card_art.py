@@ -246,12 +246,76 @@ def precursor():
     return space("precursor", (120, 210, 230, 255), (40, 20)), f
 
 
+def black_hole():
+    f = Layer()
+    disk = [hexc("#ff9a3a"), hexc("#ffd27a"), hexc("#fff4d0")]
+    for y in range(H):
+        for x in range(W):
+            u, v = (x + 0.5 - 32) / 26, (y + 0.5 - 20) / 6
+            r = math.hypot(u, v)
+            if 0.45 < r < 1: f.set(x, y, disk[min(2, int((1 - r) * 5))] if (x + y) % 3 else disk[0])
+    for y in range(H):
+        for x in range(W):
+            if math.hypot(x + 0.5 - 32, y + 0.5 - 20) < 7: f.set(x, y, (4, 2, 8, 255))
+            elif math.hypot(x + 0.5 - 32, y + 0.5 - 20) < 8.2: f.set(x, y, hexc("#ffe0a0"))
+    for x in range(20, 45):  # the near side of the disk, in front
+        for y in range(21, 24):
+            if abs(math.hypot((x + 0.5 - 32) / 26, (y + 0.5 - 20) / 6) - 0.7) < 0.25: f.set(x, y, disk[1])
+    return space("blackhole", (120, 60, 160, 255)), f
+
+
+def pulsar():
+    f = Layer()
+    beam = hexc("#9ae6ff")
+    for t in range(-40, 41):  # two beams from the poles
+        for w in range(-1, 2):
+            x, y = round(32 + t * 0.8 + w * 0.3), round(20 + t * 0.45 - w)
+            if 0 <= x < W and 0 <= y < H and abs(t) > 3: f.set(x, y, mix(beam, WHITE, 0.3) if w == 0 else mix(beam, (10, 20, 40, 255), 0.4))
+    ball(f, 32, 20, 3, "#e0f8ff", bias=0.3)
+    return space("pulsar", (90, 200, 240, 255)), f
+
+
+def nebula():
+    bg = space("nebula")
+    rnd = random.Random(7)
+    for y in range(H):
+        for x in range(W):
+            n = math.sin(x / 7 + rnd.random() * 0.2) + math.cos(y / 5 + x / 13) + math.sin((x + y) / 9)
+            if n > 0.6:
+                c = mix(hexc("#5a3a8a"), hexc("#c05a9a"), min(1, (n - 0.6) / 1.4))
+                if art.BAYER[y % 4][x % 4] < (n - 0.4) * 9: bg.set(x, y, mix(bg.get(x, y), c, 0.7))
+    f = Layer()
+    for x, y in ((20, 14), (44, 26), (33, 9)): f.set(x, y, WHITE)
+    return bg, f
+
+
+def rogue_planet():
+    f = Layer()
+    ball(f, 30, 21, 13, "#3a3a48", bias=-0.25)
+    for x, y, r in ((25, 17, 2.5), (35, 24, 3), (29, 28, 1.6)): f.shape(x, y, r, r * 0.8, ramp(hexc("#2a2a36")), bias=-0.4)
+    f.shape(30, 21, 13, 13, [hexc("#8aa0c8")] * 4, clip=lambda x, y: (x - 30) * 0.7 + (y - 21) * -0.7 > 10.5 and (x - 30) ** 2 + (y - 21) ** 2 < 169)  # starlight on one rim
+    f.outline()
+    return space("rogue"), f
+
+
+def wormhole():
+    f = Layer()
+    for r, c in ((15, "#3a2a6a"), (12, "#6a4ab0"), (9, "#9a7ae8"), (6, "#c8b0ff"), (3, "#f0e8ff")):
+        for a in range(0, 360, 3):
+            ang = math.radians(a) + r * 0.35
+            x, y = 32 + math.cos(ang) * r, 20 + math.sin(ang) * r * 0.75
+            f.set(round(x), round(y), hexc(c))
+    f.shape(32, 20, 2, 2, [(10, 6, 20, 255)] * 4)
+    return space("wormhole", (140, 100, 230, 255)), f
+
+
 CARDS = {
     "planet": planet, "moon": moon, "asteroid": asteroid, "ice_body": ice_body, "gas_giant": gas_giant, "comet": comet,
     "star_yellow": lambda: star("#ffd060", "#ffb040", "yellow"), "star_red": lambda: star("#ff6a4a", "#c03a3a", "red"),
     "star_blue": lambda: star("#a8c8ff", "#5a8aff", "blue"),
     "life_plants": life_plants, "life_animals": life_animals, "exotic_ore": exotic_ore,
     "derelict": derelict, "ruin": ruin, "anomaly": anomaly, "precursor": precursor,
+    "black_hole": black_hole, "pulsar": pulsar, "nebula": nebula, "rogue_planet": rogue_planet, "wormhole": wormhole,
 }
 
 

@@ -16,7 +16,21 @@ public partial class Main
     /// <summary>What's forecast or under way in the system the ship is in, worst first.</summary>
     private IEnumerable<HudRow> HazardRows()
     {
-        if (_player is not { } p || _sector.Hazards.Count == 0 || _sector.StarAt(p.Position) is not { } star) yield break;
+        if (_player is not { } me || _sector.StarAt(me.Position) is not { } here) yield break;
+        if (here.StarClass == StarClass.Pulsar) // #191: its beam sweeps every few minutes
+        {
+            var wait = _sector.PulsarSweepIn(here);
+            var safe = me.IsDocked ? "you're docked: safe" : _sector.InShadowAt(me.Position) ? "you're in shadow: safe" : me.ShieldCharge > 0 ? "your shield takes it" : "you're exposed";
+            yield return new HudRow("star", wait > 0 ? $"{here.Name}'s beam sweeps in {(int)wait / 60}:{(int)wait % 60:00}" : $"{here.Name}'s beam is sweeping: {safe}",
+                wait == 0 && safe == "you're exposed" ? Severity.Bad : wait < 30 ? Severity.Warning : Severity.Normal,
+                Tip: "A pulsar's beam wears parts in the open while it sweeps. A body's shadow, docking or a shield protects.", Link: TargetRef.Of(here));
+        }
+        if (here.StarClass == StarClass.BlackHole && me.Position.DistanceTo(_sector.GetPosition(here.Id)) is var gap && gap < here.RadiusM * SectorState.BlackHoleReachRadii)
+            yield return new HudRow("danger", $"{here.Name}'s pull: {(gap - here.RadiusM * SectorState.BlackHoleHorizonRadii) / 1000:0.0} km to the edge",
+                gap < here.RadiusM * SectorState.BlackHoleWarnRadii ? Severity.Bad : Severity.Warning, Tip: "Past the edge nothing comes back. Thrust away.", Link: TargetRef.Of(here));
+        if (_sector.Hazards.Count == 0) yield break;
+        var p = me;
+        var star = here;
         foreach (var hazard in _sector.Hazards.Where(h => h.Star == star.Id).OrderBy(h => h.Kind == HazardKind.Comet).ThenBy(h => h.StartTick))
         {
             if (_sector.HazardText(hazard) is not { } text) continue;

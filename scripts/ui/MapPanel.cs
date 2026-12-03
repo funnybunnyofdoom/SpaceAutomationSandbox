@@ -155,7 +155,7 @@ public partial class MapPanel : PanelContainer
             _systemIds = stars.Select(s => s.Id).ToList();
             _systems.Clear();
             foreach (var star in stars)
-                _systems.AddIconItem(UiIcons.Get("star"), $"{star.Name} system, {star.StarClass switch { StarClass.Red => "red dwarf", StarClass.Blue => "blue star", _ => "yellow star" }}");
+                _systems.AddIconItem(UiIcons.Get("star"), $"{star.Name} system, {Core.Main.StarTypeName(star)}");
         }
         var at = viewed is null ? -1 : _systemIds.IndexOf(viewed.Id);
         if (at >= 0 && _systems.Selected != at) _systems.Select(at);

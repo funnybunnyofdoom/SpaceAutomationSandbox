@@ -450,6 +450,13 @@ public partial class Main : Node2D
         }
         if (System.Array.IndexOf(args, "--colorblind") >= 0) { _settings.ColorblindSafe = true; ApplyTheme(); }
         DemoRaid(args); // #84 check
+        if (args.FirstOrDefault(a => a.StartsWith("--demo-strange")) is { } strange) // #191, #192 check: the first system beyond Home made strange, and a wormhole to it
+        {
+            var (star, _) = SectorGenerator.GenerateSystem(_sector, _sector.Stars.Count);
+            star.StarClass = strange.EndsWith("pulsar") ? StarClass.Pulsar : StarClass.BlackHole;
+            star.Nebula = true;
+            _sector.DebugWormhole(_sector.Stars[0], star);
+        }
         SetUpBodyView(args); // #71-#74 check
         SetUpStress(args); // #39 performance check
         if (System.Array.IndexOf(args, "--goals") >= 0) { _goalsOn = true; _goalsDone.Add("survey"); } // #65 check: one goal done
@@ -1437,7 +1444,7 @@ public partial class Main : Node2D
         {
             var at = ToPixels(InterpolatedPosition(craft));
             var radiusPx = (float)craft.CollisionRadiusM * _pixelsPerMetre;
-            if (view.Grow(radiusPx).HasPoint(at) && MapShows(craft)) _visibleCrafts.Add((craft, at, radiusPx));
+            if (view.Grow(radiusPx).HasPoint(at) && MapShows(craft) && !HiddenInNebula(craft)) _visibleCrafts.Add((craft, at, radiusPx));
         }
         foreach (var (craft, _, _) in _visibleCrafts) DrawCraft(craft);
         DrawSwarms(renderTimeS); // #30
@@ -1545,6 +1552,15 @@ public partial class Main : Node2D
             }
         }
         RunningLights(craft, cellPx, World); // #182: over paint, never tinted by it
+    }
+
+    /// <summary>In a nebula (#191), others' craft show only within 20 km of a craft of yours.</summary>
+    private bool HiddenInNebula(CraftState craft)
+    {
+        if (SectorState.IsPlayers(craft) || !_sector.InNebula(craft.Position)) return false;
+        foreach (var mine in _sector.Crafts)
+            if (SectorState.IsPlayers(mine) && !mine.IsWreck && mine.Position.DistanceTo(craft.Position) < 20_000) return false;
+        return true;
     }
 
     private Vector2D InterpolatedPosition(CraftState craft)

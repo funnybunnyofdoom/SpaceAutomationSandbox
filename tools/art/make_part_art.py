@@ -649,6 +649,17 @@ def fusion_reactor(a):
     return b, d
 
 
+def gas_scoop(a):
+    """A gas scoop (#191): a wide funnel facing forward, with a tank behind it."""
+    b, d = panel(), Img()
+    for y in range(2, 8):
+        half = 7 - (y - 2)
+        d.hline(8 - half, 7 + half, y, a if y > 2 else shade(a, 1.4))
+        d.set(8 - half, y, OUT); d.set(7 + half, y, OUT)
+    d.rect(5, 8, 10, 13, SHADOW); d.outline(5, 8, 10, 13, OUT); d.rect(7, 9, 8, 12, shade(a, 0.7))
+    return b, d
+
+
 def precursor_heart(a):
     """The precursors' generator (#198): a bright core in a ring, with their mark, a star with a ring round it."""
     b, d = panel(), Img()
@@ -691,7 +702,7 @@ DRAW = {
     "rocket": rocket, "ion_drive": ion_drive,
     "solar_array": solar_array, "heat_collector": heat_collector, "methane_generator": methane_generator,
     "methalox_rocket": methalox_rocket, "nuclear_rocket": nuclear_rocket, "isotope_separator": isotope_separator,
-    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart,
+    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart, "gas_scoop": gas_scoop,
 }
 
 

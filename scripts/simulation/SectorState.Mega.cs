@@ -79,12 +79,14 @@ public sealed partial class SectorState
         if (kind.Tech.Length > 0 && !IsTechUnlocked(kind.Tech)) return $"Research {(Tech.TryGet(kind.Tech, out var t) ? t.Name : kind.Tech)} first.";
         var fits = kind.Place switch
         {
-            MegaPlace.Star => body.Kind == BodyKind.Star,
+            MegaPlace.Star => body.Kind == BodyKind.Star && !IsBlackHole(body),
+            MegaPlace.BlackHole => IsBlackHole(body), // #191
+            MegaPlace.Wormhole => IsWormholeMouth(body), // #192
             MegaPlace.RockyPlanet => body.Kind is BodyKind.Planet or BodyKind.Moon && body.BulkMaterialId == CelestialBodyState.RockMaterial,
             MegaPlace.World => body.Kind is BodyKind.Planet or BodyKind.Moon or BodyKind.Asteroid && body.Id.Value < PointBodyIdBase, // #132
             _ => body.Kind is BodyKind.Planet or BodyKind.GasGiant or BodyKind.Moon,
         };
-        if (!fits) return kind.Place switch { MegaPlace.Star => "It goes round a star.", MegaPlace.RockyPlanet => "It stands on a rocky planet or moon.", MegaPlace.World => "It goes round a rocky or icy world: a planet, moon or rock.", _ => "It goes round a planet or moon." };
+        if (!fits) return kind.Place switch { MegaPlace.Star => "It goes round a star that shines.", MegaPlace.BlackHole => "It goes round a black hole.", MegaPlace.Wormhole => "It goes round a wormhole's mouth.", MegaPlace.RockyPlanet => "It stands on a rocky planet or moon.", MegaPlace.World => "It goes round a rocky or icy world: a planet, moon or rock.", _ => "It goes round a planet or moon." };
         if (_megas.Any(m => m.KindId == kind.Id && m.BodyId == body.Id)) return $"{body.Name} already has one.";
         return null;
     }

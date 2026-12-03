@@ -285,6 +285,8 @@ public sealed partial class SectorState
         StepPoints(); // points of interest (#122)
         StepTrail(); // the precursor trail (#198)
         StepSignals(); // #187
+        StepStrangeStars(); // #191
+        StepWormholes(); // #192
         StepCrew(); // #176
 
         // Shipyards advance after movement, so a finished craft is placed against the yard's new position.

@@ -24,6 +24,7 @@ public partial class Main
     private Color _skyTint = new(0.25f, 0.35f, 0.6f), _skyTint2 = new(0.45f, 0.25f, 0.55f);
     private float _skySeed = -1;
     private BodyId _skyStar = BodyId.None;
+    private float _skyStrength = 1;
 
     private void SetUpNebula()
     {
@@ -53,6 +54,9 @@ public partial class Main
         _nebulaMaterial.SetShaderParameter("tint", new Vector3(_skyTint.R, _skyTint.G, _skyTint.B));
         _nebulaMaterial.SetShaderParameter("tint2", new Vector3(_skyTint2.R, _skyTint2.G, _skyTint2.B));
         _nebulaMaterial.SetShaderParameter("seed", System.Math.Max(0, _skySeed));
+        var strength = SkyStar() is { Nebula: true } ? 2.6f : 1f; // in a nebula, the sky is thick with it (#191)
+        _skyStrength += (strength - _skyStrength) * (float)System.Math.Min(1, delta * 1.5);
+        _nebulaMaterial.SetShaderParameter("strength", _skyStrength);
         _nebulaMaterial.SetShaderParameter("offset_far", Wrapped(FarParallax, FarPeriod));
         _nebulaMaterial.SetShaderParameter("offset_mid", Wrapped(MidParallax, MidPeriod));
         _nebula.QueueRedraw();
@@ -82,7 +86,7 @@ public partial class Main
     /// <summary>A sky by the star's type, varied a little by the star, so two of a kind still differ.</summary>
     private static (Color, Color) SkyTints(CelestialBodyState star)
     {
-        var (hue, sat) = star.StarClass switch { StarClass.Red => (0.97f, 0.7f), StarClass.Blue => (0.6f, 0.65f), _ => (0.1f, 0.6f) };
+        var (hue, sat) = star.StarClass switch { StarClass.Red => (0.97f, 0.7f), StarClass.Blue => (0.6f, 0.65f), StarClass.BlackHole => (0.78f, 0.6f), StarClass.Pulsar => (0.52f, 0.6f), _ => (0.1f, 0.6f) };
         hue += (BodyVariation(star.Id, 9) - 0.5f) * 0.14f;
         var second = hue + (BodyVariation(star.Id, 10) < 0.5f ? 0.11f : -0.11f);
         return (Color.FromHsv(hue - Mathf.Floor(hue), sat, 0.62f), Color.FromHsv(second - Mathf.Floor(second), sat * 0.85f, 0.55f));
