@@ -666,6 +666,17 @@ def light_sail(a):
     return b, d
 
 
+def generation_drive(a):
+    """A generation drive (#195): a long, slow engine; a ring of lit windows for the people aboard, a wide dim nozzle."""
+    b, d = panel(), Img()
+    d.rect(4, 1, 11, 10, shade(a, 0.5)); d.outline(4, 1, 11, 10, OUT)  # the hull
+    for y in (3, 6): d.hline(5, 10, y, DARK)
+    for x in (6, 9): d.set(x, 2, (255, 236, 160, 255)); d.set(x, 5, (255, 236, 160, 255)); d.set(x, 8, (255, 236, 160, 255))  # windows
+    d.rect(3, 11, 12, 14, DARK); d.outline(3, 11, 12, 14, OUT)  # the nozzle
+    d.hline(4, 11, 14, shade(a, 1.4))  # a faint glow
+    return b, d
+
+
 def tractor_beam(a):
     """A tractor beam (#193): an emitter dish with a glowing focus and three prongs."""
     b, d = panel(), Img()
@@ -779,7 +790,7 @@ DRAW = {
     "rocket": rocket, "ion_drive": ion_drive,
     "solar_array": solar_array, "heat_collector": heat_collector, "methane_generator": methane_generator,
     "methalox_rocket": methalox_rocket, "nuclear_rocket": nuclear_rocket, "isotope_separator": isotope_separator,
-    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart, "gas_scoop": gas_scoop, "tractor_beam": tractor_beam, "cloak": cloak, "sail_laser": sail_laser, "light_sail": light_sail,
+    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart, "gas_scoop": gas_scoop, "tractor_beam": tractor_beam, "cloak": cloak, "sail_laser": sail_laser, "light_sail": light_sail, "generation_drive": generation_drive,
 }
 
 

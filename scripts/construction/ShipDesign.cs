@@ -154,6 +154,7 @@ public sealed record ShipStats(
     double CloakPowerKW = 0,
     int SailLaserCount = 0,
     int LightSailCount = 0,
+    int GenerationDriveCount = 0,
     int ColonyHubCount = 0,
     double HeatKPerHour = 0,
     double AirAtmPerHour = 0,
@@ -474,7 +475,7 @@ public sealed class ShipDesign
         double survey = 0; // #172: the best working sensor's reach
         double scoop = 0; // #191: gas scoops
         double tractor = 0, tractorKg = 0, tractorPower = 0, cloak = 0, cloakPower = 0; // #193: the best working of each
-        int sailLasers = 0, sails = 0; // #201
+        int sailLasers = 0, sails = 0, generationDrives = 0; // #201, #195
         int hubs = 0; double heat = 0, airMade = 0, seed = 0, terraformPower = 0; // #190
         double teleport = 0, teleportCost = 0; // #174: the furthest-reaching working teleporter, and its cost
         double antimatter = 0, containmentPower = 0, quantum = 0, nano = 0, nanoPower = 0;
@@ -552,6 +553,7 @@ public sealed class ShipDesign
             heat += part.HeatKPerHour * h; airMade += part.AirAtmPerHour * h; seed += part.SeedPerHour * h; // #190
             if (part.HeatKPerHour + part.AirAtmPerHour + part.SeedPerHour > 0) terraformPower += part.PowerUseKW;
             if (h > 0 && part.IsLightSail) sails++;
+            if (h > 0 && part.IsGenerationDrive) generationDrives++;
             if (h > 0 && part.CloakRevealM > 0 && (cloak == 0 || part.CloakRevealM < cloak)) (cloak, cloakPower) = (part.CloakRevealM, part.PowerUseKW);
             if (h > 0 && part.TeleportRangeM > teleport) (teleport, teleportCost) = (part.TeleportRangeM, part.TeleportKJPerTonneKm);
             if (part.IsRepeller) repellers++; // #93
@@ -598,7 +600,7 @@ public sealed class ShipDesign
             converterKW.Count == 0 ? null : converterKW.Select(c => ConverterStats.From(catalog.Get(c.Key), c.Value)).ToList(),
             geothermal,
             drives.Count == 0 ? null : drives.Select(d => PropellantDrive.From(catalog.Get(d.Key.Item1), d.Key.Item2, d.Value)).ToList(),
-            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey, teleport, teleportCost, scoop, tractor, tractorKg, tractorPower, cloak, cloakPower, sailLasers, sails, hubs, heat, airMade, seed, terraformPower);
+            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey, teleport, teleportCost, scoop, tractor, tractorKg, tractorPower, cloak, cloakPower, sailLasers, sails, generationDrives, hubs, heat, airMade, seed, terraformPower);
     }
 
     private static readonly Dictionary<string, double> NoMaterials = new();

@@ -264,6 +264,7 @@ public static class SaveGameSerializer
                     YardProgressKg = c.YardProgressKg,
                     GateLinkId = c.GateLinkId.Value,
                     GateLostStarId = c.GateLostStarId.Value,
+                    GateAimStarId = c.GateAimStarId.Value,
                     GateReadyTick = c.GateReadyTick,
                     JumpRequestTick = c.JumpRequestTick,
                     JumpChargeEndTick = c.JumpChargeEndTick,
@@ -308,7 +309,7 @@ public static class SaveGameSerializer
                         ? new TransitDto
                         {
                             StartTick = leg.StartTick, ArriveTick = leg.ArriveTick, Start = Vec(leg.Start),
-                            TargetBodyId = leg.TargetBody.Value, TargetCraftId = leg.TargetCraft.Value, AngleRad = leg.AngleRad, RadiusM = leg.RadiusM, Sail = leg.Sail,
+                            TargetBodyId = leg.TargetBody.Value, TargetCraftId = leg.TargetCraft.Value, AngleRad = leg.AngleRad, RadiusM = leg.RadiusM, Sail = leg.Sail, Voyage = leg.Voyage,
                         }
                         : null,
                     DockClaimPort = c.DockClaimPort,
@@ -775,7 +776,7 @@ public static class SaveGameSerializer
                 if (c.DockClaimStationId != 0) sector.RestoreDockClaim(new CraftId(c.Id), new CraftId(c.DockClaimStationId), c.DockClaimPort);
                 if (c.Transit is { } leg)
                     sector.RestoreTransit(new CraftId(c.Id), new TransitLeg(leg.StartTick, leg.ArriveTick, ToVec(leg.Start, "transit.start"),
-                        new BodyId(leg.TargetBodyId), new CraftId(leg.TargetCraftId), leg.AngleRad, leg.RadiusM, leg.Sail));
+                        new BodyId(leg.TargetBodyId), new CraftId(leg.TargetCraftId), leg.AngleRad, leg.RadiusM, leg.Sail, leg.Voyage));
                 var restored = sector.GetCraft(new CraftId(c.Id));
                 if (c.MiningRemainderKg is < 0 or >= 1) throw new FormatException($"Craft {c.Id} has a drill remainder of {c.MiningRemainderKg} kg.");
                 restored.MiningRemainderKg = c.MiningRemainderKg;
@@ -802,6 +803,7 @@ public static class SaveGameSerializer
                 if (c.JumpChargeEndTick < 0) throw new FormatException($"Craft {c.Id} has an invalid gate charge.");
                 restored.JumpChargeEndTick = c.JumpChargeEndTick; // #157
                 if (c.GateLostStarId != 0) sector.RestoreGateLost(restored.Id, new BodyId(c.GateLostStarId));
+                if (c.GateAimStarId != 0) sector.RestoreGateAim(restored.Id, new BodyId(c.GateAimStarId)); // #195
                 if (c.YardOrder is { } yod)
                 {
                     ShipDesign? target = null;
@@ -1501,6 +1503,10 @@ public static class SaveGameSerializer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public uint GateLostStarId { get; set; }
 
+        /// <summary>Optional (#195): the known system a new gate's first jump is aimed at. No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint GateAimStarId { get; set; }
+
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long GateReadyTick { get; set; }
 
@@ -1714,6 +1720,10 @@ public static class SaveGameSerializer
         /// <summary>A light sail's trip (#201). No schema change.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Sail { get; set; }
+
+        /// <summary>A generation ship's voyage (#195). No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Voyage { get; set; }
     }
 
     private sealed class HealthDto

@@ -249,13 +249,15 @@ public sealed partial class SectorState
     /// Sends a new far gate through to the system its twin was destroyed in (#36), built from the near
     /// gate's stock like the first one. Returns why it can't, or null when the link is made again.
     /// </summary>
-    private string? RebuildFarGate(CraftState gate)
+    private string? RebuildFarGate(CraftState gate) => SendGateTo(gate, GetBody(gate.GateLostStarId), lost: true);
+
+    /// <summary>Builds a gate's twin in a known system from its stock (a destroyed far gate's #36, or a first jump aimed there #195).</summary>
+    private string? SendGateTo(CraftState gate, CelestialBodyState star, bool lost = false)
     {
-        var star = GetBody(gate.GateLostStarId);
         var bill = gate.Design.ComputeBillOfMaterials(Parts!).ToWholeKg();
         var shortfall = gate.Inventory.Shortfall(bill);
         if (shortfall.Count > 0)
-            return $"the gate in {star.Name} was destroyed: sending a new one through needs "
+            return (lost ? $"the gate in {star.Name} was destroyed: sending a new one through" : $"the first jump builds {gate.Name}'s twin in {star.Name}: it") + " needs "
                    + string.Join(", ", shortfall.Select(kv => $"{kv.Value / 1000.0:0.0} t {kv.Key}")) + " more in its stock";
         gate.Inventory.TryRemove(bill);
         var planet = _bodies.Where(b => b.Kind == BodyKind.Planet && StarOf(b.Id)?.Id == star.Id).OrderBy(b => b.Id.Value).First();
@@ -266,7 +268,8 @@ public sealed partial class SectorState
         far.GateLinkId = gate.Id;
         gate.GateLinkId = far.Id;
         gate.GateLostStarId = BodyId.None;
-        AddEvent($"{gate.Name} sent a new gate through to {star.Name}.", EventKind.Fleet, TargetRef.Of(gate));
+        gate.GateAimStarId = BodyId.None;
+        AddEvent(lost ? $"{gate.Name} sent a new gate through to {star.Name}." : $"{gate.Name} opened the way to {star.Name}.", EventKind.Fleet, TargetRef.Of(gate));
         return null;
     }
 

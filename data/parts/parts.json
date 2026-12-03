@@ -149,6 +149,7 @@
     {"id": "repair_drones_mk4", "name": "Repair drones Mk4", "massKg": 2400, "placeholderColor": "#85d6b7", "repairRateKgPerS": 25, "powerUseKW": 104, "materialsKg": {"metal": 985, "electronics": 986, "composites": 141, "superconductors": 192, "exotic_ore": 96}},
     {"id": "sail_laser", "name": "Sail laser", "massKg": 20000, "placeholderColor": "#ffb0e0", "isSailLaser": true, "materialsKg": {"metal": 10000, "electronics": 6000, "superconductors": 4000}},
     {"id": "light_sail", "name": "Light sail", "massKg": 400, "placeholderColor": "#f0e6ff", "isLightSail": true, "materialsKg": {"metal": 100, "composites": 300}},
+    {"id": "generation_drive", "name": "Generation drive", "massKg": 12000, "placeholderColor": "#9fd08a", "isGenerationDrive": true, "materialsKg": {"metal": 10000, "electronics": 2000}},
     {"id": "tractor_beam", "name": "Tractor beam", "massKg": 800, "placeholderColor": "#6ad0c0", "tractorRangeM": 200, "tractorMaxKg": 50000, "powerUseKW": 100, "materialsKg": {"metal": 400, "electronics": 300, "composites": 100}},
     {"id": "tractor_beam_mk2", "name": "Tractor beam Mk2", "massKg": 950, "placeholderColor": "#74d4c6", "tractorRangeM": 500, "tractorMaxKg": 200000, "powerUseKW": 170, "materialsKg": {"metal": 450, "electronics": 380, "composites": 120}},
     {"id": "tractor_beam_mk3", "name": "Tractor beam Mk3", "massKg": 1100, "placeholderColor": "#7ed8cc", "tractorRangeM": 1000, "tractorMaxKg": 1000000, "powerUseKW": 250, "materialsKg": {"metal": 480, "electronics": 420, "composites": 100, "superconductors": 100}},

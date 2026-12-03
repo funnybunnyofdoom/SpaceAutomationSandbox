@@ -170,5 +170,20 @@ public partial class Main
         _devViewBearing = -System.Math.PI / 2;
     }
 
+    /// <summary>Dev (<c>--demo-voyage</c>, #195 check): your ship gets a generation drive and a colony hub and sets out for a new star.</summary>
+    private void SetUpVoyageDemo(string[] args)
+    {
+        if (System.Array.IndexOf(args, "--demo-voyage") < 0 || _sector.Parts is not { } parts || _player is not { } p) return;
+        var cells = p.Design.Cells.ToList();
+        var y = cells.Max(c => c.Pos.Y) + 1;
+        cells.Add(new Construction.DesignCell(new Construction.GridPos(0, y), "generation_drive"));
+        cells.Add(new Construction.DesignCell(new Construction.GridPos(1, y), "colony_hub"));
+        var design = new Construction.ShipDesign("ark_demo", "Ark", cells);
+        var ark = new CraftState(_sector.AllocateCraftId(), "Ark", design, design.ComputeStats(parts), p.Position + new Vector2D(400, 0), 0);
+        _sector.AddCraft(ark);
+        Pilot(ark.Id);
+        ShowStatus(_sector.StartVoyage(ark.Id).Message);
+    }
+
     private void ShowPopupDeferred(List<(string, bool, Action)> items) => Godot.Callable.From(() => ShowPopup(items)).CallDeferred();
 }

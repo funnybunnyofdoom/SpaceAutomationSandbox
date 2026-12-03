@@ -89,7 +89,9 @@ public sealed partial class SectorState
         }
         craft.JumpRequestTick = Math.Max(1, Tick);
         return new(true, gate.GateLinkId.IsNone || !_craftsById.ContainsKey(gate.GateLinkId)
-            ? $"{craft.Name}: queued at {gate.Name}. Its first jump opens a new star system."
+            ? !gate.GateAimStarId.IsNone && _byId.TryGetValue(gate.GateAimStarId, out var aim)
+                ? $"{craft.Name}: queued at {gate.Name}. Its first jump builds its twin in the {aim.Name} system."
+                : $"{craft.Name}: queued at {gate.Name}. Its first jump opens a new star system."
             : $"{craft.Name}: queued at {gate.Name} for {_craftsById[gate.GateLinkId].Name}.");
     }
 
@@ -145,7 +147,9 @@ public sealed partial class SectorState
             if (gate.GateLinkId.IsNone || !_craftsById.TryGetValue(gate.GateLinkId, out var far))
             {
                 // A far gate destroyed by a raid (#36) is sent through again to the same system; otherwise a new system opens.
-                var problem = !gate.GateLostStarId.IsNone ? RebuildFarGate(gate) : OpenSystem(gate);
+                var problem = !gate.GateLostStarId.IsNone ? RebuildFarGate(gate)
+                    : !gate.GateAimStarId.IsNone && _byId.ContainsKey(gate.GateAimStarId) ? SendGateTo(gate, GetBody(gate.GateAimStarId)) // #195
+                    : OpenSystem(gate);
                 if (problem is { } reason) { next.GateStatus = $"waiting: {reason}"; continue; }
                 far = _craftsById[gate.GateLinkId];
             }
@@ -189,12 +193,7 @@ public sealed partial class SectorState
                    + string.Join(", ", shortfall.Select(kv => $"{kv.Value / 1000.0:0.0} t {kv.Key}")) + " more in its stock";
         gate.Inventory.TryRemove(bill);
 
-        var index = _stars.Count; // the home star is 0, so the next system is number _stars.Count
-        var before = ComputeMassLedger().DepositsKg;
-        var (star, planet) = SectorGenerator.GenerateSystem(this, index);
-        DiscoveredKg += ComputeMassLedger().DepositsKg - before; // new world: the ledger stays balanced
-        PlacePoints(star, index); // #122
-        MaybeMeetCivilization(star, index); // a civilization may claim it (#36)
+        var (star, planet) = OpenStarSystem();
         var far = new CraftState(AllocateCraftId(), $"{star.Name} gate", gate.Design, gate.Design.ComputeStats(Parts), GetPosition(planet.Id), 0);
         AddCraft(far);
         var radius = planet.RadiusM + far.CollisionRadiusM + 700; // low, like the home yard: the planet is in view on arrival

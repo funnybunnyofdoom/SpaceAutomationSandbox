@@ -30,7 +30,7 @@ public sealed class FactionTests
         return new ShipDesign("gate", "Gate", cells);
     }
 
-    private static CraftState DeployGate(SectorState sector, CraftState yard, int defenses = 0)
+    internal static CraftState DeployGate(SectorState sector, CraftState yard, int defenses = 0)
     {
         var design = GateDesign(defenses);
         var bill = design.ComputeBillOfMaterials(Catalog).ToWholeKg();

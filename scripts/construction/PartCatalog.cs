@@ -154,6 +154,9 @@ public sealed record PartDefinition
     /// <summary>A light sail (#201): a craft with one can be pushed by sail lasers.</summary>
     public bool IsLightSail { get; init; }
 
+    /// <summary>A generation drive (#195): slow, one-way, carries a craft to a new star (<c>SectorState.GenerationDriveKg</c> each).</summary>
+    public bool IsGenerationDrive { get; init; }
+
     /// <summary>A gas scoop (#191): kg of gas it gathers a second while flying in a nebula, into the hold as fuel (and some deuterium).</summary>
     public double ScoopKgPerS { get; init; }
 

@@ -465,6 +465,7 @@ public partial class Main : Node2D
         }
         SetUpBodyView(args); // #71-#74 check
         SetUpColonyDemo(args); // #190 check
+        SetUpVoyageDemo(args); // #195 check
         SetUpStress(args); // #39 performance check
         if (System.Array.IndexOf(args, "--goals") >= 0) { _goalsOn = true; _goalsDone.Add("survey"); } // #65 check: one goal done
         if (System.Array.IndexOf(args, "--demo-damage") >= 0 && _sector.Crafts.FirstOrDefault(c => c.IsShipyard && SectorState.IsPlayers(c)) is { } hurt) // #183 check
@@ -1277,9 +1278,14 @@ public partial class Main : Node2D
                    + (p.GateStatus is { } gateNow ? $"WARP: {gateNow}{(p.JumpRequestTick > 0 ? $" - {InputActions.Key1(InputActions.Jump)} to cancel" : "")}\n"
                        : p.IsDocked && _sector.GetCraft(p.DockedToCraftId) is { } atGate && SectorState.IsGate(atGate)
                            ? (atGate.GateLostStarId.IsNone
-                               ? $"WARP GATE {atGate.Name} - {InputActions.Key1(InputActions.Jump)} to jump\n"
+                               ? $"WARP GATE {atGate.Name} - {InputActions.Key1(InputActions.Jump)} to jump"
+                                 + (!atGate.GateLinkId.IsNone ? "" : !atGate.GateAimStarId.IsNone ? $" (first jump: to {_sector.GetBody(atGate.GateAimStarId).Name})"
+                                     : _sector.GateAimChoices(atGate).Count > 0 ? " (first jump: a new system; right-click the gate to choose a known one)" : "") + "\n"
                                : $"WARP GATE {atGate.Name}: its far gate in {_sector.GetBody(atGate.GateLostStarId).Name} was destroyed - {InputActions.Key1(InputActions.Jump)} sends a new one through (from its stock)\n")
                            : "")
+                   + (p.Transit is { Voyage: true } voyage // #195
+                       ? $"VOYAGE to {_sector.StarOf(voyage.TargetBody)?.Name}: arrives in {(voyage.ArriveTick - _sector.Tick) * FixedStepClock.TickSeconds / 60:0} min - it can't be stopped\n"
+                       : "")
                    + (_sector.Stars.Count > 1 && _sector.StarAt(p.Position) is { } here ? $"system: {here.Name}\n" : "")
                    + (!p.IsLanded && !p.IsDocked && !p.IsOnRails && !p.Cruising && _sector.GravitySource(p.Position) is { } pull
                        ? $"gravity {_sector.GravityAt(p.Position, _sector.TimeS).Length:0.00} m/s² from {pull.Name} - land under {SectorState.SafeImpactSpeedMps:0} m/s\n"

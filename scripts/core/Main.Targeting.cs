@@ -315,6 +315,20 @@ public partial class Main
                     var why = _sector.SailBlocker(me, other);
                     items.Add(($"Sail to {other.Name}{(why is null ? "" : $"   ({why.TrimEnd('.')})")}", why is null, () => { ShowStatus(_sector.StartSail(me.Id, other.Id).Message); _changedSinceSave = true; }));
                 }
+                if (SectorState.IsPlayers(other) && other.Stats.GenerationDriveCount > 0 && other.Transit is not { Voyage: true }) // #195
+                {
+                    var why = _sector.VoyageBlocker(other);
+                    items.Add(($"Set out for a new star: {SectorState.VoyageHours:0.#} h, one way, can't be stopped{(why is null ? "" : $"   ({why.TrimEnd('.')})")}", why is null,
+                        () => { ShowStatus(_sector.StartVoyage(other.Id).Message); _changedSinceSave = true; }));
+                }
+                if (SectorState.IsPlayers(other) && _sector.GateAimChoices(other) is { Count: > 0 } aims) // #195: where a new gate's first jump goes
+                {
+                    items.Add(($"First jump: a new star system{(other.GateAimStarId.IsNone ? "  (chosen)" : "")}", !other.GateAimStarId.IsNone,
+                        () => { ShowStatus(_sector.SetGateAim(other.Id, BodyId.None).Message); _changedSinceSave = true; }));
+                    foreach (var star in aims)
+                        items.Add(($"First jump: the {star.Name} system{(other.GateAimStarId == star.Id ? "  (chosen)" : "")}", other.GateAimStarId != star.Id,
+                            () => { ShowStatus(_sector.SetGateAim(other.Id, star.Id).Message); _changedSinceSave = true; }));
+                }
                 if (other.Id == me.Id && me.Stats.CloakRevealM > 0)
                     items.Add((me.Cloaked ? "Drop the cloak" : "Cloak", true, () => { ShowStatus(_sector.SetCloak(me.Id, !me.Cloaked).Message); _changedSinceSave = true; }));
             }

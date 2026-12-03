@@ -350,6 +350,9 @@ public sealed class CraftState
     /// <summary>The system whose far gate was destroyed (#36): the next jump sends a new one there. None otherwise.</summary>
     public BodyId GateLostStarId { get; internal set; }
 
+    /// <summary>For a new gate (#195): the known system its first jump builds its twin in. None: a new system. Saved.</summary>
+    public BodyId GateAimStarId { get; internal set; }
+
     /// <summary>For a warp gate: the tick it can send the next craft (0 = ready now). Saved.</summary>
     public long GateReadyTick { get; internal set; }
 
