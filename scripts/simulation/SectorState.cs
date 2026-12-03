@@ -287,6 +287,9 @@ public sealed partial class SectorState
         StepSignals(); // #187
         StepStrangeStars(); // #191
         StepWormholes(); // #192
+        StepTows(); // #193
+        StepCloaks(); // #193
+        StepUprising(); // #197
         StepCrew(); // #176
 
         // Shipyards advance after movement, so a finished craft is placed against the yard's new position.

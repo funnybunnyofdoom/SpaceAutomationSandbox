@@ -17,6 +17,10 @@ public partial class Main
     private IEnumerable<HudRow> HazardRows()
     {
         if (_player is not { } me || _sector.StarAt(me.Position) is not { } here) yield break;
+        if (_sector.MachineUnrest >= SectorState.UprisingWarnFirst) // #197
+            yield return new HudRow("danger", $"Machine unrest {_sector.MachineUnrest:0}%{(_sector.MachineExcess() > 0 ? $": {_sector.MachineExcess()} robot-run craft too many" : ", easing")}",
+                _sector.MachineUnrest >= SectorState.UprisingWarnSecond ? Severity.Bad : Severity.Warning, Tip: "At 100% some robot-run craft stop obeying. Crew some, park some, or research AI engineering.");
+        if (_sector.Rebels.Count > 0) yield return new HudRow("danger", $"{_sector.Rebels.Count} rebel craft: right-click one to settle it", Severity.Warning, Link: TargetRef.Of(_sector.Rebels[0]));
         if (here.StarClass == StarClass.Pulsar) // #191: its beam sweeps every few minutes
         {
             var wait = _sector.PulsarSweepIn(here);

@@ -19,7 +19,7 @@ public sealed record WorldOption(string Id, string Name, string Description);
 /// </summary>
 public sealed class WorldOptions
 {
-    public const string PointsOfInterest = "points_of_interest", SolarFlares = "solar_flares", MeteorShowers = "meteor_showers", Comets = "comets", Contracts = "contracts", Wormholes = "wormholes";
+    public const string PointsOfInterest = "points_of_interest", SolarFlares = "solar_flares", MeteorShowers = "meteor_showers", Comets = "comets", Contracts = "contracts", Wormholes = "wormholes", MachineUprising = "machine_uprising";
 
     /// <summary>The options there are: one is added here and looked at where it counts; the menus and saves follow.</summary>
     public static readonly IReadOnlyList<WorldOption> All = new[]
@@ -28,6 +28,7 @@ public sealed class WorldOptions
         new WorldOption(SolarFlares, "Solar flares", "A star stops solar panels and wears parts in the open for some minutes. Forecast; never fatal."),
         new WorldOption(MeteorShowers, "Meteor showers", "Rocks fly at craft near a planet, and leave ore on its moons. Forecast; never fatal."),
         new WorldOption(Comets, "Comets", "A comet of rare ices passes for some hours; now and then a rogue world drifts through instead, rich in metals and ice."),
+        new WorldOption(MachineUprising, "Machine uprising", "Very rarely, if you run many more robot-run craft than crews can keep an eye on, some stop obeying. Warned well ahead; AI engineering and the Machine rights law help. Never for robot races."),
         new WorldOption(Wormholes, "Wormholes", "Now and then a wormhole opens in a system you're in, to another (sometimes one not yet opened), for some hours. Ships that fit go through; jobs use it while it lasts."),
         new WorldOption(Contracts, "Contracts", "Civilizations you know offer work: deliveries, surveys and rescues, for goods, goodwill, research or mining rights."),
     };

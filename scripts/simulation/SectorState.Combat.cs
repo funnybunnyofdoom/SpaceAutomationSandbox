@@ -330,7 +330,7 @@ public sealed partial class SectorState
         IReadOnlyList<CraftState> candidates = IsPlayers(craft) ? _raiders : _crafts;
         foreach (var other in candidates)
         {
-            if (other.FactionId == craft.FactionId || !CanBeShot(other)) continue;
+            if (other.FactionId == craft.FactionId || !CanBeShot(other) || IsHidden(other, craft)) continue; // cloaked out of sight (#193)
             var d = other.Position.DistanceTo(muzzle);
             if (d > mount.Weapon.RangeM) continue;
             var chosen = other.Id == craft.TargetCraftId;
@@ -374,6 +374,7 @@ public sealed partial class SectorState
     {
         if (weapon.AmmoKgPerShot > 0 && craft.Inventory[weapon.AmmoMaterial!] < weapon.AmmoKgPerShot) return false;
         if (!TryUsePower(craft, weapon.EnergyKJPerShot)) return false;
+        BreakCloak(craft); // firing shows where it is (#193)
         if (weapon.AmmoKgPerShot > 0)
         {
             craft.Inventory.TryRemove(new Dictionary<string, long> { [weapon.AmmoMaterial!] = weapon.AmmoKgPerShot });

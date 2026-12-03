@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace SpaceAutomationSandbox.Simulation;
 
 /// <summary>A travel leg simulated abstractly (#17): from where it started to a point beside its target, arriving at a set tick.</summary>
-public sealed record TransitLeg(long StartTick, long ArriveTick, Vector2D Start, BodyId TargetBody, CraftId TargetCraft, double AngleRad, double RadiusM);
+public sealed record TransitLeg(long StartTick, long ArriveTick, Vector2D Start, BodyId TargetBody, CraftId TargetCraft, double AngleRad, double RadiusM, bool Sail = false);
 
 /// <summary>
 /// Cheaper simulation for craft far from the player (#17). The piloted craft is the observer; within
@@ -192,10 +192,10 @@ public sealed partial class SectorState
     {
         var leg = craft.Transit!;
         var (goal, goalVelocity) = TransitGoal(leg, TimeS);
-        if (FarFromObserver(goal) && TryQuantumInTransit(craft, goal, goalVelocity)) return; // #82
+        if (!leg.Sail && FarFromObserver(goal) && TryQuantumInTransit(craft, goal, goalVelocity)) return; // #82
         craft.PreviousPosition = craft.Position;
         craft.PreviousHeadingRad = craft.HeadingRad;
-        if (Tick >= leg.ArriveTick || !FarFromObserver(craft.Position))
+        if (Tick >= leg.ArriveTick || !leg.Sail && !FarFromObserver(craft.Position)) // a sail's trip runs its course, watched or not (#201)
         {
             if (Tick >= leg.ArriveTick) craft.Position = goal;
             craft.Velocity = goalVelocity; // matched to the target: the job (or the player watching) carries on from here

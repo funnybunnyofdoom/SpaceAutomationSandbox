@@ -169,6 +169,7 @@ public sealed partial class SectorState
         ship.Position = ship.PreviousPosition = BerthPosition(station, port, ship.CollisionRadiusM, station.Position);
         ship.Velocity = station.Velocity;
         ship.HeadingRad = ship.PreviousHeadingRad = DockedHeading(station, port);
+        BreakCloak(ship); // #193
         Make("dock", ship.Position + (station.Position - ship.Position) * 0.85 * (ship.CollisionRadiusM / System.Math.Max(1, ship.Position.DistanceTo(station.Position))), velocity: station.Velocity); // clamps close (#182)
     }
 

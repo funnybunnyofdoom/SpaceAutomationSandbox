@@ -301,6 +301,22 @@ public sealed partial class SectorState
             job.ServiceStatus = $"flying to {mouth.Name}";
             return true;
         }
+        if (hop is null && noRoute && SailHop(craft, target) is var (launcher, sailTo)) // #201: no gate or wormhole: a laser can push it there
+        {
+            if (craft.DockedToCraftId == launcher.Id)
+            {
+                var sailed = StartSail(craft.Id, sailTo.Id);
+                job.ServiceStatus = sailed.Done ? $"sailing to {sailTo.Name}" : $"waiting: {sailed.Message.TrimEnd('.')}";
+                craft.Controls = ShipControls.Idle;
+                return true;
+            }
+            job.ServiceStatus = FlyToDock(craft, launcher) switch
+            {
+                DockApproach.NoFreePort => $"queued for a berth at {launcher.Name}",
+                _ => $"flying to {launcher.Name} (sail to the {StarAt(target)?.Name} system)",
+            };
+            return true;
+        }
         if (hop is null)
         {
             if (!noRoute) return false;

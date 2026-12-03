@@ -22,6 +22,7 @@ public sealed partial class SectorState
             return new(false, $"{from.Name} and {to.Name} must be docked together to move cargo.");
         if (!docked && Teleport(from, to).Blocker is { } far) return new(false, far);
         if (materialId == AntimatterMaterial && AntimatterRoomKg(to) < kg) return new(false, $"{to.Name} can contain only {AntimatterRoomKg(to)} kg more antimatter.");
+        if (from.Rebel || to.Rebel) return new(false, $"{(from.Rebel ? from : to).Name} refuses."); // #197
         if (from.FactionId != to.FactionId) return new(false, $"{(IsPlayers(from) ? to : from).Name} isn't yours: trade instead.");
         if (from.Inventory[materialId] < kg)
             return new(false, $"{from.Name} has only {from.Inventory[materialId]} kg of {materialId}.");

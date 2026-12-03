@@ -527,6 +527,7 @@ public partial class Main : Node2D
     private void Pilot(CraftId id)
     {
         if (!SectorState.IsPlayers(_sector.GetCraft(id)) || _sector.GetCraft(id).IsWreck) { ShowStatus($"{_sector.GetCraft(id).Name} can't be flown."); return; } // #84
+        if (_sector.GetCraft(id).Rebel) { ShowStatus($"{_sector.GetCraft(id).Name} refuses your orders: reset it in person, let the rebels go, or fight them."); return; } // #197
         if (_player != null) _player.Controls = ShipControls.Idle;
         _player = _sector.GetCraft(id);
         _sector.PilotCraftId = id; // the craft you fly is the one that surveys
@@ -1288,6 +1289,8 @@ public partial class Main : Node2D
                        ? $"MINING {mining}: {_sector.ExtractionRateKgPerS(p, mining):0} kg/s, {_sector.GetBody(p.LandedOnBodyId).Deposit(mining) / 1000.0:0.0} t left in {_sector.GetBody(p.LandedOnBodyId).Name}\n"
                        : "")
                    + (p.IsLanded ? LandedLine(p) : "")
+                   + (_sector.CraftOrNull(p.TowingId) is { } towed ? $"TUGS: towing {towed.Name}, {towed.MassKg / 1000:N0} t - right-click it to let go\n" : "") // #193
+                   + (p.Cloaked ? (_sector.Tick < p.CloakBrokenUntilTick ? "shield: cloak down a moment (fired or docked)\n" : $"shield: CLOAKED, hidden beyond {SectorState.RevealM(p):N0} m\n") : "")
                    + (p.IsDocked
                        ? $"DOCKED at {_sector.GetCraft(p.DockedToCraftId).Name}, port {p.DockPortIndex + 1} - {InputActions.Key1(InputActions.Cargo)} cargo, {InputActions.Key1(InputActions.Dock)} or thrust to undock\n"
                        : "")
@@ -1444,9 +1447,17 @@ public partial class Main : Node2D
         {
             var at = ToPixels(InterpolatedPosition(craft));
             var radiusPx = (float)craft.CollisionRadiusM * _pixelsPerMetre;
-            if (view.Grow(radiusPx).HasPoint(at) && MapShows(craft) && !HiddenInNebula(craft)) _visibleCrafts.Add((craft, at, radiusPx));
+            if (view.Grow(radiusPx).HasPoint(at) && MapShows(craft) && !HiddenInNebula(craft) && !_sector.HiddenFromYou(craft)) _visibleCrafts.Add((craft, at, radiusPx)); // #191, #193
         }
         foreach (var (craft, _, _) in _visibleCrafts) DrawCraft(craft);
+        foreach (var (craft, at, _) in _visibleCrafts) // tractor beams (#193): a wavering line to what's held
+            if (_sector.CraftOrNull(craft.TowingId) is { } held)
+            {
+                var end = ToPixels(InterpolatedPosition(held));
+                var flicker = 0.35f + 0.15f * Mathf.Sin(Time.GetTicksMsec() / 90f);
+                DrawLine(at, end, new Color(0.45f, 1f, 0.9f, flicker), Mathf.Max(2f, 3 * _pixelsPerMetre));
+                DrawLine(at, end, new Color(0.8f, 1f, 1f, flicker + 0.2f), 1);
+            }
         DrawSwarms(renderTimeS); // #30
         FlushBatch();
         DrawCombat(); // #84

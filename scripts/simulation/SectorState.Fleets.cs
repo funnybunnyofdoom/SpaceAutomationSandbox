@@ -122,6 +122,7 @@ public sealed partial class SectorState
     /// <summary>Shells or missiles for what it carries.</summary>
     private void Arm(CraftState ship)
     {
+        if (FactionById(ship.FactionId) is { } owner && Cloaks(owner)) ship.Cloaked = true; // they come unseen (#193)
         var missiles = ship.Design.Cells.Any(c => c.PartId == "missile_launcher");
         var guns = ship.Design.Cells.Any(c => c.PartId == "autocannon");
         if (guns || !missiles) ship.Inventory.Add(ShellMaterial, RaiderShellsKg);
@@ -136,7 +137,7 @@ public sealed partial class SectorState
         var nearest = PatrolRangeM;
         foreach (var craft in _crafts)
         {
-            if (craft.FactionId == ship.FactionId || !CanBeShot(craft)) continue;
+            if (craft.FactionId == ship.FactionId || !CanBeShot(craft) || IsHidden(craft, ship)) continue;
             var d = craft.Position.DistanceTo(ship.Position);
             if (d < nearest && AreHostile(ship, craft)) { nearest = d; target = craft; }
         }

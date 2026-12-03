@@ -290,6 +290,34 @@ public partial class Main
                     Pilot(craft.Id);
                     _changedSinceSave = true;
                 }));
+            // #193: tow it with your tractor beam, or let go; cloak or uncloak the craft you fly.
+            if (_player is { } me && !target.Craft.IsNone && _sector.CraftOrNull(target.Craft) is { } other)
+            {
+                if (other.Id != me.Id && me.Stats.TractorRangeM > 0)
+                {
+                    var towing = me.TowingId == other.Id;
+                    var why = towing ? null : _sector.TowBlocker(me, other);
+                    items.Add((towing ? $"Let go of {other.Name}" : $"Tow {other.Name}{(why is null ? "" : $"   ({why.TrimEnd('.')})")}", why is null, () =>
+                    {
+                        ShowStatus((me.TowingId == other.Id ? _sector.StopTow(me.Id) : _sector.StartTow(me.Id, other.Id)).Message);
+                        _changedSinceSave = true;
+                    }));
+                }
+                if (other.Rebel && SectorState.IsPlayers(other)) // #197: settle it
+                {
+                    var why = _sector.ResetBlocker(me, other);
+                    items.Add(($"Reset {other.Name}{(why is null ? "" : $"   ({why.TrimEnd('.')})")}", why is null, () => { ShowStatus(_sector.ResetRebel(me.Id, other.Id).Message); _changedSinceSave = true; }));
+                    items.Add(("Let the rebels go", true, () => { ShowStatus(_sector.LetRebelsGo().Message); _changedSinceSave = true; }));
+                    items.Add(("Fight the rebels", true, () => { ShowStatus(_sector.FightRebels().Message); _changedSinceSave = true; }));
+                }
+                if (other.Id != me.Id && me.Stats.LightSailCount > 0 && other.Stats.SailLaserCount > 0 && SectorState.IsPlayers(other)) // #201
+                {
+                    var why = _sector.SailBlocker(me, other);
+                    items.Add(($"Sail to {other.Name}{(why is null ? "" : $"   ({why.TrimEnd('.')})")}", why is null, () => { ShowStatus(_sector.StartSail(me.Id, other.Id).Message); _changedSinceSave = true; }));
+                }
+                if (other.Id == me.Id && me.Stats.CloakRevealM > 0)
+                    items.Add((me.Cloaked ? "Drop the cloak" : "Cloak", true, () => { ShowStatus(_sector.SetCloak(me.Id, !me.Cloaked).Message); _changedSinceSave = true; }));
+            }
         }
         if (!CurrentTarget.IsNone) items.Add(("Clear target", true, ClearTarget));
         if (items.Count > 0) ShowPopup(items);

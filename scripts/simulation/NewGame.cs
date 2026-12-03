@@ -105,7 +105,9 @@ public static class NewGame
         sector.Race = race;
         if (options is not null) sector.Options = options.Copy(); // #119
         sector.PlacePoints(sector.Stars[0], 0);
-        if (race.Tech.Count > 0) sector.RestoreResearch(0, race.Tech, allUnlocked: false);
+        var known = race.Tech.ToList();
+        if (race.Crew == 0) known.AddRange(Enumerable.Range(1, 5).Select(i => $"ai_engineering_{i}").Where(id => catalog.Research.TryGet(id, out _) && !known.Contains(id))); // robot races know their own minds (#197)
+        if (known.Count > 0) sector.RestoreResearch(0, known, allUnlocked: false);
         var primary = SectorGenerator.HomePlanet(sector);
 
         var player = new CraftState(sector.AllocateCraftId(), race.ShipName, starterShip, starterShip.ComputeStats(catalog),

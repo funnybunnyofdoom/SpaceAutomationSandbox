@@ -133,6 +133,19 @@ public sealed record PartDefinition
     /// <summary>A sensor's reach (#172): a craft with it aboard surveys bodies this far from their surface. The best aboard counts.</summary>
     public double SurveyRangeM { get; init; }
 
+    /// <summary>A tractor beam (#193): holds a craft within this reach, up to this mass, using its power while it holds. The best aboard counts.</summary>
+    public double TractorRangeM { get; init; }
+    public double TractorMaxKg { get; init; }
+
+    /// <summary>A cloaking device (#193): cloaked, the craft is hidden from beyond this distance, using its power. The best aboard counts.</summary>
+    public double CloakRevealM { get; init; }
+
+    /// <summary>A sail laser (#201): pushes light-sail craft from its station to another sail laser's, here or in another system.</summary>
+    public bool IsSailLaser { get; init; }
+
+    /// <summary>A light sail (#201): a craft with one can be pushed by sail lasers.</summary>
+    public bool IsLightSail { get; init; }
+
     /// <summary>A gas scoop (#191): kg of gas it gathers a second while flying in a nebula, into the hold as fuel (and some deuterium).</summary>
     public double ScoopKgPerS { get; init; }
 

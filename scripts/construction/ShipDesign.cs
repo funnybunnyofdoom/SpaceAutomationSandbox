@@ -146,7 +146,14 @@ public sealed record ShipStats(
     double SurveyRangeM = 0,
     double TeleportRangeM = 0,
     double TeleportKJPerTonneKm = 0,
-    double ScoopKgPerS = 0)
+    double ScoopKgPerS = 0,
+    double TractorRangeM = 0,
+    double TractorMaxKg = 0,
+    double TractorPowerKW = 0,
+    double CloakRevealM = 0,
+    double CloakPowerKW = 0,
+    int SailLaserCount = 0,
+    int LightSailCount = 0)
 {
     /// <summary>Weapons, in cell order (#85); empty if none.</summary>
     public IReadOnlyList<WeaponMount> WeaponList => Weapons ?? Array.Empty<WeaponMount>();
@@ -461,6 +468,8 @@ public sealed class ShipDesign
         var locks = 0;
         double survey = 0; // #172: the best working sensor's reach
         double scoop = 0; // #191: gas scoops
+        double tractor = 0, tractorKg = 0, tractorPower = 0, cloak = 0, cloakPower = 0; // #193: the best working of each
+        int sailLasers = 0, sails = 0; // #201
         double teleport = 0, teleportCost = 0; // #174: the furthest-reaching working teleporter, and its cost
         double antimatter = 0, containmentPower = 0, quantum = 0, nano = 0, nanoPower = 0;
         var generatorKW = new SortedDictionary<string, double>(StringComparer.Ordinal);
@@ -531,6 +540,10 @@ public sealed class ShipDesign
             if (part.IsGateLock) locks++; // #95
             if (h > 0) survey = Math.Max(survey, part.SurveyRangeM); // #172
             scoop += part.ScoopKgPerS * h; // #191
+            if (h > 0 && part.TractorRangeM > tractor) (tractor, tractorKg, tractorPower) = (part.TractorRangeM, part.TractorMaxKg, part.PowerUseKW); // #193
+            if (h > 0 && part.IsSailLaser) sailLasers++;
+            if (h > 0 && part.IsLightSail) sails++;
+            if (h > 0 && part.CloakRevealM > 0 && (cloak == 0 || part.CloakRevealM < cloak)) (cloak, cloakPower) = (part.CloakRevealM, part.PowerUseKW);
             if (h > 0 && part.TeleportRangeM > teleport) (teleport, teleportCost) = (part.TeleportRangeM, part.TeleportKJPerTonneKm);
             if (part.IsRepeller) repellers++; // #93
             ranch += part.RanchRateKgPerS * h;
@@ -576,7 +589,7 @@ public sealed class ShipDesign
             converterKW.Count == 0 ? null : converterKW.Select(c => ConverterStats.From(catalog.Get(c.Key), c.Value)).ToList(),
             geothermal,
             drives.Count == 0 ? null : drives.Select(d => PropellantDrive.From(catalog.Get(d.Key.Item1), d.Key.Item2, d.Value)).ToList(),
-            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey, teleport, teleportCost, scoop);
+            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey, teleport, teleportCost, scoop, tractor, tractorKg, tractorPower, cloak, cloakPower, sailLasers, sails);
     }
 
     private static readonly Dictionary<string, double> NoMaterials = new();

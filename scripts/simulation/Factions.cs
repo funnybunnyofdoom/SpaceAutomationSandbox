@@ -15,6 +15,7 @@ public static class Laws
     public const string OrganicCrews = "organic_crews";
     public const string ArmedGates = "armed_gates";
     public const string ProtectLife = "protect_life";
+    public const string MachineRights = "machine_rights";
 
     public static readonly IReadOnlyList<LawDefinition> All = new LawDefinition[]
     {
@@ -23,6 +24,7 @@ public static class Laws
         new(OrganicCrews, "Organic crews only", "Robot bays don't count as crew."),
         new(ArmedGates, "Armed gates", "Gate defense batteries fire at raiders near their gate."),
         new(ProtectLife, "Protect native life", "No mining or harvesting on sites where native plants grow."),
+        new(MachineRights, "Machine rights", "Your machines are treated as more than tools: unrest among them grows half as fast."),
     };
 
     public static LawDefinition Get(string id) => All.First(l => l.Id == id);

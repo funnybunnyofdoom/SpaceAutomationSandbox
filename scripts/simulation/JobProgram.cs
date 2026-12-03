@@ -9,7 +9,7 @@ using SpaceAutomationSandbox.Construction;
 namespace SpaceAutomationSandbox.Simulation;
 
 /// <summary>What a step of a program does (#120).</summary>
-public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, Repair, Message, If, Eject, Signal }
+public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, Repair, Message, If, Eject, Signal, Tow }
 
 /// <summary>What a step does when it can't be done for long enough.</summary>
 public enum StepFallback { KeepTrying, NextStep, FirstStep, StopJob }

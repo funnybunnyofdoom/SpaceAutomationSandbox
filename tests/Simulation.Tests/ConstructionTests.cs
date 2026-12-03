@@ -51,13 +51,13 @@ public class ConstructionTests
         {
             "anchor_clamp", "animal_pen", "antimatter_drive", "antimatter_factory", "antimatter_reactor", "cockpit", "containment", "docking_port", "electrolyser",
             "foundation", "fuel_cell", "fuel_generator", "fusion_reactor", "gas_scoop", "gate_defense", "gate_lock", "geothermal_tap", "harvester", "heat_collector", "hull", "ion_drive",
-            "isotope_separator", "mass_driver", "methalox_rocket", "methane_generator", "missile_launcher", "nanite_bay", "nano_assembler", "nuclear_rocket", "paint_bay", "point_defense", "precursor_heart",
-            "quantum_drive", "ranch", "reactor", "repeller", "rocket", "slag_ejector", "solar_array", "warp_gate",
+            "isotope_separator", "light_sail", "mass_driver", "methalox_rocket", "methane_generator", "missile_launcher", "nanite_bay", "nano_assembler", "nuclear_rocket", "paint_bay", "point_defense", "precursor_heart",
+            "quantum_drive", "ranch", "reactor", "repeller", "rocket", "sail_laser", "slag_ejector", "solar_array", "warp_gate",
         };
         var tiered = new[]
         {
             "thruster", "drill", "solar_panel", "battery", "cargo", "storage_silo", "refinery", "fabricator", "habitat", "robot_bay", "farm", "research_lab", "salvage_arm", "sensor", "teleporter",
-            "repair_drones", "armour_plate", "shield_generator", "autocannon", "laser",
+            "repair_drones", "armour_plate", "shield_generator", "autocannon", "laser", "tractor_beam", "cloak",
         };
         var expected = singles.Concat(tiered.SelectMany(b => new[] { b, b + "_mk2", b + "_mk3", b + "_mk4" })).ToHashSet();
         Assert.Equal(expected.OrderBy(x => x), ids.OrderBy(x => x));
@@ -70,7 +70,7 @@ public class ConstructionTests
         var catalog = TestData.Catalog();
         double Main(PartDefinition p) => new[] { p.ThrustN, p.MiningRateKgPerS, p.PowerGenerationKW, p.EnergyCapacityKJ, p.CargoCapacityKg, p.RefiningRateKgPerS, p.FabricationRateKgPerS,
             p.CrewCapacity, p.RobotCount, p.FoodRateKgPerS, p.ResearchRatePerS, p.SalvageRateKgPerS, p.RepairRateKgPerS, p.ShieldCapacity, p.Weapon?.DamagePerShot ?? 0,
-            p.IsArmour ? p.Toughness : 0, p.SurveyRangeM, p.TeleportRangeM }.Max();
+            p.IsArmour ? p.Toughness : 0, p.SurveyRangeM, p.TeleportRangeM, p.TractorRangeM, p.CloakRevealM > 0 ? 1e6 / p.CloakRevealM : 0 }.Max();
         foreach (var base_ in catalog.Parts.Where(p => catalog.TryGet(p.Id + "_mk2", out _)).ToList())
         {
             var chain = new[] { base_.Id, base_.Id + "_mk2", base_.Id + "_mk3", base_.Id + "_mk4" }.Select(id => catalog.Get(id)).ToList();

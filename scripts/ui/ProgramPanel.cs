@@ -21,6 +21,7 @@ public partial class ProgramPanel : PanelContainer
         (StepKind.FlyTo, "Fly to", "speed"), (StepKind.Dock, "Dock", "docked"), (StepKind.Load, "Load", "cargo"), (StepKind.Unload, "Unload", "freight"), (StepKind.Mine, "Mine", "mining"), (StepKind.Wait, "Wait", "clock"),
         (StepKind.Recharge, "Recharge", "battery"), (StepKind.Refuel, "Refuel", "mat_fuel"), (StepKind.Repair, "Repair", "hull"), (StepKind.Message, "Message", "message"), (StepKind.If, "If ... otherwise", "job"), (StepKind.Eject, "Eject cargo", "kit"),
         (StepKind.Signal, "Signal", "signal"), // #187
+        (StepKind.Tow, "Tow", "salvage"), // #193
     };
 
     private static readonly (TestKind Kind, string Name)[] Tests =
@@ -528,6 +529,27 @@ public partial class ProgramPanel : PanelContainer
                 Number(grid, "Until aboard, t (0: as much as fits)", step.Tonnes, 0, 100_000, 0.5, v => Set(Step! with { Tonnes = v }));
                 break;
             case StepKind.Repair: Place(grid, step, nearestYard: true); break;
+            case StepKind.Tow: // #193
+            {
+                var what = Choice(grid, "Craft");
+                var ids = new List<uint> { 0 };
+                what.AddItem("(choose)");
+                foreach (var c in _sector().Crafts.Where(c => c.Stats.CellCount <= 400).OrderBy(c => !SectorState.IsPlayers(c)).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    what.AddItem(c.Name + (c.IsWreck ? " (wreck)" : ""));
+                    ids.Add(c.Id.Value);
+                    if (c.Id.Value == step.StationId) what.Select(what.ItemCount - 1);
+                }
+                what.ItemSelected += i => Set(Step! with { StationId = ids[(int)i] });
+                grid.AddChild(new Label { Text = "It" });
+                var hold = new OptionButton { FocusMode = FocusModeEnum.None };
+                hold.AddItem("takes it in tow");
+                hold.AddItem("lets go");
+                hold.Select(step.Off ? 1 : 0);
+                hold.ItemSelected += i => Set(Step! with { Off = i == 1 });
+                grid.AddChild(hold);
+                break;
+            }
             case StepKind.Signal: // #187
             {
                 grid.AddChild(new Label { Text = "Signal" });

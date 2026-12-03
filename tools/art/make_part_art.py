@@ -649,6 +649,44 @@ def fusion_reactor(a):
     return b, d
 
 
+def sail_laser(a):
+    """A sail laser (#201): a big lens in a cradle, pointing up."""
+    b, d = panel(), Img()
+    d.rect(4, 9, 11, 13, SHADOW); d.outline(4, 9, 11, 13, OUT)
+    d.disc(8, 6, 4.2, shade(a, 0.6)); d.disc(8, 6, 3, a); d.disc(7, 5, 1.2, (255, 255, 255, 255))
+    return b, d
+
+
+def light_sail(a):
+    """A light sail (#201): a thin bright sheet on a cross of spars."""
+    b, d = panel(), Img()
+    d.rect(2, 2, 13, 13, shade(a, 0.9))
+    for i in range(2, 14): d.set(i, i, shade(a, 0.6)); d.set(15 - i, i, shade(a, 0.6))
+    d.outline(2, 2, 13, 13, shade(a, 1.3))
+    return b, d
+
+
+def tractor_beam(a):
+    """A tractor beam (#193): an emitter dish with a glowing focus and three prongs."""
+    b, d = panel(), Img()
+    d.disc(8, 9, 4.5, SHADOW); d.ring(8, 9, 3.6, 4.6, a)
+    d.disc(8, 9, 1.6, shade(a, 1.5))
+    for x, y in ((8, 2), (3, 5), (13, 5)): d.set(x, y, shade(a, 1.3))
+    d.vline(8, 3, 6, a)
+    return b, d
+
+
+def cloak(a):
+    """A cloaking device (#193): a dark core with a shimmering ring broken in places."""
+    b, d = panel(), Img()
+    d.disc(8, 8, 3, (30, 30, 50, 255))
+    for i in range(16):
+        ang = i / 16 * 6.283
+        if i % 3: d.set(round(8 + 5.5 * math.cos(ang)), round(8 + 5.5 * math.sin(ang)), shade(a, 1.5))
+    d.set(7, 7, shade(a, 1.6))
+    return b, d
+
+
 def gas_scoop(a):
     """A gas scoop (#191): a wide funnel facing forward, with a tank behind it."""
     b, d = panel(), Img()
@@ -702,7 +740,7 @@ DRAW = {
     "rocket": rocket, "ion_drive": ion_drive,
     "solar_array": solar_array, "heat_collector": heat_collector, "methane_generator": methane_generator,
     "methalox_rocket": methalox_rocket, "nuclear_rocket": nuclear_rocket, "isotope_separator": isotope_separator,
-    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart, "gas_scoop": gas_scoop,
+    "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart, "gas_scoop": gas_scoop, "tractor_beam": tractor_beam, "cloak": cloak, "sail_laser": sail_laser, "light_sail": light_sail,
 }
 
 

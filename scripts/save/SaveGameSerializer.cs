@@ -109,6 +109,7 @@ public static class SaveGameSerializer
                 Stats = StatsToDto(sector.Stats),
                 Wormholes = sector.Wormholes.Count > 0 ? sector.Wormholes.Select(w => new WormholeDto { Id = w.Id, MouthA = w.MouthA.Value, MouthB = w.MouthB.Value, OpenTick = w.OpenTick, CloseTick = w.CloseTick, Warned = w.Warned, Anchored = w.Anchored }).ToList() : null,
                 WormholeNextTick = sector.WormholeNextTick,
+                MachineUnrest = sector.MachineUnrest,
                 NextWormholeId = sector.NextWormholeId > 1 ? sector.NextWormholeId : 0,
                 ChatterTicks = sector.LastChatterTicks.Count > 0 ? new SortedDictionary<int, long>(sector.LastChatterTicks.ToDictionary(c => c.Key, c => c.Value)) : null,
                 ChatterWarned = sector.ChatterWarned.Count > 0 ? sector.ChatterWarned.OrderBy(i => i).ToList() : null,
@@ -275,6 +276,8 @@ public static class SaveGameSerializer
                     QuantumChargeKJ = c.QuantumChargeKJ,
                     QuantumRequested = c.QuantumRequested,
                     QuantumReadyTick = c.QuantumReadyTick,
+                    TowingId = c.TowingId.Value, Cloaked = c.Cloaked, CloakBrokenUntilTick = c.CloakBrokenUntilTick, // #193
+                    Rebel = c.Rebel,
                     PenAnimal = c.PenAnimal.Length > 0 ? c.PenAnimal : null,
                     PenTemper = c.PenTemper,
                     Culling = c.Culling,
@@ -297,7 +300,7 @@ public static class SaveGameSerializer
                         ? new TransitDto
                         {
                             StartTick = leg.StartTick, ArriveTick = leg.ArriveTick, Start = Vec(leg.Start),
-                            TargetBodyId = leg.TargetBody.Value, TargetCraftId = leg.TargetCraft.Value, AngleRad = leg.AngleRad, RadiusM = leg.RadiusM,
+                            TargetBodyId = leg.TargetBody.Value, TargetCraftId = leg.TargetCraft.Value, AngleRad = leg.AngleRad, RadiusM = leg.RadiusM, Sail = leg.Sail,
                         }
                         : null,
                     DockClaimPort = c.DockClaimPort,
@@ -511,6 +514,8 @@ public static class SaveGameSerializer
                 craft.QuantumChargeKJ = c.QuantumChargeKJ;
                 craft.QuantumRequested = c.QuantumRequested;
                 craft.QuantumReadyTick = c.QuantumReadyTick;
+                (craft.TowingId, craft.Cloaked, craft.CloakBrokenUntilTick) = (new CraftId(c.TowingId), c.Cloaked, c.CloakBrokenUntilTick); // #193
+                craft.Rebel = c.Rebel; // #197
                 craft.PenAnimal = c.PenAnimal ?? "";
                 craft.PenTemper = c.PenTemper;
                 craft.Culling = c.Culling;
@@ -711,6 +716,8 @@ public static class SaveGameSerializer
                 sector.RestoreWormhole(new Wormhole { Id = w.Id, MouthA = new BodyId(w.MouthA), MouthB = new BodyId(w.MouthB), OpenTick = w.OpenTick, CloseTick = w.CloseTick, Warned = w.Warned, Anchored = w.Anchored });
             }
             sector.WormholeNextTick = dto.WormholeNextTick;
+            if (dto.MachineUnrest is < 0 or > 100) throw new FormatException("Machine unrest is out of range.");
+            sector.MachineUnrest = dto.MachineUnrest; // #197
             sector.RestoreNextWormholeId(dto.NextWormholeId);
             sector.RestoreChatter(dto.ChatterTicks ?? new SortedDictionary<int, long>(), dto.ChatterWarned ?? new List<int>()); // #177
             foreach (var p in dto.People ?? new List<PersonDto>()) // #176
@@ -751,7 +758,7 @@ public static class SaveGameSerializer
                 if (c.DockClaimStationId != 0) sector.RestoreDockClaim(new CraftId(c.Id), new CraftId(c.DockClaimStationId), c.DockClaimPort);
                 if (c.Transit is { } leg)
                     sector.RestoreTransit(new CraftId(c.Id), new TransitLeg(leg.StartTick, leg.ArriveTick, ToVec(leg.Start, "transit.start"),
-                        new BodyId(leg.TargetBodyId), new CraftId(leg.TargetCraftId), leg.AngleRad, leg.RadiusM));
+                        new BodyId(leg.TargetBodyId), new CraftId(leg.TargetCraftId), leg.AngleRad, leg.RadiusM, leg.Sail));
                 var restored = sector.GetCraft(new CraftId(c.Id));
                 if (c.MiningRemainderKg is < 0 or >= 1) throw new FormatException($"Craft {c.Id} has a drill remainder of {c.MiningRemainderKg} kg.");
                 restored.MiningRemainderKg = c.MiningRemainderKg;
@@ -1082,6 +1089,10 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long WormholeNextTick { get; set; }
+
+        /// <summary>#197; no schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double MachineUnrest { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int NextWormholeId { get; set; }
@@ -1512,6 +1523,20 @@ public static class SaveGameSerializer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long QuantumReadyTick { get; set; }
 
+        /// <summary>#193; no schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint TowingId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Cloaked { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long CloakBrokenUntilTick { get; set; }
+
+        /// <summary>#197; no schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Rebel { get; set; }
+
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public string? PenAnimal { get; set; }
 
@@ -1631,6 +1656,10 @@ public static class SaveGameSerializer
         public uint TargetCraftId { get; set; }
         public double AngleRad { get; set; }
         public double RadiusM { get; set; }
+
+        /// <summary>A light sail's trip (#201). No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Sail { get; set; }
     }
 
     private sealed class HealthDto

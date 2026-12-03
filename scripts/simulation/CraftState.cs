@@ -293,6 +293,16 @@ public sealed class CraftState
     public bool QuantumRequested { get; internal set; }
     public long QuantumReadyTick { get; internal set; }
 
+    /// <summary>It has stopped obeying (#197): no jobs, no orders, until it's reset, let go or fought. Saved.</summary>
+    public bool Rebel { get; internal set; }
+
+    /// <summary>The craft in its tractor beam (#193), or none. Saved.</summary>
+    public CraftId TowingId { get; internal set; } = CraftId.None;
+
+    /// <summary>Cloaked (#193), and until when a shot or docking keeps it seen. Saved.</summary>
+    public bool Cloaked { get; internal set; }
+    public long CloakBrokenUntilTick { get; internal set; }
+
     // --- Animals (#93) ---
 
     /// <summary>Live animals in its pens: kg, kind and temper. Saved.</summary>
