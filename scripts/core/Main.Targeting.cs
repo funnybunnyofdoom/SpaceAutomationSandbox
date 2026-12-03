@@ -315,6 +315,13 @@ public partial class Main
                     var why = _sector.SailBlocker(me, other);
                     items.Add(($"Sail to {other.Name}{(why is null ? "" : $"   ({why.TrimEnd('.')})")}", why is null, () => { ShowStatus(_sector.StartSail(me.Id, other.Id).Message); _changedSinceSave = true; }));
                 }
+                if (_sector.IsEnemy(other) && !other.IsWreck && _sector.IsDisabled(other)) // #194
+                {
+                    var why = _sector.BoardBlocker(me, other);
+                    items.Add(($"Board {other.Name}: {SectorState.BoardChance(me, other):0%} chance, {SectorState.Boarders(me)} of your crew against {SectorState.Defenders(other)}"
+                               + (why is null ? "" : $"   ({why.TrimEnd('.')})"), why is null,
+                        () => { ShowStatus(_sector.Board(me.Id, other.Id).Message); _changedSinceSave = true; }));
+                }
                 if (SectorState.IsPlayers(other) && other.Stats.GenerationDriveCount > 0 && other.Transit is not { Voyage: true }) // #195
                 {
                     var why = _sector.VoyageBlocker(other);
