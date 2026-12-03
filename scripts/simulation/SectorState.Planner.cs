@@ -56,12 +56,12 @@ public sealed partial class SectorState
             if (craft.Stats.RefiningRateKgPerS > 0)
             {
                 scope.Refineries.Add(craft);
-                scope.RefiningPerHour += craft.Stats.RefiningRateKgPerS * Tuning.RefiningRateMultiplier * Trait(craft, _refining) * 3600 * (craft.PowerShort ? 0.5 : 1);
+                scope.RefiningPerHour += craft.Stats.RefiningRateKgPerS * Tuning.RefiningRateMultiplier * Trait(craft, _refining, CrewSkill.Refining) * 3600 * (craft.PowerShort ? 0.5 : 1);
             }
             if (craft.Stats.FabricationRateKgPerS > 0 && craft.IsShipyard)
             {
                 scope.Yards.Add(craft);
-                scope.FabricationPerHour += FabricationRate(craft) * Tuning.FabricationRateMultiplier * Trait(craft, _building) * 3600;
+                scope.FabricationPerHour += FabricationRate(craft) * Tuning.FabricationRateMultiplier * Trait(craft, _building, CrewSkill.Building) * 3600;
             }
             if (craft.Flown is MiningJob { Active: true } mining && _byId.TryGetValue(mining.SourceBodyId, out var source) && _craftsById.TryGetValue(mining.DestinationId, out var to))
             {
@@ -82,7 +82,7 @@ public sealed partial class SectorState
     /// <summary>Kg an hour a miner brings: a hold's worth per round trip of drilling, flying both ways and docking.</summary>
     private double MinerPerHour(ShipStats stats, CelestialBodyState source, CraftState to, double returnFraction, CraftState? craft)
     {
-        var drill = stats.MiningRateKgPerS * Tuning.DrillRateMultiplier * (craft is null ? _mining : Trait(craft, _mining));
+        var drill = stats.MiningRateKgPerS * Tuning.DrillRateMultiplier * (craft is null ? _mining : Trait(craft, _mining, CrewSkill.Mining));
         if (drill <= 0 || stats.CargoCapacityKg <= 0) return 0;
         var load = stats.CargoCapacityKg * Math.Clamp(returnFraction, 0.05, 1);
         var distance = Math.Max(0, GetPosition(source.Id).DistanceTo(to.Position) - source.RadiusM);

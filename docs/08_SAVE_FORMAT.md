@@ -40,6 +40,11 @@ The code is `scripts/save/SaveGameSerializer.cs` and `scripts/save/SaveStore.cs`
     "researchPoints": 12.5, "unlockedTech": ["photovoltaics"], // v19, optional (#37): points to spend and techs researched
     "researchAllUnlocked": false,     // v19, optional: true for games started before research (everything open)
     "cards": { "gas_giant": 7200 }, "cardsStarted": true, // optional (#178): discovery cards found, with the tick (0: had from the start)
+    "signals": [ { "name": "low on ice", "star": 1, "sender": 2, "source": "rule" } ], // optional (#187): signals raised (sender 0: the player)
+    "signalRules": [ { "id": 1, "stationId": 2, "name": "low on ice", "test": { "kind": "CargoTonnes", "material": "ice", "below": true, "value": 20 } } ], // optional (#187)
+    "people": [ { "id": 1, "name": "Ada Okafor", "trait": "steady", "role": "captain", "craft": 2, "lastSpokeTick": 7200 } ], // optional (#176): named crew (craft 0: off duty)
+    "chatterTicks": { "1": 36000 }, "chatterWarned": [ 1 ], // optional (#177): when each civilization last spoke, and who has warned
+    "stats": [ { "bucketTicks": 200, "current": 41, "buckets": [ { "slot": 41, "made": { "iron_ore": 8000 }, "used": { "fuel": 12 } } ] } ], // optional (#186): production statistics
                                       // (further systems are ordinary bodies: their star is a Star placed on a fixed orbit around the home star)
     "tuning": { "drillRateMultiplier": 4, "refiningRateMultiplier": 1, "fabricationRateMultiplier": 1 },  // v8, debug; omitted when all 1
     "ejectedKg": { "slag": 12000 },   // v10: mass thrown out of the sector by ejectors; omitted when none

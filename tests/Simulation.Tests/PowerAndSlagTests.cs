@@ -83,9 +83,9 @@ public class PowerAndSlagTests
 
         for (var i = 0; i < 20 * TicksPerSecond; i++) sector.Step();
         Assert.Equal(yard.StoredEnergyKJ / yard.Stats.EnergyCapacityKJ, ship.StoredEnergyKJ / ship.Stats.EnergyCapacityKJ, 6);
-        // Both craft's solar went in; the yard's habitat (#11) took its share out.
-        var expected = before + 20 * (yard.Stats.PowerGenerationKW - yard.Stats.HabitatPowerKW + ship.Stats.PowerGenerationKW);
-        Assert.Equal(System.Math.Min(expected, yard.Stats.EnergyCapacityKJ + ship.Stats.EnergyCapacityKJ), yard.StoredEnergyKJ + ship.StoredEnergyKJ, 3);
+        // Both craft's solar went in; the yard's habitat (#11) took its share out (less with a frugal crew, #176).
+        var expected = before + 20 * (yard.Stats.PowerGenerationKW - yard.Stats.HabitatPowerKW * sector.MachinePowerFactorOf(yard) + ship.Stats.PowerGenerationKW);
+        Assert.Equal(System.Math.Min(expected, yard.Stats.EnergyCapacityKJ + ship.Stats.EnergyCapacityKJ), yard.StoredEnergyKJ + ship.StoredEnergyKJ, 0); // to the kJ: the captain takes up their post a few ticks in
     }
 
     [Fact]

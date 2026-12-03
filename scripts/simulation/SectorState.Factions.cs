@@ -52,6 +52,7 @@ public sealed partial class SectorState
     {
         _events.Add(new SectorEvent(Tick, text, kind, target));
         if (_events.Count > MaxEvents) _events.RemoveAt(0);
+        CrewHear(text, kind, target); // #176
     }
 
     public ActionResult SetLaw(string lawId, bool on)
@@ -134,6 +135,7 @@ public sealed partial class SectorState
         var dislikes = culture.Stances.Where(s => s.Value < 0).Select(s => Laws.Get(s.Key).Name).ToList();
         AddEvent($"Contact: the {faction.Name}, a {culture.Name} {(faction.Race is { } who ? who.Name + " " : "")}civilization, claim the {star.Name} system. "
                  + $"They favour {string.Join(" and ", likes)}" + (dislikes.Count > 0 ? $" and oppose {string.Join(" and ", dislikes)}." : "."), EventKind.Civilization, new TargetRef(CraftId.None, faction.HomeStarId));
+        Chat(faction, CivMoment.FirstContact); // #177
         return faction;
     }
 
@@ -202,8 +204,12 @@ public sealed partial class SectorState
             if (Tick < faction.TruceUntilTick) faction.Attitude = Math.Max(faction.Attitude, TruceAttitude); // peace holds for a while (#89)
             var now = faction.Disposition;
             if (_lastDisposition.TryGetValue(faction.Id, out var before) && before != now)
+            {
                 AddEvent($"The {faction.Name} are now {now.ToString().ToLowerInvariant()} towards you.", EventKind.Civilization, new TargetRef(CraftId.None, faction.HomeStarId));
+                ChatMood(faction, before, now); // #177
+            }
             _lastDisposition[faction.Id] = now;
+            ChatWarning(faction); // #177
 
             if (Tick < faction.NextEventTick) continue;
             faction.NextEventTick = Tick + (long)(FactionDecisionIntervalS * FixedStepClock.TicksPerSecond);

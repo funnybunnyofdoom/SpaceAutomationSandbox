@@ -104,7 +104,7 @@ public sealed partial class SectorState
                 else if (room > 0 && TryTransfer(craft.Id, destination.Id, material, room).Done) job.DeliveredKg += room;
                 if (craft.Inventory[material] == 0)
                 {
-                    job.CompletedCycles++;
+                    CycleDone(craft, job);
                     job.State = HaulJobState.ToPickup;
                     if (NeedsRecharge(craft)) WaitHaul(craft, job, HaulJobState.ToPickup, $"recharging at {destination.Name}", RechargeMaxS);
                 }

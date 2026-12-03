@@ -108,6 +108,7 @@ public sealed partial class SectorState
         {
             owner!.Grievance = Math.Min(100, owner.Grievance + WarpGrievance);
             AddEvent($"The {owner.Name} are outraged: you're warping {world.Name} {(StarOf(world.Id) == FactionHome(owner) ? "out of" : "into")} their system.", EventKind.Civilization, new TargetRef(CraftId.None, owner.HomeStarId));
+            Chat(owner!, CivMoment.Deed); // #177
         }
         foreach (var faction in _factions.Where(f => !owners.Contains(f))) faction.Grievance = Math.Min(100, faction.Grievance + WarpGrievanceElsewhere);
     }

@@ -41,6 +41,7 @@ public partial class Main
                 () => _sector.Megas.FirstOrDefault(m => m.Neglected) is { } neglected ? $"{neglected.Name} has stopped" : null),
             Panel("research", "Research", InputActions.Research, _researchPanel, () => _researchPanel!.Open(), badge: () =>
                 _sector.ResearchPoints > 0 && _catalog!.Research.Techs.Count(t => !_sector.IsTechUnlocked(t.Id) && _sector.ResearchBlocker(t.Id) is null) is > 0 and var n ? $"{n} can be researched" : null),
+            Panel("stats", "Statistics", InputActions.Statistics, _statisticsPanel, () => _statisticsPanel!.Open()), // #186
             Panel("power", "Power", InputActions.Power, _powerPanel, () => _powerPanel!.Open(),
                 badge: () => _sector.Crafts.Count(c => SectorState.IsPlayers(c) && !c.IsWreck && c.PowerShort && !c.LegacyFreePower) is > 0 and var n ? $"{n} without power" : null, alert: AlertKind.Power),
             Panel("laws", "Laws and civilizations", InputActions.Laws, _lawsPanel, () => _lawsPanel!.Open(),

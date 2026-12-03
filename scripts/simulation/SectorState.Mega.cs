@@ -176,6 +176,7 @@ public sealed partial class SectorState
         {
             owner.Grievance = Math.Min(100, owner.Grievance + kind.Grievance);
             AddEvent($"The {owner.Name} object to {project.Name} in their system.", EventKind.Civilization, new TargetRef(CraftId.None, owner.HomeStarId));
+            Chat(owner, CivMoment.Deed); // #177
         }
         foreach (var faction in _factions.Where(f => f != owner && f.Culture.Id == "conservationist"))
             faction.Grievance = Math.Min(100, faction.Grievance + kind.Grievance / 4);
@@ -251,6 +252,7 @@ public sealed partial class SectorState
         static bool Move(CraftState from, CraftState to, string material, long kg)
         {
             kg = Math.Min(kg, to.FreeCargoKg);
+            using var moving = Inventory.Move(); // lifted between your own stations (#186)
             if (kg <= 0 || !from.Inventory.TryRemove(new Dictionary<string, long> { [material] = kg })) return false;
             to.Inventory.Add(material, kg);
             return true;

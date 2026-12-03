@@ -20,12 +20,14 @@ public partial class ProgramPanel : PanelContainer
     {
         (StepKind.FlyTo, "Fly to", "speed"), (StepKind.Dock, "Dock", "docked"), (StepKind.Load, "Load", "cargo"), (StepKind.Unload, "Unload", "freight"), (StepKind.Mine, "Mine", "mining"), (StepKind.Wait, "Wait", "clock"),
         (StepKind.Recharge, "Recharge", "battery"), (StepKind.Refuel, "Refuel", "mat_fuel"), (StepKind.Repair, "Repair", "hull"), (StepKind.Message, "Message", "message"), (StepKind.If, "If ... otherwise", "job"), (StepKind.Eject, "Eject cargo", "kit"),
+        (StepKind.Signal, "Signal", "signal"), // #187
     };
 
     private static readonly (TestKind Kind, string Name)[] Tests =
     {
         (TestKind.CargoPercent, "hold, % full"), (TestKind.CargoTonnes, "material aboard, t"), (TestKind.PowerPercent, "battery, %"), (TestKind.FuelTonnes, "fuel aboard, t"), (TestKind.HealthPercent, "health, %"),
         (TestKind.StepMinutes, "time in this step, min"), (TestKind.StationStockTonnes, "stock at a station, t"), (TestKind.StationFreePorts, "free ports at a station"),
+        (TestKind.Signal, "a signal here"), // #187
     };
 
     private static readonly string[] Fallbacks = { "keep trying", "go to the next step", "go to the first step", "stop the job and say so" };
@@ -56,6 +58,9 @@ public partial class ProgramPanel : PanelContainer
     /// <summary>Back to the job panel.</summary>
     public event Action? JobsChosen;
 
+    /// <summary>On to the signals (#187).</summary>
+    public event Action? SignalsChosen;
+
     public ProgramPanel(Func<SectorState> sector, Func<CraftState?> craft, MaterialCatalog materials)
     {
         (_sector, _craft, _materials) = (sector, craft, materials);
@@ -67,7 +72,7 @@ public partial class ProgramPanel : PanelContainer
         var title = new Label { Text = "PROGRAMS", ThemeTypeVariation = "SectionHeader" };
         title.AddThemeFontSizeOverride("font_size", 18);
         box.AddChild(title);
-        box.AddChild(UiTabs.Row(("job", "Job", () => JobsChosen?.Invoke()), ("edit_program", "Programs", null)));
+        box.AddChild(UiTabs.Row(("job", "Job", () => JobsChosen?.Invoke()), ("edit_program", "Programs", null), ("signal", "Signals", () => SignalsChosen?.Invoke())));
         var top = new HBoxContainer();
         box.AddChild(top);
         _list = new OptionButton { FocusMode = FocusModeEnum.None, CustomMinimumSize = new Vector2(190, 0), ClipText = true };
@@ -133,6 +138,7 @@ public partial class ProgramPanel : PanelContainer
             var step = new ProgramStep
             {
                 Id = id, Kind = kind, Seconds = kind == StepKind.Wait ? 30 : kind == StepKind.Recharge ? 60 : 0, Percent = kind == StepKind.Recharge ? 80 : 100, UntilDone = kind == StepKind.Unload,
+                Text = kind == StepKind.Signal ? "go" : "",
                 Until = kind == StepKind.If ? new ProgramCondition { Tests = new() { new ProgramTest { Kind = TestKind.CargoPercent, Value = 50 } } } : null,
             };
             var next = add(step);
@@ -522,6 +528,21 @@ public partial class ProgramPanel : PanelContainer
                 Number(grid, "Until aboard, t (0: as much as fits)", step.Tonnes, 0, 100_000, 0.5, v => Set(Step! with { Tonnes = v }));
                 break;
             case StepKind.Repair: Place(grid, step, nearestYard: true); break;
+            case StepKind.Signal: // #187
+            {
+                grid.AddChild(new Label { Text = "Signal" });
+                var name = new LineEdit { Text = step.Text, MaxLength = SectorState.MaxSignalName, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(240, 0), PlaceholderText = "e.g. low on ice" };
+                name.TextChanged += t => Set(Step! with { Text = t });
+                grid.AddChild(name);
+                grid.AddChild(new Label { Text = "In this star system" });
+                var raise = new OptionButton { FocusMode = FocusModeEnum.None };
+                raise.AddItem("raise it");
+                raise.AddItem("clear it");
+                raise.Select(step.Off ? 1 : 0);
+                raise.ItemSelected += i => Set(Step! with { Off = i == 1 });
+                grid.AddChild(raise);
+                break;
+            }
             case StepKind.Message:
             {
                 grid.AddChild(new Label { Text = "Says" });
@@ -531,11 +552,18 @@ public partial class ProgramPanel : PanelContainer
                 break;
             }
         }
+        if (step.Kind is StepKind.FlyTo or StepKind.Dock or StepKind.Load or StepKind.Unload or StepKind.Refuel or StepKind.Recharge && !(step.Kind == StepKind.FlyTo && (step.BodyId != 0 || step.BodyChoice != 0)))
+        {
+            grid.AddChild(new Label { Text = "Or the station raising", TooltipText = "The nearest station of yours raising this signal where the ship is, instead of the one above (#187)" });
+            var raising = new LineEdit { Text = step.SignalStation, MaxLength = SectorState.MaxSignalName, PlaceholderText = "(a signal; empty: the station above)", SizeFlagsHorizontal = SizeFlags.ExpandFill };
+            raising.TextChanged += t => Set(Step! with { SignalStation = t });
+            grid.AddChild(raising);
+        }
         if (step.Kind == StepKind.If) Condition("If", step.Until!, c => Step! with { Until = c }, required: true);
         if (step.Kind == StepKind.Wait) Condition("Until", step.Until, c => Step! with { Until = c });
         if (step.Kind == StepKind.If) return;
         Condition("Only if", step.OnlyIf, c => Step! with { OnlyIf = c });
-        if (step.Kind is StepKind.Message or StepKind.Wait) return;
+        if (step.Kind is StepKind.Message or StepKind.Wait or StepKind.Signal) return;
         var give = new GridContainer { Columns = 2 };
         give.AddThemeConstantOverride("h_separation", 12);
         _editor.AddChild(give);
@@ -696,6 +724,21 @@ public partial class ProgramPanel : PanelContainer
                 station.ItemSelected += i => Put(t => t with { StationId = ids[(int)i].Station, StationChoice = ids[(int)i].Choice });
             }
             if (test.Kind is TestKind.StationStockTonnes or TestKind.CargoTonnes) MaterialChoice(row, test.Material, test.MaterialChoice, null, "(material)", (m, c) => Put(t => t with { Material = m, MaterialChoice = c }));
+            if (test.Kind == TestKind.Signal) // #187: a name, and on or off
+            {
+                var name = new LineEdit { Text = test.Signal, MaxLength = SectorState.MaxSignalName, PlaceholderText = "signal", CustomMinimumSize = new Vector2(160, 0) };
+                name.TextChanged += t => Put(x => x with { Signal = t });
+                row.AddChild(name);
+                var on = new OptionButton { FocusMode = FocusModeEnum.None };
+                on.AddItem("is on");
+                on.AddItem("is off");
+                on.Select(test.Below ? 1 : 0);
+                on.ItemSelected += i => Put(t => t with { Below = i == 1 });
+                row.AddChild(on);
+                if (condition.Tests.Count > 1 || !required)
+                    row.AddChild(Press("×", "Removes this test", () => Set(with(condition.Tests.Count == 1 ? null : (Same(Step!) ?? condition) with { Tests = (Same(Step!) ?? condition).Tests.Where((_, i) => i != index).ToList() }), rebuild: true)));
+                continue;
+            }
             var below = new OptionButton { FocusMode = FocusModeEnum.None };
             below.AddItem("at least");
             below.AddItem("below");

@@ -64,6 +64,17 @@ def research(d):
         if i > 1: d.hline(6 - min(i, 4), 9 + min(i, 4), 7 + i, C)
         d.set(6 - min(i, 4), 7 + i, W); d.set(9 + min(i, 4), 7 + i, W)
     d.hline(2, 13, 13, W)
+def signal(d):  # #187: a mast sending rings
+    d.vline(7, 6, 13, W); d.vline(8, 6, 13, W); d.hline(5, 10, 13, G); d.rect(7, 5, 8, 6, C)
+    for r0, r1 in ((2.6, 3.4), (4.8, 5.6)):
+        for x in range(16):
+            for y in range(16):
+                dist = ((x + 0.5 - 8) ** 2 + (y + 0.5 - 6) ** 2) ** 0.5
+                if r0 <= dist <= r1 and y < 6 and abs(x + 0.5 - 8) > 1.2: d.set(x, y, C)
+def stats(d):  # #186: bars and a line, the production graph
+    d.vline(2, 2, 13, G); d.hline(2, 13, 13, G)
+    for x, h in ((4, 4), (7, 7), (10, 5)): d.rect(x, 12 - h, x + 1, 12, C)
+    line(d, 3, 9, 6, 5, W); line(d, 6, 5, 9, 7, W); line(d, 9, 7, 13, 2, W)
 def power(d): poly(d, ["....YYY.", "...YYY..", "..YYY...", ".YYYYYY.", "...YYY..", "..YYY...", "..YY....", ".YY.....", ".Y......"], 4, 3)
 def laws(d):
     d.vline(7, 2, 12, W); d.vline(8, 2, 12, W); d.hline(3, 12, 4, W); d.hline(5, 10, 13, W)
@@ -175,7 +186,7 @@ MENU = {"upgrade": upgrade, "undo": undo, "redo": redo, "mirror_h": mirror_h, "m
         "tool_outline": tool_outline, "tool_fill": tool_fill, "tool_select": tool_select, "copy": copy, "paste": paste, "cut": cut, "trash": trash,
         "turn": turn, "pick": pick, "replace": replace, "fit": fit, "find": find, "discovery": discovery, "ruin": ruin, "comet": comet, "contract": contract, "mega": mega, "edit_program": edit_program, "favourite": favourite,
         "pause": pause, "editor": editor, "shipyard": shipyard, "fleet": fleet, "swarm": swarm, "cargo": cargo, "trade": trade, "job": job,
-        "map": map_icon, "research": research, "power": power, "laws": laws, "life": life, "milestones": milestones, "settings": settings,
+        "map": map_icon, "research": research, "power": power, "stats": stats, "signal": signal, "laws": laws, "life": life, "milestones": milestones, "settings": settings,
         "help": help_icon, "debug": debug, "diagnostics": diagnostics, "battery": battery, "hull": hull, "shield": shield, "speed": speed,
         "gravity": gravity, "heading": heading, "warn": warn, "danger": danger, "clock": clock, "target": target, "gate": gate, "crew": crew,
         "docked": docked, "landed": landed, "orbit": orbit, "weapon": weapon, "kit": kit, "message": message, "goal": goal, "mining": mining,

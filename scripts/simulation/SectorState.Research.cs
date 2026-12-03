@@ -103,7 +103,7 @@ public sealed partial class SectorState
         foreach (var craft in _crafts)
         {
             craft.LabStatus = null;
-            var labRate = craft.Stats.ResearchRatePerS * Trait(craft, _research);
+            var labRate = craft.Stats.ResearchRatePerS * Trait(craft, _research, CrewSkill.Research);
             if (labRate <= 0) continue;
             if (!Operational(craft)) { craft.LabStatus = $"lab stopped: {craft.CrewShortReason}"; continue; }
             var due = craft.LabRemainderKg + labRate * LabElectronicsKgPerPoint * FixedStepClock.TickSeconds;

@@ -132,7 +132,8 @@ public sealed partial class SectorState
         return !condition.Any;
     }
 
-    private bool Holds(ProgramTest test, CraftState craft, double stepSeconds) => Measure(test, craft, stepSeconds) >= test.Value - 1e-9 != test.Below;
+    private bool Holds(ProgramTest test, CraftState craft, double stepSeconds) =>
+        test.Kind == TestKind.Signal ? IsSignalOnAt(test.Signal, craft) != test.Below : Measure(test, craft, stepSeconds) >= test.Value - 1e-9 != test.Below;
 
     /// <summary>What a test looks at, now, in its own unit.</summary>
     public double Measure(ProgramTest test, CraftState craft, double stepSeconds)
@@ -148,6 +149,7 @@ public sealed partial class SectorState
             TestKind.StepMinutes => stepSeconds / 60,
             TestKind.StationStockTonnes => (station?.Inventory[test.Material] ?? 0) / 1000.0,
             TestKind.StationFreePorts => station is null ? 0 : FreePorts(station).Count,
+            TestKind.Signal => IsSignalOnAt(test.Signal, craft) ? 1 : 0, // #187
             _ => 0,
         };
     }
@@ -185,7 +187,7 @@ public sealed partial class SectorState
         {
             if (at >= program.Ops.Count)
             {
-                job.CompletedCycles++;
+                CycleDone(craft, job);
                 at = 0;
                 if (++rounds > 1 || n + 1 >= ProgramOpsPerTick) break;
                 continue;
@@ -253,6 +255,12 @@ public sealed partial class SectorState
     private CraftState? StepStation(CraftState craft, ProgramStep step, out string why)
     {
         why = "";
+        if (step.SignalStation.Trim().Length > 0) // #187
+        {
+            if (SignalStation(craft, step.SignalStation) is { } raising) return raising;
+            why = $"no station of yours here is raising \"{step.SignalStation.Trim()}\"";
+            return null;
+        }
         if (step.StationId == 0)
         {
             if (craft.IsDocked && _craftsById.TryGetValue(craft.DockedToCraftId, out var here)) return here;
@@ -285,6 +293,9 @@ public sealed partial class SectorState
         words = "";
         switch (step.Kind)
         {
+            case StepKind.Signal: // #187
+                return DoSignal(craft, step);
+
             case StepKind.Message:
                 if (step.Text.Length > 0 && (job.LastMessageTick < 0 || (Tick - job.LastMessageTick) * FixedStepClock.TickSeconds >= ProgramMessageS))
                 {
@@ -536,18 +547,21 @@ public sealed partial class SectorState
         {
             if (test.Kind is TestKind.StationStockTonnes or TestKind.StationFreePorts && !_craftsById.ContainsKey(new CraftId(test.StationId))) return "a test names a station that isn't there";
             if (test.Kind is TestKind.StationStockTonnes or TestKind.CargoTonnes && test.Material.Length == 0) return "a test names no material";
+            if (test.Kind == TestKind.Signal && test.Signal.Trim().Length == 0) return "a test names no signal";
         }
         switch (step.Kind)
         {
             case StepKind.Mine: return MineProblem(craft, step);
             case StepKind.FlyTo when step.BodyId != 0: return _byId.ContainsKey(new BodyId(step.BodyId)) ? null : "the body chosen is gone";
             case StepKind.FlyTo or StepKind.Dock or StepKind.Load or StepKind.Unload or StepKind.Refuel or StepKind.Recharge:
-                if (step.StationId == 0) { if (step.Kind is StepKind.FlyTo or StepKind.Dock) return "no station is chosen"; }
+                if (step.SignalStation.Trim().Length > 0) { } // found when it runs (#187)
+                else if (step.StationId == 0) { if (step.Kind is StepKind.FlyTo or StepKind.Dock) return "no station is chosen"; }
                 else if (StepStation(craft, step, out var why) is null) return why;
                 if (step.Kind == StepKind.Load && step.Material.Length == 0) return "no material is chosen";
                 return step.Kind is StepKind.Load or StepKind.Unload or StepKind.Refuel && craft.Stats.CargoCapacityKg <= 0 ? $"{craft.Name} has no cargo bay" : null;
             case StepKind.Wait: return step.Seconds <= 0 && step.Until is null ? "it waits for nothing" : null;
             case StepKind.Message: return step.Text.Length == 0 ? "it has no words" : null;
+            case StepKind.Signal: return step.Text.Trim().Length == 0 ? "it names no signal" : null;
             case StepKind.Eject: return craft.Stats.CargoCapacityKg <= 0 ? $"{craft.Name} has no cargo bay" : null;
             default: return null;
         }
@@ -557,7 +571,7 @@ public sealed partial class SectorState
     public string Describe(ProgramStep step, IReadOnlyList<ProgramChoice>? choices = null)
     {
         string Choice(int id) => $"[{choices?.FirstOrDefault(c => c.Id == id)?.Name ?? "a choice"}]";
-        string Station() => step.StationChoice != 0 ? Choice(step.StationChoice) : step.StationId == 0 ? "where it's docked" : _craftsById.TryGetValue(new CraftId(step.StationId), out var s) ? s.Name : "(gone)";
+        string Station() => step.SignalStation.Trim().Length > 0 ? $"the station raising \"{step.SignalStation.Trim()}\"" : step.StationChoice != 0 ? Choice(step.StationChoice) : step.StationId == 0 ? "where it's docked" : _craftsById.TryGetValue(new CraftId(step.StationId), out var s) ? s.Name : "(gone)";
         string Material() => step.MaterialChoice != 0 ? Choice(step.MaterialChoice) : step.Material.Length == 0 ? "..." : Word(step.Material);
         string Body() => step.BodyChoice != 0 ? Choice(step.BodyChoice) : _byId.TryGetValue(new BodyId(step.BodyId), out var b) ? b.Name : "...";
         var text = step.Kind switch
@@ -572,6 +586,7 @@ public sealed partial class SectorState
             StepKind.Refuel => $"Refuel at {Station()}{(step.Tonnes > 0 ? $" to {step.Tonnes:0.##} t" : "")}",
             StepKind.Repair => $"Repair at {(step.StationId == 0 && step.StationChoice == 0 ? "the nearest shipyard" : Station())}",
             StepKind.Message => $"Say \"{step.Text}\"",
+            StepKind.Signal => $"{(step.Off ? "Clear" : "Raise")} the signal \"{step.Text.Trim()}\" in this system",
             StepKind.Eject => $"Eject {(step.MaterialChoice == 0 && step.Material.Length == 0 ? "everything but fuel" : Material())} in a cargo pod",
             _ => $"If {(step.Until is { } test ? Describe(test, choices) : "...")}",
         };
@@ -588,6 +603,7 @@ public sealed partial class SectorState
         var station = t.StationChoice != 0 ? Choice(t.StationChoice) : t.StationId != 0 && _craftsById.TryGetValue(new CraftId(t.StationId), out var s) ? s.Name : "(no station)";
         if (t.MaterialChoice != 0) t = t with { Material = "" };
         string Word(string m) => t.MaterialChoice != 0 ? Choice(t.MaterialChoice) : this.Word(m);
+        if (t.Kind == TestKind.Signal) return $"\"{t.Signal.Trim()}\" is {(t.Below ? "off" : "on")}"; // #187
         var (what, unit) = t.Kind switch
         {
             TestKind.CargoPercent => ("the hold is", "% full"),

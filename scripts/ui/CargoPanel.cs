@@ -236,13 +236,19 @@ public partial class CargoPanel : PanelContainer
         RebuildKits(self, other, canMove);
         ShowRequests(sector, self, other, canMove);
 
-        var anyCrew = self.Stats.CrewCapacity > 0 || self.Crew > 0 || (other is not null && (other.Stats.CrewCapacity > 0 || other.Crew > 0));
+        bool Crewed(CraftState? c) => c is not null && (c.Crew > 0 || c.Stats.CrewCapacity > 0 || sector.PeopleOn(c.Id).Count > 0);
+        var anyCrew = Crewed(self) || Crewed(other);
         _crewRow.Visible = anyCrew;
-        _crewBars.Set(new[] { self, other }.Where(c => c is not null && (c.Crew > 0 || c.Stats.CrewCapacity > 0)).Select(c =>
+        _crewBars.Set(new[] { self, other }.Where(Crewed).SelectMany(c =>
         {
             var hours = c!.Crew > 0 ? SectorState.SuppliesLastHours(c) : double.PositiveInfinity;
-            return new HudRow("crew", $"{c.Name}: {c.Crew} / {c.Stats.CrewCapacity} crew" + (double.IsFinite(hours) ? $", food and water for {hours:0} h" : ""),
-                c.Crew > 0 && hours < 24 ? Severity.Warning : Severity.Normal, c.Crew / (double)Math.Max(1, c.Stats.CrewCapacity));
+            var rows = new List<HudRow>();
+            if (c.Crew > 0 || c.Stats.CrewCapacity > 0)
+                rows.Add(new HudRow("crew", $"{c.Name}: {c.Crew} / {c.Stats.CrewCapacity} crew" + (double.IsFinite(hours) ? $", food and water for {hours:0} h" : ""),
+                    c.Crew > 0 && hours < 24 ? Severity.Warning : Severity.Normal, c.Crew / (double)Math.Max(1, c.Stats.CrewCapacity)));
+            foreach (var person in sector.PeopleOn(c.Id)) // #176
+                rows.Add(new HudRow("crew", $"{person.Title}{(person.IsMind ? $", {c.Name}'s ship mind" : "")}: {person.Trait.Name.ToLowerInvariant()}, {person.Trait.Effect}", Severity.Muted));
+            return rows;
         }).ToList());
         _crewIn.Visible = _crewOut.Visible = canMove;
         var (recruitFood, recruitWater) = _sector().RecruitCostKg;

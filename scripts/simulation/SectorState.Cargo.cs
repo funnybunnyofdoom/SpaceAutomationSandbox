@@ -30,8 +30,11 @@ public sealed partial class SectorState
 
         if (!docked && PayTeleport(from, to, kg) is { } cant) return new(false, cant);
 
-        from.Inventory.TryRemove(new Dictionary<string, long> { [materialId] = kg });
-        to.Inventory.Add(materialId, kg);
+        using (Inventory.Move()) // between your own craft: not made or used (#186)
+        {
+            from.Inventory.TryRemove(new Dictionary<string, long> { [materialId] = kg });
+            to.Inventory.Add(materialId, kg);
+        }
         return new(true, $"{(docked ? "Moved" : "Teleported")} {kg} kg of {materialId} from {from.Name} to {to.Name}.");
     }
 

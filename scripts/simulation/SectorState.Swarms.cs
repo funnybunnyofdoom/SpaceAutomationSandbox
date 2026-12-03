@@ -55,6 +55,7 @@ public sealed partial class SectorState
         if (FindSwarm(swarm.Id) is not null) throw new InvalidOperationException($"Duplicate {swarm.Id}.");
         _swarms.Add(swarm);
         _swarms.Sort((a, b) => a.Id.Value.CompareTo(b.Id.Value));
+        swarm.Inventory.Changed = (material, kg) => CountFlow(true, material, kg); // #186
         _nextSwarmId = Math.Max(_nextSwarmId, swarm.Id.Value + 1);
     }
 
@@ -143,11 +144,12 @@ public sealed partial class SectorState
             var id = new SwarmId(_nextSwarmId++);
             swarm = new SwarmState(id, $"Swarm {id.Value}", design, ships[0].Stats, ships.Count, job.SourceBodyId, job.MaterialId, job.DestinationId, job.ReturnFraction);
             _swarms.Add(swarm);
+            swarm.Inventory.Changed = (material, kg) => CountFlow(true, material, kg); // #186
         }
         else swarm.Count += ships.Count;
         foreach (var ship in ships)
         {
-            swarm.Inventory.Add(ship.Inventory.Kg);
+            using (Inventory.Move()) swarm.Inventory.Add(ship.Inventory.Kg); // the same cargo, now the swarm's
             swarm.StoredEnergyKJ += ship.StoredEnergyKJ;
             RemoveCraft(ship);
         }
@@ -179,6 +181,7 @@ public sealed partial class SectorState
             {
                 var share = Math.Min((kg + swarm.Count - 1) / swarm.Count, craft.FreeCargoKg);
                 if (share <= 0) continue;
+                using var moving = Inventory.Move(); // #186
                 swarm.Inventory.TryRemove(new Dictionary<string, long> { [material] = share });
                 craft.Inventory.Add(material, share);
             }
@@ -358,8 +361,11 @@ public sealed partial class SectorState
             if (left <= 0) break;
             if (!Deliverable(swarm, material)) continue;
             var take = Math.Min(kg, left);
-            swarm.Inventory.TryRemove(new Dictionary<string, long> { [material] = take });
-            destination.Inventory.Add(material, take);
+            using (Inventory.Move()) // delivered to your station (#186)
+            {
+                swarm.Inventory.TryRemove(new Dictionary<string, long> { [material] = take });
+                destination.Inventory.Add(material, take);
+            }
             left -= take;
         }
         swarm.DeliveredKg += moving;

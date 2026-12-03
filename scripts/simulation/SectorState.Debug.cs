@@ -82,6 +82,9 @@ public sealed partial class SectorState
     /// DEBUG: damages one part as an impact would: sets its health, or breaks it off at 0 (its
     /// materials become debris). For tests and trying out repairs.
     /// </summary>
+    /// <summary>DEBUG: the craft is destroyed (tests of what happens to its crew, #176).</summary>
+    public void DebugWreck(CraftId craftId) => MakeWreck(GetCraft(craftId), IsGate(GetCraft(craftId)));
+
     public void DebugDamagePart(CraftId craftId, Construction.GridPos pos, double health)
     {
         var craft = GetCraft(craftId);

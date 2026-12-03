@@ -146,7 +146,7 @@ public sealed partial class SectorState
             Attack(craft, enemy);
             return;
         }
-        if (job.State == DefendState.Engaging) job.CompletedCycles++; // a fight over
+        if (job.State == DefendState.Engaging) CycleDone(craft, job); // a fight over
         job.State = DefendState.OnStation;
         if (TakeOff(craft)) return;
         var dry = OutOfAmmo(craft) is { } ammo ? $" (no {ammo} at any station here)" : "";

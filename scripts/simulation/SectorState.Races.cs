@@ -32,10 +32,14 @@ public sealed partial class SectorState
     /// <summary>The player's machines' power, as a multiple of what their parts say (drills, refineries, fabricators, labs, habitats, farms, robots…; not engines, weapons, shields or gates).</summary>
     public double MachinePowerFactor => _power;
 
-    private double Trait(CraftState craft, double factor) => IsPlayers(craft) ? factor : 1;
+    /// <summary>One craft's machines' power factor: the race's, with its named people's (#176).</summary>
+    public double MachinePowerFactorOf(CraftState craft) => Trait(craft, _power, CrewSkill.Power);
+
+    /// <summary>A race's trait at work on one of your craft, with its named people's traits (#176).</summary>
+    private double Trait(CraftState craft, double factor, CrewSkill skill = CrewSkill.None) => IsPlayers(craft) ? factor * CrewFactor(craft, skill) : 1;
 
     /// <summary>Takes a machine's power, by the race's trait.</summary>
-    private bool UseMachinePower(CraftState craft, double kJ) => TryUsePower(craft, kJ * Trait(craft, _power));
+    private bool UseMachinePower(CraftState craft, double kJ) => TryUsePower(craft, kJ * Trait(craft, _power, CrewSkill.Power));
 
     /// <summary>Food and water one recruit costs.</summary>
     public (long FoodKg, long WaterKg) RecruitCostKg => ((long)Math.Round(RecruitFoodKg * _recruitCost), (long)Math.Round(RecruitWaterKg * _recruitCost));

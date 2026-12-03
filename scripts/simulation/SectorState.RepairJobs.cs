@@ -89,7 +89,7 @@ public sealed partial class SectorState
                 var patient = job.PatientId.IsNone ? null : _craftsById.GetValueOrDefault(job.PatientId);
                 if (patient is null || !Repairable(patient))
                 {
-                    if (patient is not null && job.State == RepairJobState.Mending && patient.HealthList.Count == 0) job.CompletedCycles++;
+                    if (patient is not null && job.State == RepairJobState.Mending && patient.HealthList.Count == 0) CycleDone(craft, job);
                     job.State = RepairJobState.ToPatient;
                     patient = PickPatient(craft);
                     job.PatientId = patient?.Id ?? CraftId.None;

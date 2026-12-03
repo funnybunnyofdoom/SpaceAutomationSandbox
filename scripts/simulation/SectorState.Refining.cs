@@ -60,7 +60,7 @@ public sealed partial class SectorState
             if (batch.ProgressKg < running.BatchKg && !Operational(craft)) continue;
             if (batch.ProgressKg < running.BatchKg && !UseMachinePower(craft, craft.Stats.RefineryPowerKW * FixedStepClock.TickSeconds)) continue;
             batch.ProgressKg = Math.Min(running.BatchKg,
-                batch.ProgressKg + craft.Stats.RefiningRateKgPerS * Tuning.RefiningRateMultiplier * Trait(craft, _refining) * FixedStepClock.TickSeconds);
+                batch.ProgressKg + craft.Stats.RefiningRateKgPerS * Tuning.RefiningRateMultiplier * Trait(craft, _refining, CrewSkill.Refining) * FixedStepClock.TickSeconds);
             if (batch.ProgressKg < running.BatchKg) continue;
 
             long outputKg = 0;

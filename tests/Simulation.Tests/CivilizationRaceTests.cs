@@ -42,7 +42,7 @@ public sealed class CivilizationRaceTests
         Assert.True(seen.Select(f => f.RaceId).Distinct().Count() >= 4);
         Assert.All(Enumerable.Range(1, 60), i => Assert.NotEqual("robotic", Meet((ulong)i, culture: "purist").RaceId));
         Assert.All(seen.Where(f => f.RaceId == "alien"), f => Assert.Contains(f.Name, Race("alien").CivilizationNames));
-        Assert.Contains(Start(3).Sector is var s ? s.MeetCivilization(s.Stars[0]).Race!.Name : "", s.Events[^1].Text);
+        Assert.Contains(Start(3).Sector is var s ? s.MeetCivilization(s.Stars[0]).Race!.Name : "", s.Events.Last(e => e.Text.StartsWith("Contact:")).Text); // then they speak (#177)
     }
 
     [Fact]

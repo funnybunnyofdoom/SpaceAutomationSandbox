@@ -133,6 +133,7 @@ public sealed partial class SectorState
         {
             owner.Grievance = Math.Min(100, owner.Grievance + grievance);
             AddEvent($"The {owner.Name} protest: you're moving {body.Name} in their system.", EventKind.Civilization, new TargetRef(CraftId.None, owner.HomeStarId));
+            Chat(owner, CivMoment.Deed); // #177
         }
         foreach (var faction in _factions.Where(f => f != owner && f.Culture.Id == "conservationist"))
             faction.Grievance = Math.Min(100, faction.Grievance + grievance / 3);

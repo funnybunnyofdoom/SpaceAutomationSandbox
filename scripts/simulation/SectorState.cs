@@ -193,6 +193,7 @@ public sealed partial class SectorState
         _crafts.Add(craft);
         _crafts.Sort((a, b) => a.Id.Value.CompareTo(b.Id.Value));
         _craftsById.Add(craft.Id, craft);
+        craft.Inventory.Changed = (material, kg) => CountFlow(IsPlayers(craft), material, kg); // #186
     }
 
     public CraftState GetCraft(CraftId id) =>
@@ -283,6 +284,8 @@ public sealed partial class SectorState
         StepSurvey();
         StepPoints(); // points of interest (#122)
         StepTrail(); // the precursor trail (#198)
+        StepSignals(); // #187
+        StepCrew(); // #176
 
         // Shipyards advance after movement, so a finished craft is placed against the yard's new position.
         StepRepairs(); // the fabricator repairs before it builds (#3)
@@ -296,6 +299,7 @@ public sealed partial class SectorState
         EndPowerTick();
         StepMilestones(); // #38
         StepCards(); // #178
+        Stats.Advance(Tick); // #186
         StepLargeDesigns(); // #111
         Tick++;
     }

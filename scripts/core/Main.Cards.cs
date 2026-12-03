@@ -37,6 +37,32 @@ public partial class Main
         _cardToast = new DiscoveryToast(CardArt);
         _cardToast.Opened += OpenCard;
         _uiRoot.AddChild(_cardToast);
+        _comms = new CommsBox(); // #177
+        _uiRoot.AddChild(_comms);
+    }
+
+    // --- Radio chatter (#177) ---
+
+    private CommsBox? _comms;
+    private long _chatterShown = -1;
+    private SectorState? _chatterOf;
+
+    /// <summary>Each frame: new lines civilizations said go to the comms box (not at high time warp: the log has them).</summary>
+    private void UpdateComms()
+    {
+        if (_comms is null) return;
+        if (_chatterOf != _sector)
+        {
+            if (_chatterOf is not null) _comms.Clear();
+            (_chatterOf, _chatterShown) = (_sector, 0); // lines aren't saved: all a game has are new
+        }
+        foreach (var line in _sector.Chatter)
+        {
+            if (line.Number <= _chatterShown) continue;
+            _chatterShown = line.Number;
+            if (_warp.Speed > 10 || _sector.Factions.FirstOrDefault(f => f.Id == line.FactionId) is not { } faction) continue;
+            _comms.Show(faction.Race is { } race ? RaceLibrary.Portrait(race) : null, $"The {faction.Name}", CivilizationColor(faction), line.Text);
+        }
     }
 
     private void OpenCard(string id)
@@ -60,6 +86,15 @@ public partial class Main
         }
         foreach (var (id, tick) in _sector.CardsFound)
             if (_cardsSeen.Add(id) && tick > 0 && DiscoveryCards.Find(id) is { } card) _cardToast.Show(card);
+    }
+
+    /// <summary>Dev/test hook <c>--open-signals</c> (#187): a rule at the first shipyard, a signal raised by hand, and the Signals panel open.</summary>
+    private void DemoSignals()
+    {
+        if (_sector.Crafts.FirstOrDefault(c => c.IsShipyard && SectorState.IsPlayers(c)) is { } yard)
+            _sector.AddSignalRule(yard.Id.Value, "low on ice", new ProgramTest { Kind = TestKind.CargoTonnes, Material = "ice", Below = true, Value = 20 });
+        if (_sector.Stars.FirstOrDefault() is { } star) _sector.SetSignal("all hands", star.Id, true);
+        _signalsPanel?.Open();
     }
 
     /// <summary>Dev/test hook <c>--open-cards</c>: every card found, one sliding in, and the Cards tab open on it.</summary>

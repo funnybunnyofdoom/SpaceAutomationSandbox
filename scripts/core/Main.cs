@@ -123,6 +123,7 @@ public partial class Main : Node2D
     /// <summary>The message log (#100).</summary>
     private LogPanel? _logPanel;
     private ProgramPanel? _programPanel;
+    private SignalsPanel? _signalsPanel; // #187
 
     /// <summary>Milestones (#38).</summary>
     private MilestonesPanel? _milestonesPanel;
@@ -245,11 +246,18 @@ public partial class Main : Node2D
             _programPanel = new ProgramPanel(() => _sector, () => _player, _catalog.Materials) { Visible = false }; // #120
             _programPanel.Changed += () => _changedSinceSave = true;
             _programPanel.JobsChosen += () => SwapPanel(_programPanel, _jobPanel, () => _jobPanel!.Open());
+            _signalsPanel = new SignalsPanel(() => _sector, () => _player, _catalog.Materials) { Visible = false }; // #187
+            _uiRoot.AddChild(_signalsPanel);
+            _programPanel.SignalsChosen += () => SwapPanel(_programPanel, _signalsPanel, () => _signalsPanel.Open());
+            _signalsPanel.JobsChosen += () => SwapPanel(_signalsPanel, _jobPanel, () => _jobPanel!.Open());
+            _signalsPanel.ProgramsChosen += () => SwapPanel(_signalsPanel, _programPanel, () => _programPanel.Open());
             _jobPanel!.ProgramsChosen += id => SwapPanel(_jobPanel, _programPanel, () => _programPanel.Open(id));
             _uiRoot.AddChild(_programPanel);
             _megaPanel = new MegaPanel(() => _sector, () => _player, _catalog.Materials) { Visible = false }; // #126
             _megaPanel.Acted += r => { ShowStatus(r.Message); _changedSinceSave = true; };
             _uiRoot.AddChild(_megaPanel);
+            _statisticsPanel = new StatisticsPanel(() => _sector, _catalog.Materials) { Visible = false }; // #186
+            _uiRoot.AddChild(_statisticsPanel);
             _plannerPanel = new PlannerPanel(() => _sector, () => _player, _catalog.Materials, () => _shipyardPanel!.DesignChoices) { Visible = false }; // #121
             _plannerPanel.IssueChosen += GoToIssue;
             _shipyardPanel!.PlanChosen += design => SwapPanel(_shipyardPanel, _plannerPanel, () => _plannerPanel.Open(design));
@@ -411,6 +419,8 @@ public partial class Main : Node2D
         if (args.FirstOrDefault(a => a.StartsWith("--hazard=")) is { } happens) DemoHazard(happens.Split('=').Last()); // #123
         if (args.FirstOrDefault(a => a.StartsWith("--open-discoveries")) is { } discover) DemoPoints(discover.Split('=').Last()); // #122
         if (System.Array.IndexOf(args, "--open-cards") >= 0) DemoCards(); // #178
+        if (System.Array.IndexOf(args, "--open-stats") >= 0) _statisticsPanel?.Open(); // #186
+        if (System.Array.IndexOf(args, "--open-signals") >= 0) DemoSignals(); // #187
         if (System.Array.IndexOf(args, "--open-find") >= 0) _findPanel?.Open(); // #109
         if (System.Array.IndexOf(args, "--open-log") >= 0) _logPanel?.Open(); // #100
         if (System.Array.IndexOf(args, "--open-milestones") >= 0) _milestonesPanel?.Open(); // #38
@@ -1162,6 +1172,7 @@ public partial class Main : Node2D
         _backdrop.QueueRedraw();
         UpdateNebula(delta); // #181
         UpdateCards(); // #178
+        UpdateComms(); // #177
         DevScreenshot();
     }
 

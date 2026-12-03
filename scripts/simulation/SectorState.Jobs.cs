@@ -239,7 +239,7 @@ public sealed partial class SectorState
                 if (amount > 0 && TryTransfer(craft.Id, destination.Id, material, amount).Done) job.DeliveredKg += amount;
                 if (craft.Inventory[material] == 0)
                 {
-                    job.CompletedCycles++;
+                    CycleDone(craft, job);
                     job.SpotBearingRad = null; // a new spot next trip
                     job.State = MiningJobState.ToSource;
                     if (NeedsRecharge(craft)) Wait(craft, job, MiningJobState.ToSource, $"recharging at {destination.Name}", RechargeMaxS);

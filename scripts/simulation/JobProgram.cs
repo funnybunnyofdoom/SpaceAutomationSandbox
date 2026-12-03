@@ -9,7 +9,7 @@ using SpaceAutomationSandbox.Construction;
 namespace SpaceAutomationSandbox.Simulation;
 
 /// <summary>What a step of a program does (#120).</summary>
-public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, Repair, Message, If, Eject }
+public enum StepKind { FlyTo, Dock, Load, Unload, Mine, Wait, Recharge, Refuel, Repair, Message, If, Eject, Signal }
 
 /// <summary>What a step does when it can't be done for long enough.</summary>
 public enum StepFallback { KeepTrying, NextStep, FirstStep, StopJob }
@@ -29,7 +29,7 @@ public sealed record ProgramChoice
 }
 
 /// <summary>What a test looks at: the ship itself, or a station.</summary>
-public enum TestKind { CargoPercent, CargoTonnes, PowerPercent, FuelTonnes, HealthPercent, StepMinutes, StationStockTonnes, StationFreePorts }
+public enum TestKind { CargoPercent, CargoTonnes, PowerPercent, FuelTonnes, HealthPercent, StepMinutes, StationStockTonnes, StationFreePorts, Signal }
 
 /// <summary>One test: something below, or at least, a value.</summary>
 public sealed record ProgramTest
@@ -45,6 +45,9 @@ public sealed record ProgramTest
     public int MaterialChoice { get; init; }
     public bool Below { get; init; }
     public double Value { get; init; }
+
+    /// <summary>A signal test (#187): the signal's name; on where the ship is (Below: off).</summary>
+    public string Signal { get; init; } = "";
 }
 
 /// <summary>Tests of which all, or any, must hold.</summary>
@@ -84,8 +87,14 @@ public sealed record ProgramStep
     /// <summary>Load and unload: stay until it's all there (or gone), instead of taking what there is.</summary>
     public bool UntilDone { get; init; }
 
-    /// <summary>The message's words.</summary>
+    /// <summary>The message's words; a Signal step's signal (#187).</summary>
     public string Text { get; init; } = "";
+
+    /// <summary>A Signal step clears the signal instead of raising it (#187).</summary>
+    public bool Off { get; init; }
+
+    /// <summary>Instead of a fixed station: the nearest of yours raising this signal where the ship is (#187).</summary>
+    public string SignalStation { get; init; } = "";
 
     /// <summary>The step is done only if this holds; otherwise it's passed over.</summary>
     public ProgramCondition? OnlyIf { get; init; }
@@ -225,6 +234,8 @@ public sealed class JobProgram
                 if (!Enum.IsDefined(step.Kind) || !Enum.IsDefined(step.Fallback)) return "A step is of an unknown kind.";
                 if (!Ok(step.Tonnes) || !Ok(step.Seconds) || !Ok(step.GiveUpSeconds) || !(step.Percent >= 0 && step.Percent <= 100)) return "A step has a number out of range.";
                 if (step.Text is null || step.Text.Length > MaxText) return $"A message has at most {MaxText} characters.";
+                if (step.SignalStation is null || step.SignalStation.Length > SectorState.MaxSignalName || step.Kind == StepKind.Signal && step.Text.Length is 0 or > SectorState.MaxSignalName)
+                    return $"A signal's name has 1 to {SectorState.MaxSignalName} characters.";
                 if (step.Material is null || step.Material.Length > 0 && !materials.Contains(step.Material)) return $"Unknown material '{step.Material}'.";
                 if (step.Kind == StepKind.If && step.Until is null) return "An if has nothing to test.";
                 if ((Uses(step.StationChoice, ChoiceKind.Station) ?? Uses(step.BodyChoice, ChoiceKind.Body) ?? Uses(step.MaterialChoice, ChoiceKind.Material)) is { } badChoice) return badChoice;
@@ -244,6 +255,7 @@ public sealed class JobProgram
             {
                 if (test is null || !Enum.IsDefined(test.Kind)) return "A test is of an unknown kind.";
                 if (!Ok(test.Value)) return "A test has a number out of range.";
+                if (test.Signal is null || test.Signal.Length > SectorState.MaxSignalName || test.Kind == TestKind.Signal && test.Signal.Trim().Length == 0) return "A signal test needs the signal's name.";
                 if (test.Material is null || test.Material.Length > 0 && !materials.Contains(test.Material)) return $"Unknown material '{test.Material}'.";
                 if ((Uses(test.StationChoice, ChoiceKind.Station) ?? Uses(test.MaterialChoice, ChoiceKind.Material)) is { } badChoice) return badChoice;
             }

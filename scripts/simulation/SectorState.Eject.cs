@@ -103,9 +103,11 @@ public sealed partial class SectorState
             pod = new CraftState(AllocateCraftId(), $"Cargo pod {count}", design, design.ComputeStats(Parts!), craft.Position, craft.HeadingRad);
             if (!craft.Inventory.TryRemove(plan.BillKg)) return new(false, "The pod's materials aren't aboard."); // checked in the plan
         }
+        using var moving = Inventory.Move(); // into a pod of your own: moved, not used (#186)
         if (!craft.Inventory.TryRemove(plan.LoadKg)) throw new InvalidOperationException("Ejected cargo wasn't aboard."); // checked in the plan
         AddCraft(pod);
         pod.Inventory.Add(plan.LoadKg);
+        moving.Dispose();
         PlacePod(craft, pod);
         AddEvent($"{craft.Name} ejected {plan.LoadTotalKg / 1000.0:0.##} t of cargo in {pod.Name}.", EventKind.Fleet, TargetRef.Of(pod));
         return new(true, $"Ejected {plan.LoadTotalKg / 1000.0:0.##} t in {pod.Name}{(plan.Kit is null ? $", built from {plan.BillKg.Values.Sum() / 1000.0:0.##} t of your stock" : "")}. Dock with it to take the cargo back.");

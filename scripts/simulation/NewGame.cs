@@ -142,6 +142,7 @@ public static class NewGame
         }
 
         sector.RestoreCrew(yard.Id, race.Crew, 0, 0, 0, 0, legacyNoCrew: false);
+        sector.ClearStats(); // what a game starts with isn't production (#186)
         return new NewGameResult(sector, player.Id, yard.Id);
     }
 

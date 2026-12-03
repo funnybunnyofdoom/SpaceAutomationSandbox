@@ -503,6 +503,7 @@ public sealed partial class SectorState
     private void MakeWreck(CraftState craft, bool wasGate, bool destroyed = true)
     {
         if (destroyed) Make("explosion", craft.Position); // #129
+        if (destroyed && craft.Transit is null) CrewEscape(craft); // #176: before it's a wreck, so the refuge isn't itself
         craft.IsWreck = true;
         craft.Controls = ShipControls.Idle;
         craft.Job = null;

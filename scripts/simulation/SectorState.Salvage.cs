@@ -228,7 +228,7 @@ public sealed partial class SectorState
                     if (kg > 0 && TryTransfer(craft.Id, destination.Id, material, kg).Done) moved += kg;
                 }
                 job.DeliveredKg += moved;
-                if (!Salvaged(craft).Any()) { job.CompletedCycles++; job.State = SalvageJobState.ToWreck; }
+                if (!Salvaged(craft).Any()) { CycleDone(craft, job); job.State = SalvageJobState.ToWreck; }
                 else if (moved == 0)
                 {
                     TryUndock(craft.Id); // don't hold the port while blocked

@@ -16,6 +16,7 @@ public partial class Main
     private DiscoveriesPanel? _discoveriesPanel;
     private ContractsPanel? _contractsPanel;
     private PlannerPanel? _plannerPanel;
+    private StatisticsPanel? _statisticsPanel; // #186
 
     /// <summary>Where a planner's issue can be dealt with (#121).</summary>
     private void GoToIssue(PlanIssue issue)

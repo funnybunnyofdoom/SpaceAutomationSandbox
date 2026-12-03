@@ -297,7 +297,7 @@ public sealed partial class SectorState
                     if (unload <= 0) { WaitTrade(craft, job, TradeJobState.ToHome, $"{home.Name} is full", JobStationRetryS); return; }
                     if (TryTransfer(craft.Id, home.Id, job.GetMaterial, unload).Done) job.DeliveredKg += unload;
                     if (craft.Inventory[job.GetMaterial] > 0) return;
-                    job.CompletedCycles++;
+                    CycleDone(craft, job);
                 }
                 var spare = Math.Max(0, home.Inventory[job.GiveMaterial] - WantedKg(home, job.GiveMaterial)); // not what home asks to keep
                 var load = Math.Min(spare, MaxTransferKg(home.Id, craft.Id, job.GiveMaterial));

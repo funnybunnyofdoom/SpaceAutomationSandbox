@@ -106,6 +106,12 @@ public static class SaveGameSerializer
                 MilestonesStarted = sector.MilestonesStarted,
                 Cards = sector.CardsFound.Count > 0 ? new SortedDictionary<string, long>(sector.CardsFound.ToDictionary(m => m.Key, m => m.Value), StringComparer.Ordinal) : null,
                 CardsStarted = sector.CardsStarted,
+                Stats = StatsToDto(sector.Stats),
+                ChatterTicks = sector.LastChatterTicks.Count > 0 ? new SortedDictionary<int, long>(sector.LastChatterTicks.ToDictionary(c => c.Key, c => c.Value)) : null,
+                ChatterWarned = sector.ChatterWarned.Count > 0 ? sector.ChatterWarned.OrderBy(i => i).ToList() : null,
+                People = sector.People.Count > 0 ? sector.People.Select(p => new PersonDto { Id = p.Id, Name = p.Name, Trait = p.TraitId, Role = p.Role.ToString().ToLowerInvariant(), Craft = p.Craft.Value, LastSpokeTick = p.LastSpokeTick }).ToList() : null,
+                Signals = sector.Signals.Count > 0 ? sector.Signals.Select(s => new SignalDto { Name = s.Name, Star = s.Star.Value, Sender = s.Sender.Value, Source = s.Source.ToString().ToLowerInvariant() }).ToList() : null,
+                SignalRules = sector.SignalRules.Count > 0 ? sector.SignalRules.Select(r => new SignalRuleDto { Id = r.Id, StationId = r.StationId, Name = r.Name, Test = JsonSerializer.SerializeToNode(r.Test, JobProgram.JsonOptions) }).ToList() : null,
                 LargeDesigns = sector.LargeDesigns,
                 Race = sector.Race.Id == RaceCatalog.HumanId || sector.Race.IsCustom ? null : sector.Race.Id,
                 CustomRace = sector.Race.IsCustom ? JsonSerializer.SerializeToNode(sector.Race, RaceFiles.Options) : null,
@@ -695,6 +701,24 @@ public static class SaveGameSerializer
                 if (p.Id <= 0 || sector.ProgramById(p.Id) is not null) throw new FormatException($"Program {p.Id} has an invalid number.");
                 sector.RestoreProgram(new JobProgram(p.Id, p.Name!, steps!, choices));
             }
+            sector.RestoreChatter(dto.ChatterTicks ?? new SortedDictionary<int, long>(), dto.ChatterWarned ?? new List<int>()); // #177
+            foreach (var p in dto.People ?? new List<PersonDto>()) // #176
+            {
+                if (p.Id <= 0 || string.IsNullOrWhiteSpace(p.Name) || CrewTraits.All.All(t => t.Id != p.Trait) || !Enum.TryParse<CrewRole>(p.Role, true, out var role)) throw new FormatException($"Crew member {p.Id} is broken.");
+                if (p.Craft != 0 && sector.Crafts.All(c => c.Id.Value != p.Craft)) p.Craft = 0; // their craft is gone: off duty
+                sector.RestorePerson(new Person { Id = p.Id, Name = p.Name, TraitId = p.Trait, Role = role, Craft = new CraftId(p.Craft), LastSpokeTick = p.LastSpokeTick });
+            }
+            foreach (var r in dto.SignalRules ?? new List<SignalRuleDto>()) // #187
+            {
+                var test = r.Test?.Deserialize<ProgramTest>(JobProgram.JsonOptions) ?? throw new FormatException($"Signal rule {r.Id} has no test.");
+                if (r.Id <= 0 || string.IsNullOrWhiteSpace(r.Name) || r.Name.Length > SectorState.MaxSignalName || !Enum.IsDefined(test.Kind)) throw new FormatException($"Signal rule {r.Id} is broken.");
+                sector.RestoreSignalRule(new SignalRule { Id = r.Id, StationId = r.StationId, Name = r.Name, Test = test });
+            }
+            foreach (var s in dto.Signals ?? new List<SignalDto>()) // #187
+            {
+                if (string.IsNullOrWhiteSpace(s.Name) || s.Name.Length > SectorState.MaxSignalName || !Enum.TryParse<SignalSource>(s.Source, true, out var source)) throw new FormatException("A signal is broken.");
+                sector.RestoreSignal(new RaisedSignal(s.Name, new BodyId(s.Star), new CraftId(s.Sender), source));
+            }
             foreach (var f in dto.Favourites ?? new List<FavouriteDto>()) // #109; its target may be gone: it says so
             {
                 if (f.Slot < 1 || f.Slot > SectorState.FavouriteSlots || (f.CraftId == 0) == (f.BodyId == 0)) throw new FormatException($"Favourite {f.Slot} is invalid.");
@@ -866,6 +890,9 @@ public static class SaveGameSerializer
                 }
             }
 
+            sector.ClearStats(); // restoring holds isn't production (#186)
+            if (dto.Stats is { } stats) StatsFromDto(sector.Stats, stats);
+
             var player = new CraftId(file.PlayerCraftId);
             if (!player.IsNone) sector.GetCraft(player); // must exist
             sector.PilotCraftId = player;
@@ -1036,6 +1063,28 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool CardsStarted { get; set; }
+
+        /// <summary>Radio chatter (#177): when each civilization last spoke, and which have warned you. No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<int, long>? ChatterTicks { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<int>? ChatterWarned { get; set; }
+
+        /// <summary>Named crew (#176). No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<PersonDto>? People { get; set; }
+
+        /// <summary>Signals raised and stations' signal rules (#187). No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SignalDto>? Signals { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<SignalRuleDto>? SignalRules { get; set; }
+
+        /// <summary>Production statistics (#186): each history's current bucket and its buckets that aren't empty. No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<StatsHistoryDto>? Stats { get; set; }
 
         /// <summary>v32: large-ship building is open (#111).</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -1712,6 +1761,32 @@ public static class SaveGameSerializer
         public uint BodyId { get; set; }
     }
 
+    private sealed class PersonDto
+    {
+        public int Id { get; set; }
+        public string Name { get; set; } = "";
+        public string Trait { get; set; } = "";
+        public string Role { get; set; } = "";
+        public uint Craft { get; set; }
+        public long LastSpokeTick { get; set; }
+    }
+
+    private sealed class SignalDto
+    {
+        public string Name { get; set; } = "";
+        public uint Star { get; set; }
+        public uint Sender { get; set; }
+        public string Source { get; set; } = "";
+    }
+
+    private sealed class SignalRuleDto
+    {
+        public int Id { get; set; }
+        public uint StationId { get; set; }
+        public string Name { get; set; } = "";
+        public JsonNode? Test { get; set; }
+    }
+
     private sealed class ProgramDto
     {
         public int Id { get; set; }
@@ -1897,5 +1972,56 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double Strafe { get; set; }
+    }
+
+    // --- Production statistics (#186) ---
+
+    private static List<StatsHistoryDto>? StatsToDto(ProductionStats stats)
+    {
+        var histories = stats.Histories.Select(h => new StatsHistoryDto
+        {
+            BucketTicks = h.BucketTicks, Current = h.Current,
+            Buckets = Enumerable.Range(0, StatsHistory.Slots).Where(i => !h.At(i).IsEmpty).Select(i => new StatsBucketDto
+            {
+                Slot = i,
+                Made = h.At(i).MadeKg.Count > 0 ? new SortedDictionary<string, long>(h.At(i).MadeKg, StringComparer.Ordinal) : null,
+                Used = h.At(i).UsedKg.Count > 0 ? new SortedDictionary<string, long>(h.At(i).UsedKg, StringComparer.Ordinal) : null,
+            }).ToList(),
+        }).ToList();
+        return histories.All(h => h.Buckets.Count == 0) ? null : histories;
+    }
+
+    private static void StatsFromDto(ProductionStats stats, List<StatsHistoryDto> saved)
+    {
+        foreach (var dto in saved)
+        {
+            if (stats.Histories.FirstOrDefault(h => h.BucketTicks == dto.BucketTicks) is not { } history) continue; // a resolution this build doesn't keep
+            if (dto.Current < 0) throw new FormatException("Statistics have an invalid time.");
+            history.Restore(dto.Current);
+            foreach (var bucket in dto.Buckets ?? new List<StatsBucketDto>())
+            {
+                if (bucket.Slot is < 0 or >= StatsHistory.Slots) throw new FormatException("Statistics have an invalid bucket.");
+                foreach (var (material, kg) in bucket.Made ?? new SortedDictionary<string, long>()) history.At(bucket.Slot).MadeKg[material] = kg;
+                foreach (var (material, kg) in bucket.Used ?? new SortedDictionary<string, long>()) history.At(bucket.Slot).UsedKg[material] = kg;
+            }
+        }
+    }
+
+    public sealed class StatsHistoryDto
+    {
+        public long BucketTicks { get; set; }
+        public long Current { get; set; }
+        public List<StatsBucketDto> Buckets { get; set; } = new();
+    }
+
+    public sealed class StatsBucketDto
+    {
+        public int Slot { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<string, long>? Made { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<string, long>? Used { get; set; }
     }
 }
