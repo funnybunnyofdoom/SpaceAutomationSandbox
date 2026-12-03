@@ -141,4 +141,7 @@ public sealed partial class SectorState
     internal void SetAnchoredForTest(CraftId id) => GetCraft(id).IsAnchored = true;
 
     public void DebugAnchor(CraftId id) => SetAnchoredForTest(id);
+
+    /// <summary>Changes a world's conditions as terraforming would (#190).</summary>
+    public void DebugTerraform(BodyId id, double airAtm = 0, double breathable = 0, double water = 0, double tempK = 0) => Terraform(GetBody(id), airAtm, breathable, water, tempK);
 }

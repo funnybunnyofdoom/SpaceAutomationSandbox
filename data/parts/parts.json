@@ -188,6 +188,10 @@
     { "id": "nanite_bay", "name": "Nanite bay", "massKg": 1500, "placeholderColor": "#90ffb0", "nanoRepairKgPerS": 3, "powerUseKW": 60, "materialsKg": { "metal": 400, "electronics": 800, "superconductors": 300 } },
     { "id": "mass_driver", "name": "Mass driver", "massKg": 20000, "placeholderColor": "#c08a5a", "massDriverKgPerS": 2000, "powerUseKW": 20000, "materialsKg": { "metal": 12000, "superconductors": 2000, "electronics": 3000, "composites": 3000 } },
     { "id": "nano_assembler", "name": "Nano-assembler", "massKg": 1500, "placeholderColor": "#60d090", "fabricationRateKgPerS": 25, "powerUseKW": 100, "materialsKg": { "metal": 400, "electronics": 700, "superconductors": 400 } },
-    { "id": "gate_lock", "name": "Gate lock", "massKg": 2000, "placeholderColor": "#8090ff", "isGateLock": true, "materialsKg": { "metal": 1400, "electronics": 600 } }
+    { "id": "gate_lock", "name": "Gate lock", "massKg": 2000, "placeholderColor": "#8090ff", "isGateLock": true, "materialsKg": { "metal": 1400, "electronics": 600 } },
+    { "id": "colony_hub", "name": "Colony hub", "massKg": 8000, "placeholderColor": "#e8c26a", "crewCapacity": 20, "isColonyHub": true, "powerUseKW": 40, "materialsKg": { "metal": 4000, "composites": 2500, "electronics": 1500 } },
+    { "id": "heater", "name": "Planetary heater", "massKg": 5000, "placeholderColor": "#ff8a4c", "heatKPerHour": 0.1, "powerUseKW": 200, "materialsKg": { "metal": 3500, "electronics": 800, "composites": 700 } },
+    { "id": "gas_plant", "name": "Gas plant", "massKg": 5000, "placeholderColor": "#8ecbe6", "airAtmPerHour": 0.002, "powerUseKW": 250, "materialsKg": { "metal": 3000, "electronics": 1000, "composites": 1000 } },
+    { "id": "seeder", "name": "Seeder", "massKg": 3000, "placeholderColor": "#7ccf5a", "seedPerHour": 0.25, "powerUseKW": 100, "materialsKg": { "metal": 1500, "composites": 1000, "electronics": 500 } }
   ]
 }

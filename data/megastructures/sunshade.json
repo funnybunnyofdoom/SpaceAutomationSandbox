@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "id": "sunshade",
+  "name": "Sunshade",
+  "description": "A great screen between a world and its star. Each finished stage cools the world further; finished, 1.5 K an hour.",
+  "tech": "planetary_terraforming",
+  "place": "planet",
+  "altitudeM": 9000,
+  "stages": [
+    {
+      "name": "Frame",
+      "materialsKg": {
+        "metal": 40000,
+        "composites": 10000
+      },
+      "workMinutes": 25
+    },
+    {
+      "name": "Screen",
+      "materialsKg": {
+        "composites": 40000,
+        "metal": 10000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Station-keeping",
+      "materialsKg": {
+        "electronics": 12000,
+        "metal": 8000
+      },
+      "workMinutes": 20
+    }
+  ],
+  "effect": {
+    "terraformKPerHour": -1.5
+  },
+  "upkeepKgPerHour": {
+    "electronics": 40
+  },
+  "grievance": 4
+}

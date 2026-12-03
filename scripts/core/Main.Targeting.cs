@@ -319,6 +319,7 @@ public partial class Main
                     items.Add((me.Cloaked ? "Drop the cloak" : "Cloak", true, () => { ShowStatus(_sector.SetCloak(me.Id, !me.Cloaked).Message); _changedSinceSave = true; }));
             }
         }
+        if (hits.Count == 1) AddColonyItems(items, hits[0]); // #190
         if (!CurrentTarget.IsNone) items.Add(("Clear target", true, ClearTarget));
         if (items.Count > 0) ShowPopup(items);
     }

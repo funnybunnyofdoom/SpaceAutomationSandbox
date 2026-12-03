@@ -103,6 +103,18 @@ public sealed class CelestialBodyState
     public bool LifeFound { get; internal set; }
     public bool LifeSampled { get; internal set; }
 
+    /// <summary>Terraformed conditions (#190): null where they're still as nature made them (see SectorState.ConditionsOf). Saved.</summary>
+    public double? AirAtm { get; internal set; }
+    public double? Breathable { get; internal set; }
+    public double? Water { get; internal set; }
+    public double TempOffsetK { get; internal set; }
+
+    /// <summary>Its life was seeded by you (#190), not native.</summary>
+    public bool SeededLife { get; internal set; }
+
+    /// <summary>Mass drivers on this icy world throw its ice at that world (#190), or none. Saved.</summary>
+    public BodyId IceTarget { get; internal set; } = BodyId.None;
+
     /// <summary>An anomaly not scanned yet (#122): surveys pass it by.</summary>
     internal bool Unscanned { get; set; }
 

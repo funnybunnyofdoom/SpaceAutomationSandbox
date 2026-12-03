@@ -38,6 +38,15 @@ public sealed record MegaEffect
 
     /// <summary>Finished round a wormhole's mouth, it keeps the wormhole open for good (#192).</summary>
     public bool AnchorsWormhole { get; init; }
+
+    /// <summary>Terraforming its world (#190): kelvin an hour warmer (mirrors) or cooler (a sunshade), finished.</summary>
+    public double TerraformKPerHour { get; init; }
+
+    /// <summary>Atm of air an hour made and made breathable (an atmosphere processor), finished.</summary>
+    public double TerraformAirPerHour { get; init; }
+
+    /// <summary>Finished, its world keeps the air terraforming gave it (a magnetic shield).</summary>
+    public bool MagneticShield { get; init; }
 }
 
 /// <summary>A kind of megastructure, from data/megastructures/&lt;id&gt;.json.</summary>

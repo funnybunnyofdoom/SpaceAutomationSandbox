@@ -458,6 +458,7 @@ public partial class Main : Node2D
             _sector.DebugWormhole(_sector.Stars[0], star);
         }
         SetUpBodyView(args); // #71-#74 check
+        SetUpColonyDemo(args); // #190 check
         SetUpStress(args); // #39 performance check
         if (System.Array.IndexOf(args, "--goals") >= 0) { _goalsOn = true; _goalsDone.Add("survey"); } // #65 check: one goal done
         if (System.Array.IndexOf(args, "--demo-damage") >= 0 && _sector.Crafts.FirstOrDefault(c => c.IsShipyard && SectorState.IsPlayers(c)) is { } hurt) // #183 check
@@ -1244,7 +1245,7 @@ public partial class Main : Node2D
         if (Time.GetTicksMsec() < _statusUntilMs) status += $"{_status}\n";
         if (_warp.Speed != 1 || _warp.Paused) status += $"TIME {_warp}   ({InputActions.Key1(InputActions.TimeSlower)} slower, {InputActions.Key1(InputActions.TimeFaster)} faster, {InputActions.Key1(InputActions.TimePause)} pause)\n";
         if (!_sector.Tuning.IsDefault) status += $"DEBUG: {_sector.Tuning}  (F3)\n";
-        if (_player is not { } p) return new HudSections(StatusCard(status + _setupError), HudCardData.None, StationsCard(ShipyardSummary()), HudCardData.None, GoalsCard());
+        if (_player is not { } p) return new HudSections(StatusCard(status + _setupError), HudCardData.None, StationsCard(ShipyardSummary()), HudCardData.None, GoalsCard()) { Colonies = ColoniesCard() };
 
         var ship = (p.Kits.Count > 0
                        ? $"KIT on board: {p.Kits[0].Name} ({p.Kits[0].MassKg / 1000.0:0.0} t){(p.Kits.Count > 1 ? $" +{p.Kits.Count - 1} more" : "")} - "
@@ -1333,7 +1334,7 @@ public partial class Main : Node2D
         if (nearestSurface < SectorState.SurveyRangeM && SiteLine(p, nearest) is { Length: > 0 } siteLine) target += $"\n{siteLine}";
         _pilotSurveyM = SectorState.SurveyRangeOf(p); // #172
 
-        return new HudSections(StatusCard(status), ShipCard(p, ship), StationsCard(ShipyardSummary()), TargetCard(p, target), GoalsCard());
+        return new HudSections(StatusCard(status), ShipCard(p, ship), StationsCard(ShipyardSummary()), TargetCard(p, target), GoalsCard()) { Colonies = ColoniesCard() };
     }
 
     private string LandedLine(CraftState p)
@@ -1467,6 +1468,7 @@ public partial class Main : Node2D
         DrawPoints(renderTimeS); // #122
         DrawHazards(renderTimeS); // #123
         DrawMegas(renderTimeS); // #126
+        DrawColonies(renderTimeS); // #190
         DrawMoves(renderTimeS); // #127
         DrawEdgeArrows(renderTimeS); // #101
         DrawHover(renderTimeS); // #108

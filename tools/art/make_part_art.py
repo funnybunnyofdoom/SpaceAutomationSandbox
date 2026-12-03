@@ -718,7 +718,46 @@ def mass_driver(a):
     return b, d
 
 
+def colony_hub(a):
+    """A colony hub (#190): a glass dome over a little green, with an airlock at the front."""
+    b, d = panel(), Img()
+    d.disc(8, 9, 5.6, OUT); d.disc(8, 9, 4.8, shade(a, 0.55))
+    d.disc(8, 9, 4.0, (120, 190, 220, 255)); d.disc(7, 8, 1.6, (200, 235, 250, 255))
+    d.rect(5, 10, 11, 12, (90, 160, 70, 255)); d.set(6, 10, (140, 200, 90, 255)); d.set(10, 11, (140, 200, 90, 255))
+    d.rect(7, 1, 8, 3, a); d.hline(6, 9, 1, OUT)
+    return b, d
+
+
+def heater(a):
+    """A planetary heater (#190): a glowing core between radiator fins."""
+    b, d = panel(), Img()
+    for x in (2, 4, 11, 13): d.vline(x, 3, 12, shade(a, 0.55)); d.set(x, 3, OUT)
+    d.rect(6, 4, 9, 11, OUT); d.rect(7, 5, 8, 10, a); d.vline(7, 6, 9, (255, 230, 160, 255))
+    return b, d
+
+
+def gas_plant(a):
+    """A gas plant (#190): a tank of ice feeding a stack that breathes out air."""
+    b, d = panel(), Img()
+    d.rect(2, 7, 7, 13, SHADOW); d.outline(2, 7, 7, 13, OUT); d.rect(3, 9, 6, 12, (200, 230, 245, 255))
+    d.rect(9, 3, 12, 13, shade(a, 0.6)); d.outline(9, 3, 12, 13, OUT); d.vline(10, 4, 12, a)
+    for x, y in ((10, 1), (12, 0), (11, 2)): d.set(x, y, shade(a, 1.5))
+    d.hline(7, 9, 10, RIVET)
+    return b, d
+
+
+def seeder(a):
+    """A seeder (#190): a hopper of seed over sprouting rows."""
+    b, d = panel(), Img()
+    d.rect(4, 2, 11, 6, SHADOW); d.outline(4, 2, 11, 6, OUT); d.rect(5, 3, 10, 5, (150, 120, 70, 255))
+    d.vline(8, 7, 8, OUT)
+    for y in (10, 13):
+        for x in range(2, 14, 3): d.set(x, y, a); d.set(x, y - 1, shade(a, 1.3))
+    return b, d
+
+
 DRAW = {
+    "colony_hub": colony_hub, "heater": heater, "gas_plant": gas_plant, "seeder": seeder,
     "hull": hull, "cockpit": cockpit, "thruster": thruster, "battery": battery, "solar_panel": solar,
     "cargo": cargo, "drill": drill, "fabricator": fabricator, "anchor_clamp": anchor_clamp,
     "foundation": foundation, "docking_port": docking_port, "storage_silo": storage_silo, "refinery": refinery,

@@ -42,6 +42,8 @@ public static class CivilizationRows
                 "Attitude from -100 to +100; the mark is where it's heading"),
         };
         if (f.Race is { } race) rows.Add(new("crew", $"{race.Name}" + (f.RaceView == 0 ? "" : f.RaceId == sector.Race.Id ? $": your own race, {f.RaceView:+0;-0}" : $": sees the {sector.Race.Name} {f.RaceView:+0;-0}"), f.RaceView < 0 ? Severity.Warning : f.RaceView > 0 ? Severity.Good : Severity.Muted, Tip: race.Description));
+        foreach (var colony in sector.Colonies.Where(c => c.FactionId == f.Id)) // #190
+            rows.Add(new("planet", $"{colony.Population / 1e6:0.#} million {(colony.Machine ? "machines" : "people")} on {sector.GetBody(colony.BodyId).Name}", Severity.Muted, Link: TargetRef.Of(sector.GetBody(colony.BodyId))));
         if (f.Goodwill > 0) rows.Add(new("trade", $"goodwill {f.Goodwill:0.0} of {Faction.MaxGoodwill:0}", Severity.Good, f.Goodwill / Faction.MaxGoodwill, Tip: "From trade and gifts"));
         if (f.Grievance >= 1) rows.Add(new("mining", $"grievance {f.Grievance:0}", Severity.Warning, f.Grievance / 100, Tip: "From mining in their system; fades with time. Full bar: 100"));
         if (sector.Tick < f.TruceUntilTick) rows.Add(new("clock", $"truce for {(f.TruceUntilTick - sector.Tick) * FixedStepClock.TickSeconds / 60:0} more min"));

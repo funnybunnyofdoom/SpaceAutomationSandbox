@@ -153,6 +153,9 @@ public sealed class CraftState
     /// <summary>Crew's food and water, as a multiple of the usual (#116). Set every tick; not saved.</summary>
     internal double CrewSupplyFactor { get; set; } = 1;
 
+    /// <summary>What the colony this station serves needs delivered, kg an hour (#190): worked out every tick, not saved.</summary>
+    internal IReadOnlyDictionary<string, double>? ColonyNeeds { get; set; }
+
     /// <summary>Why the crew can't run the craft this tick ("no food", "needs 3 crew (has 1)"…), or null. Not saved.</summary>
     public string? CrewShortReason { get; internal set; }
 
@@ -292,6 +295,10 @@ public sealed class CraftState
     public double QuantumChargeKJ { get; internal set; }
     public bool QuantumRequested { get; internal set; }
     public long QuantumReadyTick { get; internal set; }
+
+    /// <summary>People aboard leaving a colony (#190), and the colony they left: they settle at the next colony of yours it's at. Saved.</summary>
+    public int Settlers { get; internal set; }
+    public int SettlersFrom { get; internal set; }
 
     /// <summary>It has stopped obeying (#197): no jobs, no orders, until it's reset, let go or fought. Saved.</summary>
     public bool Rebel { get; internal set; }

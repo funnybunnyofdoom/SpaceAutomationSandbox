@@ -55,6 +55,7 @@ public sealed partial class SectorState
     private void RemoveBody(CelestialBodyState body)
     {
         ReachMilestone("dismantled"); // #38
+        ColonyWorldGone(body); // #190: its people flee
         if (ClaimantOf(body.Id) is { } owner) Chat(owner, CivMoment.Deed); // #177: a world gone from their sky
         // The remnant scatters as debris: whole kg into the ledger, as the bulk material.
         var remnant = body.WholeMassKg;

@@ -80,6 +80,10 @@ public static class PartFacts
         Add(p.RanchRateKgPerS > 0, "mat_food", $"Takes native animals as food at {N(p.RanchRateKgPerS)} kg/s.");
         Add(p.PenCapacityKg > 0, "life", $"Carries up to {N(p.PenCapacityKg / 1000)} t of live animals to another world.");
         Add(p.AntimatterCapacityKg > 0, "mat_antimatter", $"Contains {N(p.AntimatterCapacityKg)} kg of antimatter. It explodes if the power fails for long.");
+        Add(p.IsColonyHub, "crew", "Landed on a planet or moon with 20 crew aboard, founds a colony there. The colony's needs and gifts come through it."); // #190
+        Add(p.HeatKPerHour > 0, "star", $"Landed and powered, warms its world {N(p.HeatKPerHour)} K an hour.");
+        Add(p.AirAtmPerHour > 0, "mat_ice", $"Landed and powered, turns ice in the hold into {N(p.AirAtmPerHour)} atm of air an hour for its world.");
+        Add(p.SeedPerHour > 0, "life", "Landed and powered, plants life on a world with water from the hold: three times as fast with biomass. Not on a frozen, dry or scorched world.");
         Add(p.IsQuantumDrive, "speed", "Charges, then jumps to its target within the star system.");
         if (facts.Count == 0) facts.Add(new("hull", "Joins parts together."));
         Add(p.PowerUseKW > 0, "power", $"Uses {N(p.PowerUseKW)} kW while working.");
@@ -102,7 +106,7 @@ public static class PartFacts
         : p.CargoCapacityKg > 0 || p.AntimatterCapacityKg > 0 || p.TeleportRangeM > 0 ? "Storage"
         : p.IsControlSource || p.IsAnchorClamp || p.IsFoundation ? "Structure"
         : p.Id == "paint_bay" || p.MiningRateKgPerS > 0 || p.RefiningRateKgPerS > 0 || p.FabricationRateKgPerS > 0 || p.ConverterKW > 0 || p.EjectionRateKgPerS > 0
-          || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 || p.SurveyRangeM > 0 || p.ScoopKgPerS > 0 || p.TractorRangeM > 0 || p.CloakRevealM > 0 || p.IsSailLaser || p.IsLightSail ? "Industry"
+          || p.ResearchRatePerS > 0 || p.SalvageRateKgPerS > 0 || p.RepairRateKgPerS > 0 || p.NanoRepairKgPerS > 0 || p.SurveyRangeM > 0 || p.ScoopKgPerS > 0 || p.TractorRangeM > 0 || p.CloakRevealM > 0 || p.IsSailLaser || p.IsLightSail || p.HeatKPerHour > 0 || p.AirAtmPerHour > 0 || p.SeedPerHour > 0 ? "Industry"
         : "Structure";
 
     private static string N(double value) => value.ToString("#,0.####", CultureInfo.InvariantCulture);

@@ -32,6 +32,7 @@ public sealed partial class SectorState
     {
         if (station.Stats.DockingPorts.Count == 0 || Movable(station)) return 0;
         var fuel = AutoFuelKg(station, materialId); // generators' fuel (#78), crewed or not
+        if (station.ColonyNeeds is { } needs && needs.TryGetValue(materialId, out var perHour)) fuel += (long)Math.Ceiling(perHour * AutoSupplyHours); // a colony's (#190)
         if (station.LegacyNoCrew || station.Crew <= 0) return fuel;
         var seconds = AutoSupplyHours * 3600;
         return fuel + materialId switch
@@ -64,6 +65,7 @@ public sealed partial class SectorState
     {
         var wanted = station.Requests.Keys.ToList();
         if (AutoSupplyKg(station, FoodMaterial) > 0) wanted.AddRange(new[] { FoodMaterial, WaterMaterial });
+        if (station.ColonyNeeds is { } needs) wanted.AddRange(needs.Keys); // #190
         foreach (var gen in station.Stats.GeneratorList) // their fuel (#78)
             foreach (var material in gen.BurnsKg.Keys)
                 if (AutoSupplyKg(station, material) > 0) wanted.Add(material);

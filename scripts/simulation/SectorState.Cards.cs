@@ -58,6 +58,10 @@ public static class DiscoveryCards
             s => AnyBody(s, b => b.LifeFound && b.HasAnimals)),
         new("exotic_ore", "Riches", "Exotic ore", "It shouldn't exist, and it hums when you hold it. The engines of the future will be made from this.", "exotic_ore",
             s => AnyBody(s, b => b.SurveyedDeposit("exotic_ore", allowBulk: false) > 0)),
+        new("colony", "Colonies", "A new colony", "Twenty people, a dome and a field of seedlings under glass. Every world we call home started like this.", "colony",
+            s => s.MilestonesReached.ContainsKey("colony")), // #190
+        new("garden", "Colonies", "A garden world", "Seas where there was dust, air where there was none, green where there was rock. We didn't find this world. We made it.", "garden",
+            s => s.GardenWorld()),
         new("derelict", "Remains", "A derelict", "A ship nobody came back for. Her logs end mid-sentence; her hold is still full.", "derelict",
             s => AnyPoint(s, PointType.Derelict)),
         new("ruin", "Remains", "A ruin", "Walls older than our species, built by hands that weren't hands. Someone was here first.", "ruin",

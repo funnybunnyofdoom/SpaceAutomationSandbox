@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "magnetic_shield",
+  "name": "Magnetic shield",
+  "description": "A field generator held between a world and its star. Finished, the world keeps the air terraforming gave it instead of losing it to the stellar wind.",
+  "tech": "magnetic_shielding",
+  "place": "planet",
+  "altitudeM": 12000,
+  "stages": [
+    {
+      "name": "Generator frame",
+      "materialsKg": {
+        "metal": 50000,
+        "composites": 10000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Superconducting coils",
+      "materialsKg": {
+        "superconductors": 30000,
+        "electronics": 10000
+      },
+      "workMinutes": 40
+    }
+  ],
+  "effect": {
+    "magneticShield": true
+  },
+  "upkeepKgPerHour": {
+    "electronics": 50
+  },
+  "grievance": 4
+}

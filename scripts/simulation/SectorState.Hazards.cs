@@ -29,6 +29,10 @@ public sealed class Hazard
 
     /// <summary>Meteorites that came down, kg (meteors).</summary>
     public long FallenKg { get; internal set; }
+
+    /// <summary>A comet steered into a world (#190): the world it strikes, and when.</summary>
+    public BodyId CrashTarget { get; internal set; }
+    public long CrashTick { get; internal set; }
 }
 
 /// <summary>A rock of a meteor shower. It's too small for the mass ledger; what comes down on a body is counted there.</summary>
@@ -125,6 +129,12 @@ public sealed partial class SectorState
             if (!hazard.Begun && Tick >= hazard.StartTick) BeginHazard(hazard);
             if (!hazard.Begun) continue;
             if (hazard.Kind is HazardKind.Comet or HazardKind.Rogue && !_byId.ContainsKey(hazard.Body)) { _hazards.RemoveAt(i); continue; } // mined away
+            if (!hazard.CrashTarget.IsNone && Tick >= hazard.CrashTick)
+            {
+                if (_byId.TryGetValue(hazard.CrashTarget, out var struck)) CometStrikes(GetBody(hazard.Body), struck);
+                _hazards.RemoveAt(i);
+                continue;
+            }
             if (Tick >= hazard.EndTick) { EndHazard(hazard); _hazards.RemoveAt(i); continue; }
             switch (hazard.Kind)
             {

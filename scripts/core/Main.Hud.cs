@@ -155,6 +155,7 @@ public partial class Main
             rows.Add(new HudRow("target", parts[0]));
             rows.Add(new HudRow("speed", string.Join("   ", parts.Skip(1)), line.Contains("MATCHED") ? Severity.Good : Severity.Normal));
         }
+        if (body is not null) rows.AddRange(HabitabilityRows(body)); // #190
         rows.Add(CycleRow()); // #107
         return new HudCardData(heading, rows, craft?.Design, craft is not null ? null : body is null ? "target" : UiIcons.BodyIcon(body));
     }

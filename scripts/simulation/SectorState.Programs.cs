@@ -309,6 +309,9 @@ public sealed partial class SectorState
                 return StepResult.Busy;
             }
 
+            case StepKind.Impact: // #190: drop the hold's ice and water on a world
+                return DoImpact(craft, step, out words);
+
             case StepKind.Message:
                 if (step.Text.Length > 0 && (job.LastMessageTick < 0 || (Tick - job.LastMessageTick) * FixedStepClock.TickSeconds >= ProgramMessageS))
                 {
@@ -576,6 +579,7 @@ public sealed partial class SectorState
             case StepKind.Message: return step.Text.Length == 0 ? "it has no words" : null;
             case StepKind.Signal: return step.Text.Trim().Length == 0 ? "it names no signal" : null;
             case StepKind.Tow: return craft.Stats.TractorRangeM <= 0 ? $"{craft.Name} has no tractor beam" : !step.Off && !_craftsById.ContainsKey(new CraftId(step.StationId)) ? "no craft to tow is chosen" : null;
+            case StepKind.Impact: return craft.Stats.CargoCapacityKg <= 0 ? $"{craft.Name} has no cargo bay" : step.BodyId == 0 && step.BodyChoice == 0 ? "no world is chosen" : null;
             case StepKind.Eject: return craft.Stats.CargoCapacityKg <= 0 ? $"{craft.Name} has no cargo bay" : null;
             default: return null;
         }
@@ -602,6 +606,7 @@ public sealed partial class SectorState
             StepKind.Message => $"Say \"{step.Text}\"",
             StepKind.Tow => step.Off ? "Let go of what it's towing" : $"Take {(_craftsById.TryGetValue(new CraftId(step.StationId), out var tow) ? tow.Name : "...")} in tow",
             StepKind.Signal => $"{(step.Off ? "Clear" : "Raise")} the signal \"{step.Text.Trim()}\" in this system",
+            StepKind.Impact => $"Drop ice and water on {Body()}",
             StepKind.Eject => $"Eject {(step.MaterialChoice == 0 && step.Material.Length == 0 ? "everything but fuel" : Material())} in a cargo pod",
             _ => $"If {(step.Until is { } test ? Describe(test, choices) : "...")}",
         };

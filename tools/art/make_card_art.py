@@ -309,7 +309,35 @@ def wormhole():
     return space("wormhole", (140, 100, 230, 255)), f
 
 
+def colony():
+    """A colony (#190): domes on a grey world's horizon, green under the glass, a lander beside them."""
+    f = Layer()
+    for x in range(W):
+        top = 28 + round(2 * math.sin(x / 9))
+        for y in range(top, H): f.set(x, y, mix(hexc("#6a6a78"), hexc("#3a3a48"), (y - top) / 12))
+    for cx, r in ((22, 7), (35, 5), (45, 4)):
+        f.shape(cx, 29, r, r, ramp(hexc("#78b8d8")), clip=lambda x, y: y <= 29)
+        f.shape(cx, 29, r - 1.5, max(1, r - 3), ramp(hexc("#5aa04a")), clip=lambda x, y: y <= 29 and y >= 27)
+        f.set(cx - r // 2, 29 - r + 2, WHITE)
+    f.shape(54, 26, 3, 3, ramp(hexc("#c8c8d0")))
+    f.outline()
+    return space("colony", (120, 160, 220, 255), (30, 10)), f
+
+
+def garden():
+    """A garden world (#190): blue seas, green land, white caps and a bright rim of air."""
+    f = Layer()
+    for r, c in ((16, "#a8d8ff"),): f.shape(30, 21, r, r, [hexc(c)] * 4)
+    ball(f, 30, 21, 15, "#3a70b8")
+    for x, y, rx, ry in ((24, 18, 6, 4), (36, 25, 6, 3), (30, 13, 4, 2), (22, 27, 3, 2)):
+        f.shape(x, y, rx, ry, ramp(hexc("#5aa850")), p=2.2)
+    f.shape(30, 7, 6, 2, [hexc("#f0f4f8")] * 4); f.shape(30, 35, 5, 2, [hexc("#f0f4f8")] * 4)
+    f.outline()
+    return space("garden", (90, 170, 240, 255), (30, 21)), f
+
+
 CARDS = {
+    "colony": colony, "garden": garden,
     "planet": planet, "moon": moon, "asteroid": asteroid, "ice_body": ice_body, "gas_giant": gas_giant, "comet": comet,
     "star_yellow": lambda: star("#ffd060", "#ffb040", "yellow"), "star_red": lambda: star("#ff6a4a", "#c03a3a", "red"),
     "star_blue": lambda: star("#a8c8ff", "#5a8aff", "blue"),

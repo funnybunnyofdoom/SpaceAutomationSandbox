@@ -46,6 +46,7 @@ public partial class Main
         public ShaderMaterial Material = null!;
         public string Surface = "";
         public int Sites = -1;
+        public int World = -1;
         public int Craters;
         public bool Visible;
         public readonly Vector4[] CraterData = new Vector4[ShaderCraters], CraterColors = new Vector4[ShaderCraters];
@@ -261,8 +262,6 @@ public partial class Main
             visual.Material.SetShaderParameter("base_color", Rgb(BodyColor(body)));
             visual.Material.SetShaderParameter("tile_offset", new Vector2(Mathf.Floor(BodyVariation(body.Id, 4) * 128), Mathf.Floor(BodyVariation(body.Id, 5) * 128)));
             if (_surfaces.TryGetValue("ore_veins", out var veins)) visual.Material.SetShaderParameter("veins", veins.Texture);
-            var air = AtmosphereOf(body);
-            visual.Material.SetShaderParameter("atmosphere", new Vector4(air.R, air.G, air.B, air.A));
             _bodyVisuals[body.Id] = visual;
         }
         SetVisible(visual, true);
@@ -284,6 +283,7 @@ public partial class Main
             var length = System.Math.Sqrt(d.X * d.X + d.Y * d.Y);
             if (length > 0) material.SetShaderParameter("light_dir", new Vector2((float)(d.X / length), (float)(d.Y / length)));
         }
+        SendWorld(body, visual); // #190: its air, seas and ice, as terraforming changes them
         SendSites(body, visual);
         SendCraters(body, visual, centre);
         RenderingServer.CanvasItemClear(visual.Item);
@@ -294,10 +294,39 @@ public partial class Main
 
     // --- Air (#180; the creator's choice: planets and gas giants have air) ---
 
+    /// <summary>A world's air, seas and ice caps (#190), resent when they change.</summary>
+    private void SendWorld(CelestialBodyState body, BodyVisual visual)
+    {
+        var air = AtmosphereOf(body);
+        float seas = 0, caps = 0;
+        var frozen = false;
+        if (SectorState.CanHostColony(body))
+        {
+            var c = _sector.ConditionsOf(body);
+            frozen = c.Frozen;
+            seas = c.Water < 0.03 || c.TemperatureK > 373 ? 0 : (float)c.Water;
+            caps = c.Water < 0.03 ? 0 : frozen ? 0.25f : Mathf.Clamp((float)(300 - c.TemperatureK) / 80, 0, 0.3f) * Mathf.Min(1, (float)c.Water * 4);
+        }
+        var state = System.HashCode.Combine((int)(air.A * 1000), (int)(air.R * 64), (int)(air.B * 64), (int)(seas * 100), (int)(caps * 100), frozen);
+        if (visual.World == state) return;
+        visual.World = state;
+        visual.Material.SetShaderParameter("atmosphere", new Vector4(air.R, air.G, air.B, air.A));
+        visual.Material.SetShaderParameter("seas", seas);
+        visual.Material.SetShaderParameter("frozen_seas", frozen);
+        visual.Material.SetShaderParameter("caps", caps);
+    }
+
     /// <summary>A world's air: its colour, and A its thickness as a share of its radius (0: none). View only.</summary>
     private Color AtmosphereOf(CelestialBodyState body)
     {
         if (body.Kind == BodyKind.GasGiant) { var c = BodyColor(body).Lerp(Colors.White, 0.35f); return new Color(c.R, c.G, c.B, 0.07f); }
+        if (SectorState.CanHostColony(body)) // #190: thick or thin, clean or foul, as it is now
+        {
+            var w = _sector.ConditionsOf(body);
+            if (w.AirAtm < 0.03) return new Color(0, 0, 0, 0);
+            var tint = new Color(0.85f, 0.7f, 0.4f).Lerp(new Color(0.45f, 0.72f, 1f), (float)w.Breathable).Lerp(BodyColor(body), 0.15f);
+            return new Color(tint.R, tint.G, tint.B, 0.02f + 0.03f * Mathf.Min(2f, (float)w.AirAtm));
+        }
         if (body.Kind != BodyKind.Planet || body.Id.Value >= SectorState.PointBodyIdBase) return new Color(0, 0, 0, 0);
         var sky = new Color(0.45f, 0.72f, 1f).Lerp(BodyColor(body), body.HasLife ? 0.1f : 0.4f);
         return new Color(sky.R, sky.G, sky.B, 0.05f);

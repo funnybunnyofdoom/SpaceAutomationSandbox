@@ -279,6 +279,9 @@ public partial class MegaPanel : PanelContainer
             if (e.PowerKW > 0) what.Add($"{e.PowerKW * share / 1000:0.#} MW{(e.PowerToSystem ? " to your stations in the system" : "")}");
             if (e.LiftKgPerMinute > 0) what.Add($"lifts {e.LiftKgPerMinute * share / 1000:0.#} t a minute");
             if (e.FabricationKgPerS > 0) what.Add($"builds {e.FabricationKgPerS * share:0} kg/s more");
+            if (e.TerraformKPerHour != 0) what.Add($"{(e.TerraformKPerHour > 0 ? "warms" : "cools")} {s.GetBody(p.BodyId).Name} {Math.Abs(e.TerraformKPerHour * share):0.##} K an hour"); // #190
+            if (e.TerraformAirPerHour > 0) what.Add($"{e.TerraformAirPerHour * share:0.###} atm of air an hour");
+            if (e.MagneticShield) what.Add(share >= 1 ? "keeps its world's air" : "a shield once all its stages are done");
             if (e.WarpsWorld) what.Add(share >= 1 ? "a warp to another star system (Move a world, Round)" : "a warp once all its stages are done"); // #132
             gives.Set(p.Neglected ? new HudRow("warn", $"Stopped: its hub lacks {Kg(kind.UpkeepKgPerHour)} an hour for upkeep", Severity.Bad)
                 : new HudRow("ok", share > 0 ? "Gives " + string.Join(", ", what) : "Gives nothing until its first stage is done", share > 0 ? Severity.Good : Severity.Muted));

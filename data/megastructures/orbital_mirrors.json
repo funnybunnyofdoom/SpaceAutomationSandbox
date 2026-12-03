@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "orbital_mirrors",
+  "name": "Orbital mirrors",
+  "description": "Mirrors round a planet or moon that turn more sunlight onto it. Each finished stage warms the world further; finished, 1.5 K an hour.",
+  "tech": "planetary_terraforming",
+  "place": "planet",
+  "altitudeM": 6000,
+  "stages": [
+    {
+      "name": "First mirror arc",
+      "materialsKg": {
+        "metal": 30000,
+        "composites": 20000,
+        "electronics": 5000
+      },
+      "workMinutes": 25
+    },
+    {
+      "name": "Second mirror arc",
+      "materialsKg": {
+        "metal": 30000,
+        "composites": 20000,
+        "electronics": 5000
+      },
+      "workMinutes": 25
+    },
+    {
+      "name": "Steering array",
+      "materialsKg": {
+        "metal": 10000,
+        "electronics": 15000,
+        "composites": 5000
+      },
+      "workMinutes": 30
+    }
+  ],
+  "effect": {
+    "terraformKPerHour": 1.5
+  },
+  "upkeepKgPerHour": {
+    "electronics": 40
+  },
+  "grievance": 4
+}

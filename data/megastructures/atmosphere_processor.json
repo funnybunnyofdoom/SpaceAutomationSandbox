@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "id": "atmosphere_processor",
+  "name": "Atmosphere processor",
+  "description": "Towers and orbital scoops that thicken a world's air and make it breathable: finished, 0.03 atm an hour.",
+  "tech": "planetary_terraforming",
+  "place": "planet",
+  "altitudeM": 6000,
+  "stages": [
+    {
+      "name": "Ground towers",
+      "materialsKg": {
+        "metal": 40000,
+        "composites": 15000,
+        "electronics": 10000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Orbital scoops",
+      "materialsKg": {
+        "metal": 30000,
+        "electronics": 15000,
+        "composites": 10000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Catalyst beds",
+      "materialsKg": {
+        "electronics": 20000,
+        "composites": 20000,
+        "superconductors": 5000
+      },
+      "workMinutes": 40
+    }
+  ],
+  "effect": {
+    "terraformAirPerHour": 0.03
+  },
+  "upkeepKgPerHour": {
+    "electronics": 60
+  },
+  "grievance": 4
+}

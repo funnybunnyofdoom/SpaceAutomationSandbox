@@ -6,7 +6,11 @@ using SpaceAutomationSandbox.Core;
 namespace SpaceAutomationSandbox.UI;
 
 /// <summary>What the HUD shows this frame, by area.</summary>
-public sealed record HudSections(HudCardData Status, HudCardData Ship, HudCardData Stations, HudCardData Target, HudCardData Goals);
+public sealed record HudSections(HudCardData Status, HudCardData Ship, HudCardData Stations, HudCardData Target, HudCardData Goals)
+{
+    /// <summary>Your colonies (#190).</summary>
+    public HudCardData Colonies { get; init; } = HudCardData.None;
+}
 
 /// <summary>
 /// The in-flight HUD (#51, graphical since #101): cards on the left, so the side panels (which open on the right) never cover them:
@@ -23,7 +27,7 @@ public partial class Hud : Control
 
     private readonly GameSettings _settings;
     private readonly Action _saveSettings;
-    private HudCard _status = null!, _ship = null!, _stations = null!, _target = null!, _goals = null!;
+    private HudCard _status = null!, _ship = null!, _stations = null!, _colonies = null!, _target = null!, _goals = null!;
     private PanelContainer _help = null!;
     private VBoxContainer _left = null!, _bottom = null!;
 
@@ -84,6 +88,7 @@ public partial class Hud : Control
         _left.AddChild(_status = Card("Messages"));
         _left.AddChild(_ship = Card("Ship"));
         _left.AddChild(_stations = Card("Stations"));
+        _left.AddChild(_colonies = Card("Colonies")); // #190
         _left.AddChild(_goals = Card("Goals")); // new-player goal list (#65)
 
         // Bottom left, growing upwards.
@@ -116,6 +121,7 @@ public partial class Hud : Control
         _status.Set(sections.Status);
         _ship.Set(sections.Ship);
         _stations.Set(sections.Stations);
+        _colonies.Set(sections.Colonies);
         _target.Set(sections.Target);
         _goals.Set(sections.Goals);
         // On a short screen the two columns would meet (#96): goals give way first, then the stations scroll in the room left (#150),
@@ -155,7 +161,7 @@ public partial class Hud : Control
         float Needed()
         {
             var total = 0f;
-            foreach (var card in new[] { _status, _ship, _stations, _goals, _target })
+            foreach (var card in new[] { _status, _ship, _stations, _colonies, _goals, _target })
                 if (card.Visible) total += 6 + card.HeightAt(width, card == _goals ? squeezed >= 1 : card == _target ? squeezed >= 2 : card == _stations && squeezed >= 3, card == _stations ? limit : null);
             return total;
         }

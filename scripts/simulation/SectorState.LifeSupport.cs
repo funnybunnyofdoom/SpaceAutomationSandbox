@@ -144,6 +144,12 @@ public sealed partial class SectorState
         var room = craft.Stats.CrewCapacity - craft.Crew;
         if (room <= 0) return new(false, $"{craft.Name} has no habitat room{(craft.Stats.CrewCapacity == 0 ? " (no habitat)" : "")}.");
         if (count > room) return new(false, $"{craft.Name} has habitat room for {room} more.");
+        if (RecruitingColony(craft) is { } colony && colony.Population - count >= FoundingPeople) // at a colony: its people, for nothing (#190)
+        {
+            colony.Population -= count;
+            craft.Crew += count;
+            return new(true, $"{craft.Name}: {count} crew joined from {GetBody(colony.BodyId).Name}'s colony ({craft.Crew}/{craft.Stats.CrewCapacity}).");
+        }
         var (foodKg, waterKg) = RecruitCostKg;
         var cost = new Dictionary<string, long> { [FoodMaterial] = foodKg * count, [WaterMaterial] = waterKg * count };
         var shortfall = craft.Inventory.Shortfall(cost);

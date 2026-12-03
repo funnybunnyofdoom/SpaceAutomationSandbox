@@ -218,6 +218,7 @@ public sealed partial class SectorState
         // to "TimeS of the next tick" (matters for exact save/load equivalence).
         var midTickS = (Tick + 0.5) * FixedStepClock.TickSeconds;
         var endS = (Tick + 1) * FixedStepClock.TickSeconds;
+        RefreshColonyNeeds(); // #190: before jobs look at what stations want
         StepFlyTo(); // #108
         StepMegas(); // megastructures (#126): first, so that their storage counts all tick
         StepMoves(); // moving worlds (#127)
@@ -290,6 +291,8 @@ public sealed partial class SectorState
         StepTows(); // #193
         StepCloaks(); // #193
         StepUprising(); // #197
+        StepColonies(); // #190
+        StepTerraforming(); // #190
         StepCrew(); // #176
 
         // Shipyards advance after movement, so a finished craft is placed against the yard's new position.

@@ -140,6 +140,14 @@ public sealed record PartDefinition
     /// <summary>A cloaking device (#193): cloaked, the craft is hidden from beyond this distance, using its power. The best aboard counts.</summary>
     public double CloakRevealM { get; init; }
 
+    /// <summary>A colony hub (#190): landed with 20 crew, it founds a colony on its world.</summary>
+    public bool IsColonyHub { get; init; }
+
+    /// <summary>Terraforming parts (#190), landed and powered: kelvin an hour a heater warms its world; atm of air a gas plant makes an hour; sites a seeder greens an hour.</summary>
+    public double HeatKPerHour { get; init; }
+    public double AirAtmPerHour { get; init; }
+    public double SeedPerHour { get; init; }
+
     /// <summary>A sail laser (#201): pushes light-sail craft from its station to another sail laser's, here or in another system.</summary>
     public bool IsSailLaser { get; init; }
 

@@ -34,6 +34,9 @@ uniform vec3 flora_color = vec3(0.3, 0.6, 0.25);
 
 uniform float beam_angle = -10.0;   // (#191) a pulsar's beam direction, radians; below -5 none
 uniform vec4 atmosphere = vec4(0.0); // (#180) colour; a = thickness as a share of the radius, 0 for none
+uniform float seas = 0.0;            // (#190) share of the ground under water
+uniform bool frozen_seas = false;    // the water is ice
+uniform float caps = 0.0;            // polar ice caps, as a share of the way from the poles
 
 varying vec2 at_px;
 
@@ -108,6 +111,17 @@ float night_shade(vec2 n, vec2 cell) {
 vec3 solid(vec2 p, vec2 cell) {
 	vec3 bulk = base_color * ground(p);
 	vec3 col = bulk;
+
+	// Seas and ice caps (#190): low ground under water (or ice), and white round the poles of a cold world.
+	if (seas > 0.0) {
+		float land = patches(p / max(radius_m * 0.22, 40.0)) * 0.7 + patches(p / max(radius_m * 0.07, 12.0) + 3.0) * 0.3;
+		if (land + (bayer(cell) - 0.5) * 0.04 < 0.2 + seas * 0.6)
+			col = (frozen_seas ? vec3(0.78, 0.85, 0.92) : vec3(0.16, 0.33, 0.55)) * mix(vec3(1.0), ground(p), 0.25);
+	}
+	if (caps > 0.0) {
+		float lat = abs(p.y) / radius_m + (patches(p / max(radius_m * 0.1, 10.0)) - 0.5) * 0.16;
+		if (lat > 1.0 - caps) col = vec3(0.9, 0.94, 0.98) * mix(vec3(1.0), ground(p), 0.2);
+	}
 
 	// Native plants (#92): patches over the ground, thicker where a site's cover is higher, blending between sites.
 	if (has_flora && site_count > 0) {

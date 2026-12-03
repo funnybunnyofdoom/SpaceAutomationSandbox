@@ -328,6 +328,20 @@ def mega_girder():
     return px
 
 
+def dome():
+    """A colony dome (#190), seen from above: a glass bubble over green, with a lit rim and a bright highlight."""
+    px = blank()
+    rim, glass, green, lit, frame = (60, 70, 84, 255), (120, 180, 210, 255), (96, 168, 84, 255), (210, 240, 250, 255), (150, 160, 176, 255)
+    for y in range(N):
+        for x in range(N):
+            d = math.hypot(x + 0.5 - 8, y + 0.5 - 8)
+            if d <= 7.2: put(px, x, y, rim)
+            if d <= 6.2: put(px, x, y, green if (x * 7 + y * 3) % 5 and d > 2 else glass)
+    for i in range(3, 13): put(px, i, 8, frame); put(px, 8, i, frame)
+    put(px, 5, 4, lit); put(px, 6, 4, lit); put(px, 4, 5, lit)
+    return px
+
+
 SPRITES = {}
 for i in range(3): SPRITES[f"flame_{i}"] = flame(i)
 for i in range(2): SPRITES[f"flash_{i}"] = flash(i)
@@ -350,6 +364,7 @@ for i in range(3): SPRITES[f"shimmer_{i}"] = shimmer(i)
 for name, draw in (("mega_ring", mega_ring), ("mega_scaffold", mega_scaffold), ("mega_coil", mega_coil), ("mega_cable", mega_cable),
                    ("mega_climber", mega_climber), ("mega_collector", mega_collector), ("mega_girder", mega_girder)):
     SPRITES[name] = draw()
+SPRITES["dome"] = dome()
 
 
 def main():

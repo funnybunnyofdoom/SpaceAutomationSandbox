@@ -50,7 +50,7 @@ public sealed class MegaTests
     public void The_games_megastructures_are_usable_and_need_research()
     {
         Assert.Empty(Catalog.Megastructures.Problems);
-        Assert.Equal(new[] { "accretion_tap", "orbital_dock", "orbital_ring", "solar_swarm", "space_elevator", "world_engine", "wormhole_anchor" }, Catalog.Megastructures.Kinds.Select(k => k.Id));
+        Assert.Equal(new[] { "accretion_tap", "atmosphere_processor", "magnetic_shield", "orbital_dock", "orbital_mirrors", "orbital_ring", "solar_swarm", "space_elevator", "sunshade", "world_engine", "wormhole_anchor" }, Catalog.Megastructures.Kinds.Select(k => k.Id));
         Assert.All(Catalog.Megastructures.Kinds, k => Assert.True(Catalog.Research.TryGet(k.Tech, out _)));
         var (sector, _, _) = Game(researched: false);
         Assert.Contains("Research", sector.FoundBlocker(Kind("orbital_ring"), SectorGenerator.HomePlanet(sector)));

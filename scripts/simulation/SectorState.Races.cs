@@ -36,7 +36,8 @@ public sealed partial class SectorState
     public double MachinePowerFactorOf(CraftState craft) => Trait(craft, _power, CrewSkill.Power);
 
     /// <summary>A race's trait at work on one of your craft, with its named people's traits (#176).</summary>
-    private double Trait(CraftState craft, double factor, CrewSkill skill = CrewSkill.None) => IsPlayers(craft) ? factor * CrewFactor(craft, skill) : 1;
+    private double Trait(CraftState craft, double factor, CrewSkill skill = CrewSkill.None) =>
+        IsPlayers(craft) ? factor * CrewFactor(craft, skill) * (skill is CrewSkill.Mining or CrewSkill.Building or CrewSkill.Refining ? ColonyWorkforce(craft) : 1) : 1; // a colony's workforce (#190)
 
     /// <summary>Takes a machine's power, by the race's trait.</summary>
     private bool UseMachinePower(CraftState craft, double kJ) => TryUsePower(craft, kJ * Trait(craft, _power, CrewSkill.Power));

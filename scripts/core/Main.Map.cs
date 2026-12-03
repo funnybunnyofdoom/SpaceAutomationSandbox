@@ -315,6 +315,7 @@ public partial class Main
             if (craft.Count(SectorState.IsPlayers) is > 0 and var mine) Count("fleet", $"{mine:N0}", NameColor);
             if (bodies.Any(b => b.DepositsKg.ContainsKey("exotic_ore"))) Count("mat_exotic_ore", "exotic ore", NameColor);
             if (bodies.Any(b => b.LifeFound)) Count("life", "life", Palette.Good);
+            if (PeopleAtStar(star.Id) is > 0 and var people) Count("crew", People(people), NameColor); // #190
             if (enemies > 0) Count("danger", $"{enemies} enem{(enemies == 1 ? "y" : "ies")}", Palette.Bad);
             if (owner is not null)
             {

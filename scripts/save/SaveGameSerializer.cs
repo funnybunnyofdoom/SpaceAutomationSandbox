@@ -110,6 +110,12 @@ public static class SaveGameSerializer
                 Wormholes = sector.Wormholes.Count > 0 ? sector.Wormholes.Select(w => new WormholeDto { Id = w.Id, MouthA = w.MouthA.Value, MouthB = w.MouthB.Value, OpenTick = w.OpenTick, CloseTick = w.CloseTick, Warned = w.Warned, Anchored = w.Anchored }).ToList() : null,
                 WormholeNextTick = sector.WormholeNextTick,
                 MachineUnrest = sector.MachineUnrest,
+                Colonies = sector.Colonies.Count > 0 ? sector.Colonies.Select(c => new ColonyDto // #190
+                {
+                    Id = c.Id, BodyId = c.BodyId.Value, StationId = c.StationId.Value, FactionId = c.FactionId, Population = c.Population, Machine = c.Machine, SelfSustaining = c.SelfSustaining, Evacuating = c.Evacuating,
+                    OwedKg = c.OwedKg.Count > 0 ? new SortedDictionary<string, double>(c.OwedKg, StringComparer.Ordinal) : null,
+                }).ToList() : null,
+                ColoniesStarted = sector.ColoniesStarted,
                 NextWormholeId = sector.NextWormholeId > 1 ? sector.NextWormholeId : 0,
                 ChatterTicks = sector.LastChatterTicks.Count > 0 ? new SortedDictionary<int, long>(sector.LastChatterTicks.ToDictionary(c => c.Key, c => c.Value)) : null,
                 ChatterWarned = sector.ChatterWarned.Count > 0 ? sector.ChatterWarned.OrderBy(i => i).ToList() : null,
@@ -127,7 +133,7 @@ public static class SaveGameSerializer
                         Next = sector.HazardNext.Select(n => new HazardNextDto { StarId = n.Key.Star, Kind = n.Key.Kind, Tick = n.Value }).ToList(),
                         Now = sector.Hazards.Select(h => new HazardDto
                         {
-                            Id = h.Id, Kind = h.Kind, StarId = h.Star.Value, BodyId = h.Body.Value, StartTick = h.StartTick, EndTick = h.EndTick, Roll = h.Roll, Begun = h.Begun, Warned = h.Warned, FallenKg = h.FallenKg,
+                            Id = h.Id, Kind = h.Kind, StarId = h.Star.Value, BodyId = h.Body.Value, StartTick = h.StartTick, EndTick = h.EndTick, Roll = h.Roll, Begun = h.Begun, Warned = h.Warned, FallenKg = h.FallenKg, CrashTarget = h.CrashTarget.Value, CrashTick = h.CrashTick,
                         }).ToList(),
                         Meteors = sector.Meteors.Select(m => new MeteorDto { X = m.Position.X, Y = m.Position.Y, Vx = m.Velocity.X, Vy = m.Velocity.Y, ExpireTick = m.ExpireTick }).ToList(),
                     }
@@ -194,6 +200,7 @@ public static class SaveGameSerializer
                     OriginalMassKg = b.OriginalMassKg != b.MassKg ? b.OriginalMassKg : 0,
                     StarClass = b.StarClass,
                     Nebula = b.Nebula,
+                    AirAtm = b.AirAtm, Breathable = b.Breathable, Water = b.Water, TempOffsetK = b.TempOffsetK, SeededLife = b.SeededLife, IceTarget = b.IceTarget.Value, // #190
                     Craters = b.Craters.Count > 0 ? b.Craters.Select(c => new CraterDto { BearingRad = c.BearingRad, MassKg = c.MassKg }).ToList() : null,
                     DensityKgPerM3 = b.DensityKgPerM3,
                     IsMineable = b.IsMineable,
@@ -277,6 +284,7 @@ public static class SaveGameSerializer
                     QuantumRequested = c.QuantumRequested,
                     QuantumReadyTick = c.QuantumReadyTick,
                     TowingId = c.TowingId.Value, Cloaked = c.Cloaked, CloakBrokenUntilTick = c.CloakBrokenUntilTick, // #193
+                    Settlers = c.Settlers, SettlersFrom = c.SettlersFrom, // #190
                     Rebel = c.Rebel,
                     PenAnimal = c.PenAnimal.Length > 0 ? c.PenAnimal : null,
                     PenTemper = c.PenTemper,
@@ -515,6 +523,7 @@ public static class SaveGameSerializer
                 craft.QuantumRequested = c.QuantumRequested;
                 craft.QuantumReadyTick = c.QuantumReadyTick;
                 (craft.TowingId, craft.Cloaked, craft.CloakBrokenUntilTick) = (new CraftId(c.TowingId), c.Cloaked, c.CloakBrokenUntilTick); // #193
+                (craft.Settlers, craft.SettlersFrom) = (Math.Max(0, c.Settlers), c.SettlersFrom); // #190
                 craft.Rebel = c.Rebel; // #197
                 craft.PenAnimal = c.PenAnimal ?? "";
                 craft.PenTemper = c.PenTemper;
@@ -685,7 +694,7 @@ public static class SaveGameSerializer
                 foreach (var h in hazards.Now ?? new List<HazardDto>())
                 {
                     if (sector.Bodies.All(b => b.Id.Value != h.StarId) || h.EndTick < h.StartTick || h.Kind == HazardKind.MeteorShower && h.BodyId == 0) throw new FormatException($"Hazard {h.Id} has an invalid place or time.");
-                    sector.RestoreHazard(new Hazard(h.Id, h.Kind, new BodyId(h.StarId), new BodyId(h.BodyId), h.StartTick, h.EndTick, h.Roll) { Begun = h.Begun, Warned = h.Warned, FallenKg = h.FallenKg });
+                    sector.RestoreHazard(new Hazard(h.Id, h.Kind, new BodyId(h.StarId), new BodyId(h.BodyId), h.StartTick, h.EndTick, h.Roll) { Begun = h.Begun, Warned = h.Warned, FallenKg = h.FallenKg, CrashTarget = new BodyId(h.CrashTarget), CrashTick = h.CrashTick });
                 }
                 foreach (var m in hazards.Meteors ?? new List<MeteorDto>())
                 {
@@ -718,6 +727,14 @@ public static class SaveGameSerializer
             sector.WormholeNextTick = dto.WormholeNextTick;
             if (dto.MachineUnrest is < 0 or > 100) throw new FormatException("Machine unrest is out of range.");
             sector.MachineUnrest = dto.MachineUnrest; // #197
+            foreach (var c in dto.Colonies ?? new List<ColonyDto>()) // #190
+            {
+                if (c.Id <= 0 || sector.Bodies.All(b => b.Id.Value != c.BodyId) || c.Population < 0 || double.IsNaN(c.Population)) throw new FormatException($"Colony {c.Id} is broken.");
+                var colony = new Colony { Id = c.Id, BodyId = new BodyId(c.BodyId), StationId = new CraftId(c.StationId), FactionId = c.FactionId, Population = c.Population, Machine = c.Machine, SelfSustaining = c.SelfSustaining, Evacuating = c.Evacuating };
+                foreach (var (material, kg) in c.OwedKg ?? new SortedDictionary<string, double>()) colony.OwedKg[material] = kg;
+                sector.RestoreColony(colony);
+            }
+            sector.ColoniesStarted = dto.ColoniesStarted;
             sector.RestoreNextWormholeId(dto.NextWormholeId);
             sector.RestoreChatter(dto.ChatterTicks ?? new SortedDictionary<int, long>(), dto.ChatterWarned ?? new List<int>()); // #177
             foreach (var p in dto.People ?? new List<PersonDto>()) // #176
@@ -939,6 +956,10 @@ public static class SaveGameSerializer
                     b.DepositsKg, b.OriginalMassKg > 0 ? b.OriginalMassKg : null));
                 sector.GetBody(new BodyId(b.Id)).StarClass = b.StarClass;
                 sector.GetBody(new BodyId(b.Id)).Nebula = b.Nebula; // #191
+                {
+                    var restored = sector.GetBody(new BodyId(b.Id)); // #190
+                    (restored.AirAtm, restored.Breathable, restored.Water, restored.TempOffsetK, restored.SeededLife, restored.IceTarget) = (b.AirAtm, b.Breathable, b.Water, b.TempOffsetK, b.SeededLife, new BodyId(b.IceTarget));
+                }
                 sector.GetBody(new BodyId(b.Id)).DepositsOnly = b.DepositsOnly; // #173
                 if (b.GivenName is { Length: > 0 } given) sector.GetBody(new BodyId(b.Id)).Rename(given);
                 if (b.Craters is { } craters)
@@ -1093,6 +1114,13 @@ public static class SaveGameSerializer
         /// <summary>#197; no schema change.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public double MachineUnrest { get; set; }
+
+        /// <summary>#190; no schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<ColonyDto>? Colonies { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool ColoniesStarted { get; set; }
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public int NextWormholeId { get; set; }
@@ -1290,6 +1318,25 @@ public static class SaveGameSerializer
         /// <summary>A star whose system is in a nebula (#191). No schema change.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Nebula { get; set; }
+
+        /// <summary>Terraforming (#190): conditions moved from nature, seeded life, an ice target. No schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? AirAtm { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Breathable { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public double? Water { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double TempOffsetK { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool SeededLife { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint IceTarget { get; set; }
 
         /// <summary>v19 (later addition, optional, #28): pits dug by mining.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -1527,6 +1574,13 @@ public static class SaveGameSerializer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public uint TowingId { get; set; }
 
+        /// <summary>#190; no schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int Settlers { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int SettlersFrom { get; set; }
+
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool Cloaked { get; set; }
 
@@ -1753,6 +1807,32 @@ public static class SaveGameSerializer
         public string? Result { get; set; }
     }
 
+    private sealed class ColonyDto
+    {
+        public int Id { get; set; }
+        public uint BodyId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint StationId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int FactionId { get; set; }
+
+        public double Population { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Machine { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool SelfSustaining { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public bool Evacuating { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<string, double>? OwedKg { get; set; }
+    }
+
     private sealed class HazardsDto
     {
         public int NextId { get; set; }
@@ -1780,6 +1860,12 @@ public static class SaveGameSerializer
         public bool Begun { get; set; }
         public bool Warned { get; set; }
         public long FallenKg { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint CrashTarget { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long CrashTick { get; set; }
     }
 
     private sealed class MeteorDto

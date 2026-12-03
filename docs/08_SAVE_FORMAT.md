@@ -46,6 +46,11 @@ The code is `scripts/save/SaveGameSerializer.cs` and `scripts/save/SaveStore.cs`
     "chatterTicks": { "1": 36000 }, "chatterWarned": [ 1 ], // optional (#177): when each civilization last spoke, and who has warned
     "wormholes": [ { "id": 1, "mouthA": 3000002, "mouthB": 3000003, "openTick": 7200, "closeTick": 295200 } ], "wormholeNextTick": 400000, "nextWormholeId": 2, // optional (#192); bodies[].nebula (#191) on stars in a nebula
     "machineUnrest": 12.5,            // optional (#197); crafts[] may have "rebel" (#197), "towingId", "cloaked", "cloakBrokenUntilTick" (#193); transit "sail" (#201)
+    "colonies": [ { "id": 1, "bodyId": 1, "population": 5120.5, "selfSustaining": true },
+                  { "id": 2, "bodyId": 7, "stationId": 12, "factionId": 0, "population": 64.2, "machine": false, "evacuating": false, "owedKg": { "oxygen": 0.4 } } ],
+    "coloniesStarted": true,          // optional (#190): colonies (factionId 0 yours, else a civilization's; stationId its landed hub); crafts[] may have
+                                      // "settlers", "settlersFrom" (evacuees aboard); bodies[] may have "airAtm", "breathable", "water" (absent: the world's nature),
+                                      // "tempOffsetK", "seededLife", "iceTarget"; hazards.now[] may have "crashTarget", "crashTick" (a comet steered into a world)
     "stats": [ { "bucketTicks": 200, "current": 41, "buckets": [ { "slot": 41, "made": { "iron_ore": 8000 }, "used": { "fuel": 12 } } ] } ], // optional (#186): production statistics
                                       // (further systems are ordinary bodies: their star is a Star placed on a fixed orbit around the home star)
     "tuning": { "drillRateMultiplier": 4, "refiningRateMultiplier": 1, "fabricationRateMultiplier": 1 },  // v8, debug; omitted when all 1
