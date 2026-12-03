@@ -78,7 +78,7 @@ public partial class Main
         _changedSinceSave = true;
     }
 
-    private bool ShowsPoints => !_mapMode || _mapPanel is not { ShowsDiscoveries: false };
+    private bool ShowsPoints => _settings.Shows(_mapMode ? "map.discovery" : "screen.points");
 
     private void DrawPoints(double renderTimeS)
     {

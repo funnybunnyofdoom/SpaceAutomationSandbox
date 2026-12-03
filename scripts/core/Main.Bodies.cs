@@ -101,7 +101,7 @@ public partial class Main
     private void DrawBackdrop()
     {
         DrawStarfield(_backdrop);
-        if (InMenu && !ShowsMenuScene || (_mapMode && _galaxyView)) return;
+        if (InMenu && !ShowsMenuScene || (_mapMode && _galaxyView) || !InMenu && !Show("orbits")) return;
         var renderTimeS = RenderTimeS;
         foreach (var body in _sector.Bodies)
         {
@@ -237,7 +237,7 @@ public partial class Main
         // orbit is big enough on screen to tell apart (and always the target).
         var orbitPx = body.Orbit is { } o && !isStar ? (float)o.RadiusM * _pixelsPerMetre : 0f;
         var isTarget = _player is { } p && p.TargetBodyId == body.Id;
-        if (body.Orbit is not null && orbitPx < 28f && !isTarget) return;
+        if (body.Orbit is not null && orbitPx < 28f && !isTarget || !isTarget && !Show("bodyNames")) return;
         var name = body.AnySiteSurveyed ? body.Name : $"{body.Name} (unsurveyed)";
         if (SitesLabelled(body, radiusPx)) // the rim carries site labels (#70): the name goes in the middle instead
         {
@@ -297,7 +297,7 @@ public partial class Main
     /// <summary>A world's air, seas and ice caps (#190), resent when they change.</summary>
     private void SendWorld(CelestialBodyState body, BodyVisual visual)
     {
-        var air = AtmosphereOf(body);
+        var air = _settings.Shows("screen.air") ? AtmosphereOf(body) : new Color(0, 0, 0, 0); // #203
         float seas = 0, caps = 0;
         var frozen = false;
         if (SectorState.CanHostColony(body))
@@ -435,7 +435,7 @@ public partial class Main
     /// </summary>
     private void DrawSites(CelestialBodyState body, Vector2 centre, float radiusPx)
     {
-        if (body.Sites.Count == 0 || radiusPx < 40f) return;
+        if (body.Sites.Count == 0 || radiusPx < 40f || !_mapMode && !_settings.Shows("screen.sites")) return;
         var view = new Rect2(-GetViewportRect().Size / 2, GetViewportRect().Size).Grow(40);
         var labelled = SitesLabelled(body, radiusPx);
         var size = radiusPx < 120f ? 8f : 16f;
@@ -498,7 +498,7 @@ public partial class Main
     /// <summary>A small pennant above bodies in a civilization's system (#36, #74), tinted by how it feels about you.</summary>
     private void DrawClaim(CelestialBodyState body, Vector2 centre, float radiusPx)
     {
-        if (_claimFlag is not { } flag || radiusPx < 6f || _sector.ClaimantOf(body.Id) is not { } owner) return;
+        if (_claimFlag is not { } flag || radiusPx < 6f || !_mapMode && !_settings.Shows("screen.claims") || _sector.ClaimantOf(body.Id) is not { } owner) return;
         var tint = owner.Disposition switch
         {
             Disposition.Hostile => Palette.Bad,

@@ -39,7 +39,7 @@ public partial class Main
     private void UpdateNebula(double delta)
     {
         if (_nebula is null || _nebulaMaterial is null) return;
-        var shows = !(InMenu && !ShowsMenuScene) && !(_mapMode && _galaxyView);
+        var shows = !(InMenu && !ShowsMenuScene) && !(_mapMode && _galaxyView) && (InMenu || _settings.Shows("screen.backdrop"));
         _nebula.Visible = shows;
         if (!shows) return;
         if (SkyStar() is { } star)

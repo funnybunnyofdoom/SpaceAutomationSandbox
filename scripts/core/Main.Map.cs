@@ -33,8 +33,11 @@ public partial class Main
         return true;
     }
 
-    private bool MapShows(CelestialBodyState body) => !_mapMode || _mapPanel is null || _mapPanel.Shows(body) || _player?.TargetBodyId == body.Id;
-    private bool MapShows(CraftState craft) => !_mapMode || _mapPanel is null || _mapPanel.Shows(craft) || _player?.TargetCraftId == craft.Id;
+    private bool MapShows(CelestialBodyState body) => !_mapMode || MapPanel.Shows(body, _settings.Shows) || _player?.TargetBodyId == body.Id;
+    private bool MapShows(CraftState craft) => !_mapMode || MapPanel.Shows(craft, _settings.Shows) || _player?.TargetCraftId == craft.Id;
+
+    /// <summary>Whether this view, the game screen or the system map, shows a display they both have (#203).</summary>
+    private bool Show(string what) => _settings.Shows((_mapMode ? "map." : "screen.") + what);
 
     private IReadOnlyList<MapRoute> Routes()
     {
@@ -84,7 +87,7 @@ public partial class Main
         var font = Mathf.RoundToInt(13 * ui * _settings.TextScale);
 
         // A civilization's border, round the whole system.
-        if (_sector.FactionAtStar(star.Id) is { } owner)
+        if (_sector.FactionAtStar(star.Id) is { } owner && _settings.Shows("map.borders"))
         {
             var extent = _sector.Bodies.Where(b => b.Kind != BodyKind.Star && b.Orbit is { } o && o.Parent == star.Id).Select(b => b.Orbit!.RadiusM + b.RadiusM).DefaultIfEmpty(100_000).Max() * 1.04;
             var centre = ToPixels(_sector.GetPositionAt(star.Id, renderTimeS));
@@ -96,7 +99,7 @@ public partial class Main
             MapText(label, $"{owner.Name}: {owner.Disposition.ToString().ToLowerInvariant()}{(owner.RaidGateId.IsNone ? "" : ", RAIDING")}", font, CivilizationColor(owner));
         }
 
-        if (_mapPanel is { ShowsRoutes: true })
+        if (_settings.Shows("map.freight"))
             foreach (var route in Routes())
             {
                 if (!_sector.Exists(route.From) || !_sector.Exists(route.To) || _sector.SystemOf(route.From) != star.Id || _sector.SystemOf(route.To) != star.Id) continue;
@@ -227,12 +230,12 @@ public partial class Main
             return middle + new Vector2((float)(d.X * scale), (float)(d.Y * scale));
         }
 
-        DrawGalaxyClouds(stars.Select(s => (s, At(s))).ToList()); // #184
+        if (_settings.Shows("galaxy.clouds")) DrawGalaxyClouds(stars.Select(s => (s, At(s))).ToList()); // #184
 
         // Ships on routes between systems, joined by the pair of systems; trade with a civilization counted apart, in its colour (#184).
         var travel = new Dictionary<(uint, uint), int>();
         var trade = new Dictionary<(uint, uint), (int Ships, Faction Faction)>();
-        if (_mapPanel is { ShowsRoutes: true })
+        if (_settings.Shows("map.freight"))
             foreach (var route in Routes())
                 if (_sector.SystemOf(route.From) is { } a && _sector.SystemOf(route.To) is { } b && a != b)
                 {
@@ -242,6 +245,7 @@ public partial class Main
                 }
         foreach (var ((low, high), ships) in travel) // lights along every busy lane
         {
+            if (!_settings.Shows("galaxy.lanes")) break;
             if (stars.FirstOrDefault(s => s.Id.Value == low) is not { } a || stars.FirstOrDefault(s => s.Id.Value == high) is not { } b) continue;
             var traded = trade.GetValueOrDefault((low, high));
             if (ships - traded.Ships > 0) DrawLanePulses(At(a), At(b), ships - traded.Ships, UiTheme.Accent, ui, (int)low);
@@ -249,6 +253,7 @@ public partial class Main
         }
         foreach (var gate in _sector.Crafts.Where(SectorState.IsGate))
         {
+            if (!_settings.Shows("galaxy.gates")) break;
             var (state, to) = GateState(gate);
             if (_sector.StarAt(gate.Position) is not { } a || stars.FirstOrDefault(s => s.Id == to) is not { } b || a.Id == b.Id) continue;
             if (state != "broken" && a.Id.Value > b.Id.Value) continue; // each working pair once
@@ -268,6 +273,7 @@ public partial class Main
         // Wormholes (#192): a wavering violet line while open, solid when anchored, with the time left.
         foreach (var hole in _sector.Wormholes)
         {
+            if (!_settings.Shows("galaxy.wormholes")) break;
             if (_sector.StarOf(hole.MouthA) is not { } a || _sector.StarOf(hole.MouthB) is not { } b || a == b) continue;
             var (from, end) = (At(a), At(b));
             var colour = new Color(0.75f, 0.55f, 1f, hole.Anchored ? 0.9f : 0.45f + 0.3f * Mathf.Sin(Time.GetTicksMsec() / 300f));
@@ -279,7 +285,7 @@ public partial class Main
 
         // Worlds charging to warp to another system (#132): a dashed line to where they're going, with the world's name and the time left.
         foreach (var (id, move) in _sector.Moves)
-            if (move.IsWarp && _sector.Exists(new TargetRef(CraftId.None, id)) && _sector.StarOf(id) is { } fromStar && stars.FirstOrDefault(s => s.Id == move.WarpStar) is { } toStar)
+            if (move.IsWarp && _settings.Shows("galaxy.warps") && _sector.Exists(new TargetRef(CraftId.None, id)) && _sector.StarOf(id) is { } fromStar && stars.FirstOrDefault(s => s.Id == move.WarpStar) is { } toStar)
             {
                 var (from, end) = (At(fromStar), At(toStar));
                 DashedLine(from, end, new Color(WarpColor, 0.9f), 2.5f * ui, 14 * ui);
@@ -291,8 +297,9 @@ public partial class Main
         {
             var at = At(star);
             _starHits.Add((star.Id, at));
-            var owner = _sector.FactionAtStar(star.Id);
+            var owner = _settings.Shows("galaxy.civilizations") ? _sector.FactionAtStar(star.Id) : null;
             if (owner is not null) DashedArc(at, 30 * ui, new Color(CivilizationColor(owner), 0.8f), 2 * ui); // its border
+            var hovered = at.DistanceTo(MouseFromCentre) < 24 * ui; // a star under the mouse shows everything (#203)
             DrawGalaxyStar(star, at, (star.Id == here ? 12 : 9) * ui);
             if (star.Id == here) DrawArc(at, 18 * ui, 0, Mathf.Tau, 48, Colors.White, 1.5f * ui);
             var bodies = _sector.Bodies.Where(b => b.Id != star.Id && _sector.StarOf(b.Id)?.Id == star.Id).ToList();
@@ -301,8 +308,11 @@ public partial class Main
             var x = at.X - 60 * ui;
             var y = at.Y + 46 * ui;
             var type = StarTypeName(star);
-            MapText(new Vector2(x, y), $"{star.Name}{(star.Id == here ? "  (you are here)" : "")}, {type}", font, NameColor);
-            y += font + 6 * ui;
+            if (hovered || _settings.Shows("galaxy.names"))
+            {
+                MapText(new Vector2(x, y), $"{star.Name}{(star.Id == here ? "  (you are here)" : "")}, {type}", font, NameColor);
+                y += font + 6 * ui;
+            }
             // Icons with counts.
             var row = x;
             void Count(string icon, string text, Color color)
@@ -311,12 +321,15 @@ public partial class Main
                 MapText(new Vector2(row + 20 * ui, y), text, font, color);
                 row += 28 * ui + ThemeDB.FallbackFont.GetStringSize(text, HorizontalAlignment.Left, -1, font).X;
             }
-            Count("planet", $"{bodies.Count}", NameColor);
-            if (craft.Count(SectorState.IsPlayers) is > 0 and var mine) Count("fleet", $"{mine:N0}", NameColor);
-            if (bodies.Any(b => b.DepositsKg.ContainsKey("exotic_ore"))) Count("mat_exotic_ore", "exotic ore", NameColor);
-            if (bodies.Any(b => b.LifeFound)) Count("life", "life", Palette.Good);
-            if (PeopleAtStar(star.Id) is > 0 and var people) Count("crew", People(people), NameColor); // #190
-            if (enemies > 0) Count("danger", $"{enemies} enem{(enemies == 1 ? "y" : "ies")}", Palette.Bad);
+            if (hovered || _settings.Shows("galaxy.counts"))
+            {
+                Count("planet", $"{bodies.Count}", NameColor);
+                if (craft.Count(SectorState.IsPlayers) is > 0 and var mine) Count("fleet", $"{mine:N0}", NameColor);
+                if (bodies.Any(b => b.DepositsKg.ContainsKey("exotic_ore"))) Count("mat_exotic_ore", "exotic ore", NameColor);
+                if (bodies.Any(b => b.LifeFound)) Count("life", "life", Palette.Good);
+                if (enemies > 0) Count("danger", $"{enemies} enem{(enemies == 1 ? "y" : "ies")}", Palette.Bad);
+            }
+            if ((hovered || _settings.Shows("galaxy.population")) && PeopleAtStar(star.Id) is > 0 and var people) Count("crew", People(people), NameColor); // #190
             if (owner is not null)
             {
                 y += font + 6 * ui;

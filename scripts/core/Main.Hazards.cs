@@ -63,6 +63,7 @@ public partial class Main
         foreach (var hazard in _sector.Hazards.Where(h => h.Star == star.Id))
             switch (hazard.Kind)
             {
+                case HazardKind.SolarFlare when _mapMode && !_settings.Shows("map.hazards"): break; // #203
                 case HazardKind.SolarFlare when _mapMode:
                     var sun = ToPixels(_sector.GetPositionAt(star.Id, renderTimeS));
                     DashedArc(sun, 26 * ui, FlareColor, 2 * ui);
@@ -74,7 +75,7 @@ public partial class Main
                     DrawRect(new Rect2(-size / 2, size), new Color(FlareColor, 0.07f));
                     break;
                 case HazardKind.MeteorShower when _sector.Exists(new TargetRef(CraftId.None, hazard.Body)):
-                    if (!_mapMode) break;
+                    if (!_mapMode || !_settings.Shows("map.hazards")) break;
                     var centre = ToPixels(_sector.GetPositionAt(hazard.Body, renderTimeS));
                     var radius = (float)(_sector.GetBody(hazard.Body).RadiusM + SectorState.MeteorZoneM) * _pixelsPerMetre;
                     if (radius > 8) DashedArc(centre, radius, new Color(Palette.Warning, hazard.Begun ? 0.9f : 0.5f), 2 * ui);

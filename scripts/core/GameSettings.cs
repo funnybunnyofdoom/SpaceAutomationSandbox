@@ -68,6 +68,18 @@ public sealed class GameSettings
     /// <summary>HUD areas folded away (#51), by title.</summary>
     public System.Collections.Generic.HashSet<string> HudCollapsed { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Displays switched from their default (#203), by key (see <see cref="DisplayOptions"/>): only changed ones are kept.</summary>
+    public System.Collections.Generic.Dictionary<string, bool> Display { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a view shows a display (#203).</summary>
+    public bool Shows(string key) => Display.TryGetValue(key, out var on) ? on : DisplayOptions.Default(key);
+
+    public void SetShown(string key, bool on)
+    {
+        if (on == DisplayOptions.Default(key)) Display.Remove(key);
+        else Display[key] = on;
+    }
+
     /// <summary>The menu bar is shown (#106).</summary>
     public bool MenuBar { get; set; } = true;
 
@@ -115,6 +127,9 @@ public sealed class GameSettings
         var text = (float)file.GetValue("accessibility", "text_scale", 1f).AsDouble();
         settings.TextScale = Array.FindIndex(TextScales, t => Math.Abs(t - text) < 0.001f) >= 0 ? text : 1f;
         settings.ColorblindSafe = file.GetValue("accessibility", "colorblind_safe", false).AsBool();
+        if (file.HasSection("show"))
+            foreach (var key in file.GetSectionKeys("show"))
+                if (DisplayOptions.Known(key)) settings.SetShown(key, file.GetValue("show", key, true).AsBool());
         if (file.HasSection("controls"))
             foreach (var action in file.GetSectionKeys("controls"))
                 settings.Bindings[action] = file.GetValue("controls", action, "").AsString();
@@ -143,6 +158,7 @@ public sealed class GameSettings
         file.SetValue("game", "autosave_minutes", AutosaveMinutes);
         file.SetValue("accessibility", "text_scale", TextScale);
         file.SetValue("accessibility", "colorblind_safe", ColorblindSafe);
+        foreach (var (key, on) in Display) file.SetValue("show", key, on);
         foreach (var (action, text) in Bindings) file.SetValue("controls", action, text);
         file.Save(FilePath);
     }

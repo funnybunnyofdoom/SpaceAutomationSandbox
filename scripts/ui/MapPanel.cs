@@ -24,7 +24,11 @@ public partial class MapPanel : PanelContainer
     private readonly Action<BodyId> _viewSystem;
     private readonly Func<BodyId?> _viewed;
     private readonly MaterialCatalog _materials;
-    private readonly HashSet<string> _hidden = new();
+    private readonly Dictionary<string, Button> _filters = new();
+
+    /// <summary>The saved display switches (#203): the filter buttons flip "map.&lt;icon&gt;" in the settings.</summary>
+    public Func<string, bool> IsShown { get; set; } = _ => true;
+    public Action<string, bool> SetShown { get; set; } = (_, _) => { };
     private VBoxContainer _rows = null!;
     private OptionButton _systems = null!;
     private List<BodyId> _systemIds = new();
@@ -51,13 +55,24 @@ public partial class MapPanel : PanelContainer
 
     // --- What the map shows ---
 
-    public bool Shows(CelestialBodyState body) => body.Kind == BodyKind.Star || !_hidden.Contains(body.Kind switch { BodyKind.Moon => "moon", BodyKind.Asteroid => "asteroid", _ => "planet" });
+    public static bool Shows(CelestialBodyState body, Func<string, bool> shown) =>
+        body.Kind == BodyKind.Star || shown("map." + body.Kind switch { BodyKind.Moon => "moon", BodyKind.Asteroid => "asteroid", _ => "planet" });
 
-    public bool Shows(CraftState craft) => !_hidden.Contains(SectorState.IsGate(craft) && !craft.IsWreck ? "gate" : craft.Stats.TotalThrustN > 0 || craft.IsWreck ? "fleet" : "orbit");
+    public static bool Shows(CraftState craft, Func<string, bool> shown) =>
+        shown("map." + (SectorState.IsGate(craft) && !craft.IsWreck ? "gate" : craft.Stats.TotalThrustN > 0 || craft.IsWreck ? "fleet" : "orbit"));
 
-    public bool ShowsDiscoveries => !_hidden.Contains("discovery");
+    private bool Shows(CelestialBodyState body) => Shows(body, IsShown);
 
-    public bool ShowsRoutes => !_hidden.Contains("freight");
+    private bool Shows(CraftState craft) => Shows(craft, IsShown);
+
+    private bool ShowsDiscoveries => IsShown("map.discovery");
+
+    /// <summary>Sets the filter buttons from the saved switches (after Settings changes them, or on opening).</summary>
+    public void SyncFilters()
+    {
+        foreach (var (icon, button) in _filters) button.SetPressedNoSignal(IsShown("map." + icon));
+        _layoutKey = "";
+    }
 
     private void Build()
     {
@@ -90,12 +105,12 @@ public partial class MapPanel : PanelContainer
             };
             button.Toggled += on =>
             {
-                if (on) _hidden.Remove(icon);
-                else _hidden.Add(icon);
+                SetShown("map." + icon, on);
                 _layoutKey = "";
                 Refresh();
             };
             filters.AddChild(button);
+            _filters[icon] = button;
         }
         _systems = new OptionButton { FocusMode = FocusModeEnum.None, ClipText = true };
         _systems.ItemSelected += i => { if (i < _systemIds.Count) { _viewSystem(_systemIds[(int)i]); _layoutKey = ""; Refresh(); } };

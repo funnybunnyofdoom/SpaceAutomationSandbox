@@ -175,7 +175,7 @@ public partial class Main
     /// <summary>Arrows to what's off screen: the target, the nearest shipyard, and enemies in this system.</summary>
     private void DrawEdgeArrows(double renderTimeS)
     {
-        if (_mapMode || _player is not { } p || !_hud.Visible) return;
+        if (_mapMode || _player is not { } p || !_hud.Visible || !_settings.Shows("screen.arrows")) return;
         var half = GetViewportRect().Size / 2;
         var scale = _uiRoot.Scale.X;
         var left = _hud.Shown ? (_hud.LeftWidth + 24) * scale : 24 * scale;

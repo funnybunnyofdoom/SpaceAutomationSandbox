@@ -26,6 +26,11 @@ public partial class SettingsPanel : PanelContainer
     private OptionButton _textSize = null!;
     private CheckBox _colorblind = null!;
     private CheckBox _menuBar = null!, _nextEnemy = null!;
+    private readonly Dictionary<string, CheckBox> _shows = new(); // #203
+    private TabContainer _tabs = null!;
+
+    /// <summary>Opens on a tab: 0 general, then the game screen, system map and galaxy view.</summary>
+    public void ShowTab(int tab) => _tabs.CurrentTab = Math.Clamp(tab, 0, _tabs.GetTabCount() - 1);
     private List<Vector2I> _sizes = new();
     private bool _updating;
 
@@ -43,16 +48,24 @@ public partial class SettingsPanel : PanelContainer
         SetAnchorsPreset(LayoutPreset.Center);
         OffsetLeft = -230;
         OffsetRight = 230;
-        OffsetTop = -310;
-        OffsetBottom = 310;
+        OffsetTop = -340;
+        OffsetBottom = 340;
 
-        var box = new VBoxContainer();
-        box.AddThemeConstantOverride("separation", 8);
-        AddChild(box);
+        var outer = new VBoxContainer();
+        outer.AddThemeConstantOverride("separation", 8);
+        AddChild(outer);
         var title = new Label();
         InputActions.TitleWithKey(title, "SETTINGS", InputActions.Settings);
         title.AddThemeFontSizeOverride("font_size", 18);
-        box.AddChild(title);
+        outer.AddChild(title);
+
+        // A tab for general settings, then one for what each view shows (#203).
+        var tabs = _tabs = new TabContainer { SizeFlagsVertical = SizeFlags.ExpandFill };
+        outer.AddChild(tabs);
+        var box = new VBoxContainer { Name = "General" };
+        box.AddThemeConstantOverride("separation", 8);
+        tabs.AddChild(box);
+        foreach (var (id, tabTitle) in DisplayOptions.Tabs) tabs.AddChild(DisplayTab(id, tabTitle));
 
         var grid = new GridContainer { Columns = 2 };
         box.AddChild(grid);
@@ -149,7 +162,7 @@ public partial class SettingsPanel : PanelContainer
         // A way out that works everywhere, including the title screen (#58), where F2 isn't read.
         var bottom = new HBoxContainer();
         bottom.AddThemeConstantOverride("separation", 8);
-        box.AddChild(bottom);
+        outer.AddChild(bottom);
         var controls = new Button { Text = "Controls…" }; // rebinding (#63)
         controls.Pressed += () => ControlsChosen?.Invoke();
         bottom.AddChild(controls);
@@ -157,6 +170,44 @@ public partial class SettingsPanel : PanelContainer
         var close = new Button { Text = "Close" };
         close.Pressed += Close;
         bottom.AddChild(close);
+    }
+
+    /// <summary>One tab of show/hide switches for a view (#203), with a reset to its defaults.</summary>
+    private Control DisplayTab(string id, string tabTitle)
+    {
+        var scroll = new ScrollContainer { Name = tabTitle, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var list = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        list.AddThemeConstantOverride("separation", 2);
+        scroll.AddChild(list);
+        list.AddChild(new Label
+        {
+            Text = id switch
+            {
+                DisplayOptions.Screen => "What the game screen shows while you fly, close up or zoomed out.",
+                DisplayOptions.Map => "What the system map shows. Its filter buttons flip the first switches here too.",
+                _ => "What the galaxy view shows. Hovering a star shows its name, contents and people anyway.",
+            },
+            AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0), Modulate = new Color(1, 1, 1, 0.65f),
+        });
+        foreach (var option in DisplayOptions.In(id))
+        {
+            var key = option.Key;
+            var check = new CheckBox { Text = option.Name, TooltipText = option.Tip };
+            check.Toggled += on => Change(() => _settings.SetShown(key, on));
+            list.AddChild(check);
+            _shows[key] = check;
+        }
+        var reset = new Button { Text = "Reset to defaults", SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        reset.Pressed += () => Change(() => { foreach (var option in DisplayOptions.In(id)) _settings.SetShown(option.Key, option.OnByDefault); });
+        list.AddChild(new Control { CustomMinimumSize = new Vector2(0, 6) });
+        list.AddChild(reset);
+        return scroll;
+    }
+
+    /// <summary>Shows settings changed elsewhere (the map's filter buttons) while the panel is open.</summary>
+    public void Sync()
+    {
+        if (Visible) Refresh();
     }
 
     /// <summary>Raised by the Controls… button (#63).</summary>
@@ -215,6 +266,7 @@ public partial class SettingsPanel : PanelContainer
         _effects.Select(_settings.Effects);
         _textSize.Select(Math.Max(0, Array.FindIndex(GameSettings.TextScales, t => Math.Abs(t - _settings.TextScale) < 0.001f)));
         _colorblind.ButtonPressed = _settings.ColorblindSafe;
+        foreach (var (key, check) in _shows) check.ButtonPressed = _settings.Shows(key);
         _autosave.Select(Math.Max(0, Array.IndexOf(GameSettings.AutosaveChoices, _settings.AutosaveMinutes)));
         var window = DisplayServer.WindowGetSize();
         _info.Text = $"Interface at {_settings.EffectiveUiScale(window) * 100:0}% for this {window.X} × {window.Y} window. "

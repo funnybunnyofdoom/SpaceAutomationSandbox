@@ -172,7 +172,7 @@ public partial class Main : Node2D
         AddChild(_audio);
         _audio.Captioned += ShowCaption; // #129
         ApplyTheme(); // text size, focus highlight, colours (#68)
-        _settingsPanel = new SettingsPanel(_settings, () => { _settings.ApplyWindow(); _settings.Save(); LayoutUi(); _audio.ApplySettings(); ApplyTheme(); }) { Visible = false };
+        _settingsPanel = new SettingsPanel(_settings, () => { _settings.ApplyWindow(); _settings.Save(); LayoutUi(); _audio.ApplySettings(); ApplyTheme(); _mapPanel?.SyncFilters(); }) { Visible = false };
         _uiRoot.AddChild(_settingsPanel);
         _controls = new ControlsPanel(_settings, () => { _settings.Save(); _hud.RefreshHint(); });
         _uiRoot.AddChild(_controls);
@@ -225,7 +225,12 @@ public partial class Main : Node2D
                 body => { if (_player != null) { _sector.SetTarget(_player.Id, body); ShowStatus($"Target: {_sector.GetBody(body).Name}."); } },
                 craft => { if (_player != null && craft != _player.Id) { _sector.SetTargetCraft(_player.Id, craft); ShowStatus($"Target: {_sector.GetCraft(craft).Name}."); } },
                 ViewSystem, () => MapStar()?.Id, _catalog.Materials)
-            { Visible = false };
+            {
+                Visible = false,
+                IsShown = _settings.Shows,
+                SetShown = (key, on) => { _settings.SetShown(key, on); _settings.Save(); _settingsPanel?.Sync(); }, // the same saved switches (#203)
+            };
+            _mapPanel.SyncFilters();
             _uiRoot.AddChild(_mapPanel);
             _diagnosticsPanel = new DiagnosticsPanel(() => _sector, _warp, _tickCost) { Visible = false };
             _uiRoot.AddChild(_diagnosticsPanel);
@@ -430,6 +435,7 @@ public partial class Main : Node2D
         if (System.Array.IndexOf(args, "--open-fleet") >= 0) _fleetPanel?.Open();
         if (System.Array.IndexOf(args, "--open-diagnostics") >= 0) _diagnosticsPanel?.Open();
         if (System.Array.IndexOf(args, "--open-settings") >= 0) _settingsPanel?.Open();
+        if (args.FirstOrDefault(a => a.StartsWith("--settings-tab=")) is { } settingsTab) { _settingsPanel?.Open(); _settingsPanel?.ShowTab(int.Parse(settingsTab["--settings-tab=".Length..])); }
         if (System.Array.IndexOf(args, "--open-controls") >= 0) { _uiRoot.MoveChild(_controls!, _uiRoot.GetChildCount() - 1); _controls!.Open(); }
         if (System.Array.IndexOf(args, "--open-map") >= 0) ToggleMap();
         if (System.Array.IndexOf(args, "--open-research") >= 0) _researchPanel?.Open();
@@ -1434,7 +1440,7 @@ public partial class Main : Node2D
         var renderTimeS = RenderTimeS;
         DrawBodies(renderTimeS);
         if (_player is { TargetBodyId.IsNone: false } || _player is { TargetCraftId.IsNone: false }) DrawTargetMarker(_player, renderTimeS);
-        foreach (var craft in _sector.Crafts.Where(c => c.IsShipyard && c.RailOrbit != null))
+        foreach (var craft in _sector.Crafts.Where(c => c.IsShipyard && c.RailOrbit != null && Show("orbits")))
         {
             var orbit = craft.RailOrbit!;
             DrawArc(ToPixels(_sector.GetPositionAt(orbit.Parent, renderTimeS)), (float)orbit.RadiusM * _pixelsPerMetre,
@@ -1452,7 +1458,7 @@ public partial class Main : Node2D
         }
         foreach (var (craft, _, _) in _visibleCrafts) DrawCraft(craft);
         foreach (var (craft, at, _) in _visibleCrafts) // tractor beams (#193): a wavering line to what's held
-            if (_sector.CraftOrNull(craft.TowingId) is { } held)
+            if (_sector.CraftOrNull(craft.TowingId) is { } held && _settings.Shows("screen.tractor"))
             {
                 var end = ToPixels(InterpolatedPosition(held));
                 var flicker = 0.35f + 0.15f * Mathf.Sin(Time.GetTicksMsec() / 90f);
@@ -1476,7 +1482,7 @@ public partial class Main : Node2D
         var crowd = _visibleCrafts.Count > MaxNameTags;
         foreach (var (craft, at, radius) in _visibleCrafts)
         {
-            if (craft == _player || _pixelsPerMetre <= 0.02f) continue;
+            if (craft == _player || _pixelsPerMetre <= 0.02f || !_mapMode && !_settings.Shows("screen.craftNames")) continue;
             if (crowd && craft.Stats.TotalThrustN > 0 && _player?.TargetCraftId != craft.Id) continue;
             DrawString(ThemeDB.FallbackFont, at + new Vector2(Mathf.Max(8f, radius) + 4, 4), CraftTag(craft),
                 HorizontalAlignment.Left, -1, 11, _sector.FactionById(craft.FactionId) is { } owner && !craft.IsWreck ? CivilizationRows.Accent(owner) : CraftLabelColor); // #118
@@ -1501,7 +1507,7 @@ public partial class Main : Node2D
             radiusPx = Mathf.Max(2f, (float)target.RadiusM * _pixelsPerMetre) + 6f;
         }
 
-        DrawLine(ToPixels(InterpolatedPosition(craft)), centre, TargetLineColor, 1f);
+        if (_mapMode || _settings.Shows("screen.targetLine")) DrawLine(ToPixels(InterpolatedPosition(craft)), centre, TargetLineColor, 1f); // #203
         for (var i = 0; i < 4; i++) // four corner arcs
         {
             var start = Mathf.Tau * i / 4 + Mathf.Pi / 8;
@@ -1548,7 +1554,7 @@ public partial class Main : Node2D
             else
                 BatchQuad(corners.Item1, corners.Item2, corners.Item3, corners.Item4,
                     _partColors.GetValueOrDefault(cell.PartId, Colors.Magenta).Lerp(new Color(0.25f, 0.05f, 0.05f), damaged));
-            if (sprites) DamageOverlays(craft, cell, corners); // over paint too (#183)
+            if (sprites) { if (_settings.Shows("screen.damage")) DamageOverlays(craft, cell, corners); } // over paint too (#183)
             else if (craft.PartHealth.TryGetValue(cell.Pos, out var cracked) && cracked < 0.75 && cellPx >= 4f) // a crack marks damage beyond the darker colour (#68)
                 _crackLines.Add((World(rect.Position + rect.Size * new Vector2(0.2f, 0.15f)), World(rect.Position + rect.Size * new Vector2(0.75f, 0.85f)), Mathf.Max(1f, cellPx / 8)));
 
@@ -1564,7 +1570,7 @@ public partial class Main : Node2D
                         World(flameTop + new Vector2(0, cellPx * length)), cell.PartId == "ion_drive" ? IonGlowColor : FlameColor);
             }
         }
-        RunningLights(craft, cellPx, World); // #182: over paint, never tinted by it
+        if (_settings.Shows("screen.lights")) RunningLights(craft, cellPx, World); // #182: over paint, never tinted by it
     }
 
     /// <summary>In a nebula (#191), others' craft show only within 20 km of a craft of yours.</summary>

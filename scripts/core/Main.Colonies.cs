@@ -110,7 +110,10 @@ public partial class Main
             if (_sector.BodyOrNull(colony.BodyId) is not { } body) continue;
             var centre = ToPixels(_sector.GetPositionAt(body.Id, renderTimeS));
             var radiusPx = (float)body.RadiusM * _pixelsPerMetre;
-            if (_mapMode && view.Grow(200).HasPoint(centre) && MapStar() is { } star && _sector.StarOf(body.Id) == star)
+            var hovered = _hover.Body == body.Id; // hovering a world shows its people anyway (#203)
+            var farOut = !_mapMode && radiusPx < 40;
+            if ((_mapMode || farOut) && view.Grow(200).HasPoint(centre) && (hovered || _settings.Shows(_mapMode ? "map.population" : "screen.population"))
+                && (_mapMode ? MapStar() : _sector.StarAt(_player?.Position ?? Vector2D.Zero)) is { } star && _sector.StarOf(body.Id) == star)
             {
                 var at = centre + new Vector2(Mathf.Max(radiusPx, 8) + 6 * ui, -22 * ui);
                 while (labels.Any(l => l.DistanceTo(at) < 16 * ui)) at += new Vector2(0, 18 * ui);
@@ -119,7 +122,7 @@ public partial class Main
                 MapText(at + new Vector2(20, 0) * ui, People(colony.Population), Mathf.RoundToInt(12 * ui * _settings.TextScale), colony.FactionId == 0 ? NameColor : CivilizationColor(_sector.FactionById(colony.FactionId)!));
                 continue;
             }
-            if (_mapMode || !haveDome || _sector.CraftOrNull(colony.StationId) is not { } station) continue;
+            if (_mapMode || !haveDome || !_settings.Shows("screen.domes") || _sector.CraftOrNull(colony.StationId) is not { } station) continue;
             var domeM = 7f * (1 + Mathf.Min(2f, (float)(colony.Population / 1e6)));
             var domePx = domeM * _pixelsPerMetre;
             if (domePx < 3 || !view.Grow(radiusPx).HasPoint(centre)) continue;

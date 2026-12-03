@@ -31,7 +31,8 @@ Instructions for a coding Work agent working in this **new space game repository
 7. Make the game deterministic enough for repeatable test seeds and replayable failure cases. Avoid frame-rate-dependent changes to inventory.
 8. Keep pixel art source `.pxo` separate from exported `.png`. Track licenses/attributions for third-party placeholders. Don't import art from Agrigeddon automatically.
 9. Provide F5 reproducibility and explicit verification for each milestone. Preserve user-edited files and working mechanics.
-10. Report: files changed, assumptions made, commands run, test results, known limitations, and next step.
+10. Check each new information display (marker, line, label, overlay) for a show/hide switch in `scripts/core/DisplayOptions.cs`, on the right settings tab (game screen, system map or galaxy view) (#203).
+11. Report: files changed, assumptions made, commands run, test results, known limitations, and next step.
 
 ## Recommended folder structure
 

@@ -100,7 +100,7 @@ public partial class Main
                     }
                     break;
             }
-            if (_mapMode) MapIcon("mega", hub + new Vector2(0, -16) * ui, 16 * ui);
+            if (_mapMode && _settings.Shows("map.megas")) MapIcon("mega", hub + new Vector2(0, -16) * ui, 16 * ui);
         }
     }
 
@@ -153,6 +153,7 @@ public partial class Main
     /// <summary>Moving worlds (#127): the new orbit of a body being moved, or planned in the panel, as a dashed circle.</summary>
     private void DrawMoves(double renderTimeS)
     {
+        if (_mapMode && !_settings.Shows("map.moves")) return; // #203
         void Ring(BodyId parent, double radiusM, Color colour)
         {
             if (!_sector.Exists(new TargetRef(CraftId.None, parent))) return;
