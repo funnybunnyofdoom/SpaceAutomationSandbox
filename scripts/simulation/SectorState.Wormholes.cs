@@ -188,8 +188,8 @@ public sealed partial class SectorState
         foreach (var hole in _wormholes)
         {
             if (!_byId.TryGetValue(hole.MouthA, out var a) || !_byId.TryGetValue(hole.MouthB, out var b) || StarOf(a.Id) is not { } sa || StarOf(b.Id) is not { } sb) continue;
-            yield return (a, sa.Id, sb.Id);
-            yield return (b, sb.Id, sa.Id);
+            yield return (a, SystemStar(sa).Id, SystemStar(sb).Id); // systems pushed together are one (#200)
+            yield return (b, SystemStar(sb).Id, SystemStar(sa).Id);
         }
     }
 

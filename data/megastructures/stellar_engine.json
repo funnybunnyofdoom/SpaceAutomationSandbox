@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "stellar_engine",
+  "name": "Stellar engine",
+  "description": "A vast mirror and thruster on one side of a star. Finished, it pushes the whole system, star, worlds and all, into another system over 10 hours (its card in this panel): they become one system, with no gate needed between them.",
+  "tech": "stellar_engines",
+  "place": "star",
+  "altitudeM": 80000,
+  "stages": [
+    { "name": "Mirror frame", "materialsKg": { "metal": 150000, "composites": 60000 }, "workMinutes": 40 },
+    { "name": "Reflecting sail", "materialsKg": { "composites": 80000, "superconductors": 30000 }, "workMinutes": 40 },
+    { "name": "Thruster ring", "materialsKg": { "superconductors": 50000, "electronics": 40000, "exotic_ore": 30000 }, "workMinutes": 60 }
+  ],
+  "effect": {
+    "pushesStar": true
+  },
+  "upkeepKgPerHour": {
+    "electronics": 150
+  },
+  "grievance": 30
+}

@@ -29,6 +29,10 @@ public sealed class MegaProject
 
     /// <summary>Materials built into it, kg (part of the mass ledger).</summary>
     public long BuiltKg { get; internal set; }
+
+    /// <summary>A stellar engine's push (#200): the system it's pushing its star's into, and when it arrives. None and 0 otherwise.</summary>
+    public BodyId PushStarId { get; internal set; }
+    public long PushEndTick { get; internal set; }
 }
 
 /// <summary>
@@ -79,7 +83,7 @@ public sealed partial class SectorState
         if (kind.Tech.Length > 0 && !IsTechUnlocked(kind.Tech)) return $"Research {(Tech.TryGet(kind.Tech, out var t) ? t.Name : kind.Tech)} first.";
         var fits = kind.Place switch
         {
-            MegaPlace.Star => body.Kind == BodyKind.Star && !IsBlackHole(body),
+            MegaPlace.Star => body.Kind == BodyKind.Star && !IsBlackHole(body) && !body.IsBurnedOut,
             MegaPlace.BlackHole => IsBlackHole(body), // #191
             MegaPlace.Wormhole => IsWormholeMouth(body), // #192
             MegaPlace.RockyPlanet => body.Kind is BodyKind.Planet or BodyKind.Moon && body.BulkMaterialId == CelestialBodyState.RockMaterial,
@@ -167,6 +171,8 @@ public sealed partial class SectorState
             PostMegaRequests(project, kind, hub);
         }
         if (Tick % FixedStepClock.TicksPerSecond == 0) Lift();
+        StepStarlift(); // #199
+        StepStarPushes(); // #200
     }
 
     /// <summary>A civilization whose system it's in takes offence; conservationists anywhere you've met them, a little.</summary>

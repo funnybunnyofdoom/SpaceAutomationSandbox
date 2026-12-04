@@ -56,11 +56,20 @@ public partial class Main
                 case MegaPlace.Star: // collectors on a circle, more with each stage
                 {
                     if (radius > 6) DashedArc(centre, radius, new Color(MegaColor, 0.15f), 1);
-                    var count = (int)(240 * built);
+                    var engine = kind.Effect.PushesStar; // #200: a mirror over half the star, facing its hub
+                    var count = (int)((engine ? 120 : 240) * built);
                     var collector = Mathf.Max(8 * ui, 400 * _pixelsPerMetre);
+                    if (kind.Effect.StarliftKgPerHour > 0 && _sector.Share(project) > 0 && !body.IsBurnedOut) // #199: gas streaming up off the star into the funnels
+                        for (var i = 0; i < 8; i++)
+                        {
+                            var angle = Mathf.Tau * i / 8 + (float)(renderTimeS * 0.0005);
+                            var rim = centre + Vector2.FromAngle(angle) * (float)body.RadiusM * _pixelsPerMetre;
+                            var flicker = 0.25f + 0.15f * Mathf.Sin((float)(renderTimeS * 2 + i));
+                            DrawLine(rim, centre + Vector2.FromAngle(angle) * radius, new Color(1f, 0.75f, 0.4f, flicker), Mathf.Max(1.5f, 120 * _pixelsPerMetre));
+                        }
                     for (var i = 0; i < count; i++)
                     {
-                        var angle = Mathf.Tau * i / 240 + (float)(renderTimeS * 0.0005);
+                        var angle = engine ? start - Mathf.Pi / 2 + Mathf.Pi * i / 120 : Mathf.Tau * i / 240 + (float)(renderTimeS * 0.0005);
                         var at = centre + Vector2.FromAngle(angle) * radius;
                         if (pieces && collector >= 8) Piece(at, collector, angle, "mega_collector", colour.A);
                         else DrawRect(new Rect2(at - Vector2.One * 1.5f * ui, Vector2.One * 3 * ui), colour);
@@ -209,6 +218,19 @@ public partial class Main
             if (_sector.Stars.Count < 2) SectorGenerator.GenerateSystem(_sector, 1);
             if (_sector.FoundMega("world_engine", rock.Id).Done) _sector.DebugBuildMega(_sector.Megas.Last().Id, 3);
             ShowStatus(_sector.StartMove(rock.Id, 1_200_000, _sector.Stars.First(s => s != _sector.StarOf(rock.Id)).Id).Message);
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--demo-stars")) // dev (#199, #200): Home's star lifted to 80% of its mass; a second system's engine pushing it into Home's
+        {
+            var sun = _sector.Stars[0];
+            if (_sector.FoundMega("star_lifter", sun.Id).Done) _sector.DebugBuildMega(_sector.Megas.Last().Id, 3);
+            sun.TakeBulk((long)(sun.MassKg * 0.2));
+            if (_sector.Stars.Count < 2) SectorGenerator.GenerateSystem(_sector, 1);
+            var other = _sector.Stars[1];
+            if (_sector.FoundMega("stellar_engine", other.Id).Done) _sector.DebugBuildMega(_sector.Megas.Last().Id, 3);
+            ShowStatus(_sector.StartStarPush(_sector.Megas.Last().Id, sun.Id).Message);
+            _sector.SetTarget(_player.Id, sun.Id);
+            _devViewBody = sun;
+            return;
         }
         _sector.SetTarget(_player.Id, rock.Id);
         _megaPanel?.Open();

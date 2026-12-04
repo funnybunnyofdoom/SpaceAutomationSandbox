@@ -240,7 +240,7 @@ public sealed partial class SectorState
             return false;
         }
 
-        if (StarAt(yard.Position)?.Id != StarAt(craft.Position)?.Id) // yard in another system (#23)
+        if (SystemAt(yard.Position)?.Id != SystemAt(craft.Position)?.Id) // yard in another system (#23)
         {
             if (job is not null) return StepGateRoute(craft, job);
             craft.ServiceAt = CraftId.None;

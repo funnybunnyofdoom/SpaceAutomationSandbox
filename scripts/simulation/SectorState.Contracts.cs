@@ -320,7 +320,7 @@ public sealed partial class SectorState
     {
         var from = by?.Position ?? _crafts.FirstOrDefault(c => c.Id == PilotCraftId)?.Position;
         if (from is not { } at) return by;
-        var station = _crafts.Where(c => IsPlayers(c) && !c.IsWreck && !Movable(c) && c.FreeCargoKg > 1_000 && StarAt(c.Position)?.Id == StarAt(at)?.Id)
+        var station = _crafts.Where(c => IsPlayers(c) && !c.IsWreck && !Movable(c) && c.FreeCargoKg > 1_000 && SystemAt(c.Position)?.Id == SystemAt(at)?.Id)
             .OrderBy(c => c.Position.DistanceTo(at)).ThenBy(c => c.Id.Value).FirstOrDefault();
         return station ?? by;
     }

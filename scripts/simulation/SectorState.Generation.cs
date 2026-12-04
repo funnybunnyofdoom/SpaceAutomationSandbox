@@ -87,8 +87,8 @@ public sealed partial class SectorState
     public IReadOnlyList<CelestialBodyState> GateAimChoices(CraftState gate)
     {
         if (!IsGate(gate) || !gate.GateLinkId.IsNone || !gate.GateLostStarId.IsNone) return Array.Empty<CelestialBodyState>();
-        var here = StarAt(gate.Position)?.Id;
-        var gated = _crafts.Where(c => IsGate(c) && IsPlayers(c) && !c.IsWreck).Select(c => StarAt(c.Position)?.Id).ToHashSet();
+        var here = SystemAt(gate.Position)?.Id;
+        var gated = _crafts.Where(c => IsGate(c) && IsPlayers(c) && !c.IsWreck).Select(c => SystemAt(c.Position)?.Id).ToHashSet();
         return _stars.Where(s => s.Id != here && !gated.Contains(s.Id)).ToList();
     }
 

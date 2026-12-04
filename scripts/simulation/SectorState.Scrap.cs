@@ -34,7 +34,7 @@ public sealed partial class SectorState
         var moved = new List<string>();
         if (!craft.LegacyNoCrew && craft.Crew > 0)
             foreach (var home in _crafts.Where(c => c.Id != craft.Id && IsPlayers(c) && !c.IsWreck && !c.LegacyNoCrew && c.Stats.CrewCapacity > c.Crew)
-                         .OrderBy(c => StarAt(c.Position)?.Id == StarAt(craft.Position)?.Id ? 0 : 1).ThenBy(c => c.Position.DistanceTo(craft.Position)).ThenBy(c => c.Id.Value).ToList())
+                         .OrderBy(c => SystemAt(c.Position)?.Id == SystemAt(craft.Position)?.Id ? 0 : 1).ThenBy(c => c.Position.DistanceTo(craft.Position)).ThenBy(c => c.Id.Value).ToList())
             {
                 var go = Math.Min(craft.Crew, home.Stats.CrewCapacity - home.Crew);
                 if (go <= 0) continue;

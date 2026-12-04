@@ -211,7 +211,7 @@ public partial class Main
     {
         DrawRect(new Rect2(-GetViewportRect().Size, GetViewportRect().Size * 2), new Color(0.01f, 0.01f, 0.03f, 0.92f));
         DrawGalaxyStars(); // #171
-        var stars = _sector.Stars;
+        var stars = _sector.Stars.Where(s => _sector.SystemStar(s) == s).ToList(); // a star pushed into another system is part of it (#200)
         if (stars.Count == 0) return;
         var centre = new Vector2D(stars.Average(s => _sector.GetPosition(s.Id).X), stars.Average(s => _sector.GetPosition(s.Id).Y));
         var far = stars.Max(s => _sector.GetPosition(s.Id).DistanceTo(centre));
@@ -292,7 +292,7 @@ public partial class Main
                 MapText((from + end) / 2 + new Vector2(8, 10) * ui, $"{_sector.GetBody(id).Name} warping: {(move.EndTick - _sector.Tick) * FixedStepClock.TickSeconds / 3600:0.0} h", font, WarpColor);
             }
 
-        var here = _player is { } me ? _sector.StarAt(me.Position)?.Id : null;
+        var here = _player is { } me ? _sector.SystemAt(me.Position)?.Id : null;
         foreach (var star in stars)
         {
             var at = At(star);
@@ -302,8 +302,8 @@ public partial class Main
             var hovered = at.DistanceTo(MouseFromCentre) < 24 * ui; // a star under the mouse shows everything (#203)
             DrawGalaxyStar(star, at, (star.Id == here ? 12 : 9) * ui);
             if (star.Id == here) DrawArc(at, 18 * ui, 0, Mathf.Tau, 48, Colors.White, 1.5f * ui);
-            var bodies = _sector.Bodies.Where(b => b.Id != star.Id && _sector.StarOf(b.Id)?.Id == star.Id).ToList();
-            var craft = _sector.Crafts.Where(c => _sector.StarAt(c.Position)?.Id == star.Id).ToList();
+            var bodies = _sector.Bodies.Where(b => b.Id != star.Id && b.Kind != BodyKind.Star && _sector.StarOf(b.Id) is { } own && _sector.SystemStar(own) == star).ToList();
+            var craft = _sector.Crafts.Where(c => _sector.SystemAt(c.Position)?.Id == star.Id).ToList();
             var enemies = craft.Count(c => !c.IsWreck && _sector.IsEnemy(c));
             var x = at.X - 60 * ui;
             var y = at.Y + 46 * ui;

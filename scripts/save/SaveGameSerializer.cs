@@ -154,7 +154,7 @@ public static class SaveGameSerializer
                     : null,
                 BodyMoves = sector.Moves.Count > 0 ? sector.Moves.OrderBy(m => m.Key.Value).Select(m => new BodyMoveDto { BodyId = m.Key.Value, StartTick = m.Value.StartTick, EndTick = m.Value.EndTick, ReactionKg = m.Value.ReactionKg, ThrownKg = m.Value.ThrownKg, WarpStarId = m.Value.WarpStar.Value, WarpRadiusM = m.Value.WarpRadiusM }).ToList() : null,
                 Megastructures = sector.Megas.Count > 0
-                    ? sector.Megas.Select(m => new MegaDto { Id = m.Id, Kind = m.KindId, Name = m.Name, BodyId = m.BodyId.Value, HubId = m.HubId.Value, Stages = m.Stages, Working = m.Working, WorkTicks = m.WorkTicks, Paused = m.Paused, Neglected = m.Neglected, BuiltKg = m.BuiltKg }).ToList()
+                    ? sector.Megas.Select(m => new MegaDto { Id = m.Id, Kind = m.KindId, Name = m.Name, BodyId = m.BodyId.Value, HubId = m.HubId.Value, Stages = m.Stages, Working = m.Working, WorkTicks = m.WorkTicks, Paused = m.Paused, Neglected = m.Neglected, BuiltKg = m.BuiltKg, PushStarId = m.PushStarId.Value, PushEndTick = m.PushEndTick }).ToList()
                     : null,
                 Points = sector.Points.Count > 0
                     ? sector.Points.Select(p => new PointDto
@@ -671,7 +671,7 @@ public static class SaveGameSerializer
             foreach (var m in dto.Megastructures ?? new List<MegaDto>()) // #126; its kind or hub may be gone since: it waits
             {
                 if (m.Stages < 0 || m.WorkTicks < 0 || m.BuiltKg < 0 || sector.Megas.Any(x => x.Id == m.Id)) throw new FormatException($"Megastructure {m.Id} is invalid.");
-                sector.RestoreMega(new MegaProject(m.Id, m.Kind ?? "", m.Name ?? "", new BodyId(m.BodyId), new CraftId(m.HubId)) { Stages = m.Stages, Working = m.Working, WorkTicks = m.WorkTicks, Paused = m.Paused, Neglected = m.Neglected, BuiltKg = m.BuiltKg });
+                sector.RestoreMega(new MegaProject(m.Id, m.Kind ?? "", m.Name ?? "", new BodyId(m.BodyId), new CraftId(m.HubId)) { Stages = m.Stages, Working = m.Working, WorkTicks = m.WorkTicks, Paused = m.Paused, Neglected = m.Neglected, BuiltKg = m.BuiltKg, PushStarId = new BodyId(m.PushStarId), PushEndTick = m.PushEndTick });
             }
             if (dto.Contracts is { } contracts) // #124; whoever or whatever they're about may be gone: they end by themselves
             {
@@ -1775,6 +1775,13 @@ public static class SaveGameSerializer
         public bool Paused { get; set; }
         public bool Neglected { get; set; }
         public long BuiltKg { get; set; }
+
+        /// <summary>A stellar engine's push (#200): the system it goes into and when it arrives. Optional, no schema change.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public uint PushStarId { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long PushEndTick { get; set; }
     }
 
     private sealed class ContractsDto

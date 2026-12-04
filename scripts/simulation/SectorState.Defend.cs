@@ -138,7 +138,7 @@ public sealed partial class SectorState
         if (job.State == DefendState.Rearming || (OutOfAmmo(craft) is { } && enemy is null))
             if (Rearm(craft, job)) return;
 
-        if (enemy is not null && StarAt(enemy.Position) == StarAt(craft.Position))
+        if (enemy is not null && SystemAt(enemy.Position) == SystemAt(craft.Position))
         {
             if (TakeOff(craft)) return;
             job.State = DefendState.Engaging;

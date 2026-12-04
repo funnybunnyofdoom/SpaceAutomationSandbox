@@ -28,7 +28,7 @@ public sealed partial class SectorState
             .OrderBy(c => c.Position.DistanceTo(craft.Position)).ThenBy(c => c.Id.Value).FirstOrDefault();
     }
 
-    private bool SameSystem(CraftState a, CraftState b) => StarAt(a.Position)?.Id == StarAt(b.Position)?.Id;
+    private bool SameSystem(CraftState a, CraftState b) => SystemAt(a.Position)?.Id == SystemAt(b.Position)?.Id;
 
     /// <summary>The energy a push to <paramref name="to"/> takes.</summary>
     public double SailCostKJ(CraftState craft, CraftState from, CraftState to) => craft.MassKg / 1000 * (SameSystem(from, to) ? SailKJPerTonne : SailInterstellarKJPerTonne);
@@ -78,7 +78,7 @@ public sealed partial class SectorState
     /// <summary>For a job with no gate or wormhole route: a sail laser here and one in the target's system, if the craft has a sail.</summary>
     private (CraftState From, CraftState To)? SailHop(CraftState craft, Vector2D target)
     {
-        if (craft.Stats.LightSailCount == 0 || StarAt(target) is not { } there || StarAt(craft.Position) is not { } here || here.Id == there.Id) return null;
+        if (craft.Stats.LightSailCount == 0 || SystemAt(target) is not { } there || SystemAt(craft.Position) is not { } here || here.Id == there.Id) return null;
         CraftState? Nearest(BodyId star, Vector2D to) => _crafts.Where(c => IsPlayers(c) && !c.IsWreck && c.Stats.SailLaserCount > 0 && c.Stats.DockingPorts.Count > 0 && StarAt(c.Position)?.Id == star)
             .OrderBy(c => c.Position.DistanceTo(to)).ThenBy(c => c.Id.Value).FirstOrDefault();
         return Nearest(here.Id, craft.Position) is { } from && Nearest(there.Id, target) is { } far ? (from, far) : null;

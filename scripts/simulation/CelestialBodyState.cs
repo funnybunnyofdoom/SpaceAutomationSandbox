@@ -347,7 +347,13 @@ public sealed class CelestialBodyState
     public StarClass StarClass { get; internal set; }
 
     /// <summary>Sunlight compared with a yellow star at the same distance.</summary>
-    public double SunlightFactor => StarClass switch { StarClass.Red => 0.5, StarClass.Blue => 2.0, StarClass.BlackHole => 0, StarClass.Pulsar => 0.25, _ => 1.0 };
+    public double SunlightFactor => (StarClass switch { StarClass.Red => 0.5, StarClass.Blue => 2.0, StarClass.BlackHole => 0, StarClass.Pulsar => 0.25, _ => 1.0 }) * Brightness;
+
+    /// <summary>A star's light as a share of what it started with (#199): mass^3.5, and none once it has gone out. 1 for anything else.</summary>
+    public double Brightness => Kind != BodyKind.Star || OriginalMassKg <= 0 || MassKg >= OriginalMassKg ? 1 : IsBurnedOut ? 0 : Math.Pow(MassKg / OriginalMassKg, 3.5);
+
+    /// <summary>A star lifted down to half its starting mass has gone out (#199).</summary>
+    public bool IsBurnedOut => Kind == BodyKind.Star && OriginalMassKg > 0 && MassKg <= OriginalMassKg * 0.5 + 1;
 
     /// <summary>A star whose system is draped in a nebula (#191): gas to scoop, and it hides things.</summary>
     public bool Nebula { get; internal set; }

@@ -157,7 +157,7 @@ public sealed partial class SectorState
         var (goalNow, _) = TransitGoal(leg, TimeS);
         var distance = goalNow.DistanceTo(craft.Position);
         if (distance < TransitMinLegM) return false;
-        if (distance > AutopilotCruiseMinDistanceM && QuantumReady(craft) && StarAt(goalNow) == StarAt(craft.Position) && FarFromObserver(goalNow)) // #82
+        if (distance > AutopilotCruiseMinDistanceM && QuantumReady(craft) && SystemAt(goalNow) == SystemAt(craft.Position) && FarFromObserver(goalNow)) // #82
         {
             var (spot, goalVelocity) = TransitGoal(leg, TimeS);
             QuantumJump(craft, ClearOfBodies(spot, craft), goalVelocity);

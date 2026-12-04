@@ -291,7 +291,7 @@ public sealed partial class SectorState
     private CelestialBodyState? SurveyedSource(string material, PlanScope scope)
     {
         var from = scope.Stations.FirstOrDefault()?.Position;
-        return _bodies.Where(b => b.SurveyedDeposit(material) > 0 && (from is null || StarAt(GetPosition(b.Id))?.Id == StarAt(from.Value)?.Id))
+        return _bodies.Where(b => b.SurveyedDeposit(material) > 0 && (from is null || SystemAt(GetPosition(b.Id))?.Id == SystemAt(from.Value)?.Id))
             .OrderBy(b => from is { } at ? GetPosition(b.Id).DistanceTo(at) : 0).ThenBy(b => b.Id.Value).FirstOrDefault();
     }
 }

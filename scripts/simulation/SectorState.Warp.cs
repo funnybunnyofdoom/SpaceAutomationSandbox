@@ -214,7 +214,7 @@ public sealed partial class SectorState
         foreach (var gate in _crafts)
         {
             if (!IsGate(gate) || gate.GateLinkId.IsNone || GateClosedReason(gate) is not null || !_craftsById.TryGetValue(gate.GateLinkId, out var far)) continue;
-            if (StarAt(gate.Position) is not { } from || StarAt(far.Position) is not { } to || from.Id == to.Id) continue;
+            if (SystemAt(gate.Position) is not { } from || SystemAt(far.Position) is not { } to || from.Id == to.Id) continue;
             _gateLinks.Add((gate, from.Id, to.Id));
         }
     }
@@ -227,7 +227,7 @@ public sealed partial class SectorState
     private CraftState? GateHop(CraftState craft, Vector2D target, out bool noRoute)
     {
         noRoute = false;
-        if (StarAt(craft.Position) is not { } here || StarAt(target) is not { } there || here.Id == there.Id) return null;
+        if (SystemAt(craft.Position) is not { } here || SystemAt(target) is not { } there || here.Id == there.Id) return null;
         // Breadth-first over systems; remember the first gate taken out of ours.
         var firstHop = new Dictionary<BodyId, CraftState> { [here.Id] = null! };
         var frontier = new Queue<BodyId>();
@@ -255,7 +255,7 @@ public sealed partial class SectorState
     {
         noRoute = false;
         if (_wormholes.Count == 0) return (GateHop(craft, target, out noRoute), null);
-        if (StarAt(craft.Position) is not { } here || StarAt(target) is not { } there || here.Id == there.Id) return (null, null);
+        if (SystemAt(craft.Position) is not { } here || SystemAt(target) is not { } there || here.Id == there.Id) return (null, null);
         var edges = _gateLinks.Select(l => ((CraftState?)l.Gate, (CelestialBodyState?)null, l.From, l.To))
             .Concat(WormholeLinks(craft).Select(w => ((CraftState?)null, (CelestialBodyState?)w.Mouth, w.From, w.To))).ToList();
         var firstHop = new Dictionary<BodyId, (CraftState?, CelestialBodyState?)> { [here.Id] = (null, null) };
@@ -312,14 +312,14 @@ public sealed partial class SectorState
             job.ServiceStatus = FlyToDock(craft, launcher) switch
             {
                 DockApproach.NoFreePort => $"queued for a berth at {launcher.Name}",
-                _ => $"flying to {launcher.Name} (sail to the {StarAt(target)?.Name} system)",
+                _ => $"flying to {launcher.Name} (sail to the {SystemAt(target)?.Name} system)",
             };
             return true;
         }
         if (hop is null)
         {
             if (!noRoute) return false;
-            job.ServiceStatus = $"waiting: no warp gate route to the {StarAt(target)?.Name} system";
+            job.ServiceStatus = $"waiting: no warp gate route to the {SystemAt(target)?.Name} system";
             craft.Controls = new ShipControls(0, 0, !craft.IsDocked && !craft.IsLanded);
             return true;
         }
@@ -335,7 +335,7 @@ public sealed partial class SectorState
                 job.ServiceStatus = $"queued for a berth at {hop.Name}";
                 break;
             default:
-                job.ServiceStatus = $"flying to {hop.Name} (warp to the {StarAt(target)?.Name} system)";
+                job.ServiceStatus = $"flying to {hop.Name} (warp to the {SystemAt(target)?.Name} system)";
                 break;
         }
         return true;

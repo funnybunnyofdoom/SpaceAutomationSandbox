@@ -273,6 +273,11 @@ public partial class Main
             material.SetShaderParameter("surface", _surfaces[surface].Texture);
             material.SetShaderParameter("surface_mean", _surfaces[surface].Mean);
         }
+        if (body.Kind == BodyKind.Star && body.StarClass != StarClass.BlackHole && body.Brightness < 1) // #199: a lifted star dims and reddens; one gone out is a dark cinder
+        {
+            material.SetShaderParameter("kind", body.IsBurnedOut ? 0 : 2);
+            material.SetShaderParameter("base_color", Rgb(body.IsBurnedOut ? new Color(0.24f, 0.13f, 0.1f) : BodyColor(body).Lerp(new Color(0.75f, 0.2f, 0.08f), 1 - (float)body.Brightness)));
+        }
         material.SetShaderParameter("centre_px", centre);
         material.SetShaderParameter("beam_angle", body.StarClass == StarClass.Pulsar && body.Kind == BodyKind.Star ? (float)_sector.PulsarBeamRad(body, renderTimeS) : -10f); // #191
         material.SetShaderParameter("ppm", _pixelsPerMetre);

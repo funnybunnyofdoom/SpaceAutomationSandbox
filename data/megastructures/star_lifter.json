@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "star_lifter",
+  "name": "Star lifter",
+  "description": "Magnetic funnels that draw gas up off a star. Each finished stage lifts hydrogen, deuterium and some metal into its hub, a sliver of what it strips: the star shrinks and dims, and at half its mass it goes out.",
+  "tech": "starlifting",
+  "place": "star",
+  "altitudeM": 50000,
+  "stages": [
+    { "name": "First funnel", "materialsKg": { "metal": 40000, "superconductors": 12000, "electronics": 10000 }, "workMinutes": 30 },
+    { "name": "Second funnel", "materialsKg": { "metal": 40000, "superconductors": 12000, "electronics": 10000 }, "workMinutes": 30 },
+    { "name": "Field array", "materialsKg": { "superconductors": 25000, "electronics": 15000, "exotic_ore": 5000 }, "workMinutes": 45 }
+  ],
+  "effect": {
+    "storageKg": 2000000,
+    "starliftKgPerHour": 600000
+  },
+  "upkeepKgPerHour": {
+    "electronics": 100
+  },
+  "grievance": 20
+}

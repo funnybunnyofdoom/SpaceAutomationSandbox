@@ -193,7 +193,7 @@ public sealed partial class SectorState
 
     // --- Smart keys ---
 
-    private bool SameSystem(CraftState a, Vector2D b) => StarAt(a.Position)?.Id == StarAt(b)?.Id;
+    private bool SameSystem(CraftState a, Vector2D b) => SystemAt(a.Position)?.Id == SystemAt(b)?.Id;
 
     private IEnumerable<CraftState> NearestCraft(CraftState from, Func<CraftState, bool> which) =>
         _crafts.Where(c => c.Id != from.Id && which(c) && SameSystem(from, c.Position))

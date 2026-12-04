@@ -122,7 +122,7 @@ public sealed partial class SectorState
         }
         if (QuantumBlocker(craft) is { } why) return new(false, why);
         if (QuantumGoal(craft) is not { } goal) return new(false, "Target a body or a craft to jump to.");
-        if (StarAt(goal.Position) != StarAt(craft.Position)) return new(false, "Quantum jumps only reach within a star system: use a warp gate.");
+        if (SystemAt(goal.Position) != SystemAt(craft.Position)) return new(false, "Quantum jumps only reach within a star system: use a warp gate.");
         if (goal.Position.DistanceTo(craft.Position) < QuantumMinM) return new(false, $"Too close: quantum jumps go at least {QuantumMinM / 1000:0} km.");
         craft.QuantumRequested = true;
         return new(true, $"{craft.Name}: charging the quantum drive.");
@@ -189,7 +189,7 @@ public sealed partial class SectorState
                 if (TryUsePower(craft, kJ)) craft.QuantumChargeKJ += kJ;
             }
             if (!craft.QuantumRequested || craft.QuantumChargeKJ + 1e-6 < need || QuantumBlocker(craft) is not null) continue;
-            if (QuantumGoal(craft) is not { } goal || StarAt(goal.Position) != StarAt(craft.Position)) { craft.QuantumRequested = false; continue; }
+            if (QuantumGoal(craft) is not { } goal || SystemAt(goal.Position) != SystemAt(craft.Position)) { craft.QuantumRequested = false; continue; }
             QuantumJump(craft, goal.Position, goal.Velocity);
             AddEvent($"{craft.Name} made a quantum jump.", EventKind.Fleet, TargetRef.Of(craft));
         }
@@ -201,7 +201,7 @@ public sealed partial class SectorState
     /// <summary>A craft far from the player, under way on a long leg, jumps as soon as its drive is charged. True if it did.</summary>
     private bool TryQuantumInTransit(CraftState craft, Vector2D goal, Vector2D goalVelocity)
     {
-        if (goal.DistanceTo(craft.Position) < AutopilotCruiseMinDistanceM || !QuantumReady(craft) || StarAt(goal) != StarAt(craft.Position)) return false;
+        if (goal.DistanceTo(craft.Position) < AutopilotCruiseMinDistanceM || !QuantumReady(craft) || SystemAt(goal) != SystemAt(craft.Position)) return false;
         craft.Transit = null;
         QuantumJump(craft, ClearOfBodies(goal, craft), goalVelocity);
         return true;
@@ -211,7 +211,7 @@ public sealed partial class SectorState
     private bool TryQuantumLeg(CraftState craft, Vector2D goal, Vector2D goalVelocity)
     {
         var to = goal - craft.Position;
-        if (to.Length < AutopilotCruiseMinDistanceM || !QuantumReady(craft) || StarAt(goal) != StarAt(craft.Position)) return false;
+        if (to.Length < AutopilotCruiseMinDistanceM || !QuantumReady(craft) || SystemAt(goal) != SystemAt(craft.Position)) return false;
         var spot = goal - to * (AutopilotCruiseArriveM / 2 / to.Length);
         QuantumJump(craft, ClearOfBodies(spot, craft), goalVelocity);
         return true;

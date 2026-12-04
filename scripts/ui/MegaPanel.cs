@@ -129,7 +129,7 @@ public partial class MegaPanel : PanelContainer
         _sinceRefresh = 0;
         var sector = _sector();
         var place = Place(sector, _pilot());
-        var key = $"{place?.Id}|{sector.UnlockedTech.Count}|" + string.Join(";", sector.Megas.Select(m => $"{m.Id}{m.Stages}{m.Working}{m.Paused}{m.Neglected}"));
+        var key = $"{place?.Id}|{sector.UnlockedTech.Count}|" + string.Join(";", sector.Megas.Select(m => $"{m.Id}{m.Stages}{m.Working}{m.Paused}{m.Neglected}{m.PushEndTick}"));
         if (key != _key) Rebuild(sector, place, key);
         foreach (var live in _live) live();
         MoveSection(sector, place);
@@ -255,6 +255,26 @@ public partial class MegaPanel : PanelContainer
         var pause = new Button { Text = project.Paused ? "Go on building" : "Pause", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin, TooltipText = "Paused, it keeps what's built and still works; it asks only for upkeep" };
         pause.Pressed += () => { Acted?.Invoke(_sector().PauseMega(id, !project.Paused)); _key = ""; Refresh(); };
         if (project.Stages < kind.Stages.Count) card.AddChild(pause);
+        if (kind.Effect.PushesStar && project.Stages >= kind.Stages.Count && project.PushEndTick == 0) // #200: push the system into another
+        {
+            var into = new OptionButton { FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = "The system to push this one into" };
+            var targets = sector.PushTargets(project).ToList();
+            foreach (var star in targets) into.AddItem($"Into {star.Name}'s system");
+            var push = new Button { Text = "Push", FocusMode = FocusModeEnum.None, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+            void Check()
+            {
+                var why = targets.Count == 0 ? "There's no other system to push it into." : _sector().PushBlocker(project, targets[Math.Max(0, into.Selected)].Id);
+                push.Disabled = why is not null;
+                push.TooltipText = why ?? $"{SectorState.StarPushHours:0} hours, then the two are one system. Civilizations in either are outraged.";
+            }
+            into.ItemSelected += _ => Check();
+            push.Pressed += () => { if (targets.Count > 0) Acted?.Invoke(_sector().StartStarPush(id, targets[Math.Max(0, into.Selected)].Id)); _key = ""; Refresh(); };
+            var row = new HBoxContainer();
+            row.AddChild(into);
+            row.AddChild(push);
+            card.AddChild(row);
+            Check();
+        }
         _live.Add(() =>
         {
             var s = _sector();
@@ -282,6 +302,11 @@ public partial class MegaPanel : PanelContainer
             if (e.TerraformKPerHour != 0) what.Add($"{(e.TerraformKPerHour > 0 ? "warms" : "cools")} {s.GetBody(p.BodyId).Name} {Math.Abs(e.TerraformKPerHour * share):0.##} K an hour"); // #190
             if (e.TerraformAirPerHour > 0) what.Add($"{e.TerraformAirPerHour * share:0.###} atm of air an hour");
             if (e.MagneticShield) what.Add(share >= 1 ? "keeps its world's air" : "a shield once all its stages are done");
+            if (e.StarliftKgPerHour > 0) what.Add(s.GetBody(p.BodyId).IsBurnedOut ? "nothing: its star has gone out" // #199
+                : $"lifts {e.StarliftKgPerHour * share / 1000:N0} t an hour of hydrogen, deuterium and metal; {s.GetBody(p.BodyId).Name} shines at {s.GetBody(p.BodyId).Brightness:0%} of its old light");
+            if (e.PushesStar) what.Add(p.PushEndTick > 0 && s.Exists(new TargetRef(CraftId.None, p.PushStarId)) // #200
+                ? $"pushing its system into {s.GetBody(p.PushStarId).Name}'s: {(p.PushEndTick - s.Tick) * FixedStepClock.TickSeconds / 3600:0.0} h left"
+                : share >= 1 ? "a push into another system" : "a push once all its stages are done");
             if (e.WarpsWorld) what.Add(share >= 1 ? "a warp to another star system (Move a world, Round)" : "a warp once all its stages are done"); // #132
             gives.Set(p.Neglected ? new HudRow("warn", $"Stopped: its hub lacks {Kg(kind.UpkeepKgPerHour)} an hour for upkeep", Severity.Bad)
                 : new HudRow("ok", share > 0 ? "Gives " + string.Join(", ", what) : "Gives nothing until its first stage is done", share > 0 ? Severity.Good : Severity.Muted));

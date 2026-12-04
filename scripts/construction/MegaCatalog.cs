@@ -47,6 +47,12 @@ public sealed record MegaEffect
 
     /// <summary>Finished, its world keeps the air terraforming gave it (a magnetic shield).</summary>
     public bool MagneticShield { get; init; }
+
+    /// <summary>Round a star (#199): kg an hour lifted off it into the hub, finished (hydrogen, deuterium and some metal; the star loses far more).</summary>
+    public double StarliftKgPerHour { get; init; }
+
+    /// <summary>Finished round a star (#200), it can push the whole system into another one.</summary>
+    public bool PushesStar { get; init; }
 }
 
 /// <summary>A kind of megastructure, from data/megastructures/&lt;id&gt;.json.</summary>

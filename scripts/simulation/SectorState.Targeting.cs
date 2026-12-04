@@ -87,7 +87,7 @@ public sealed partial class SectorState
         if (target.IsNone || !Exists(target)) return "Choose a target first.";
         if (craft.IsAutomated) return "Its job is flying it: stop the job first.";
         var (goal, _, radius, name) = FlyToGoal(craft, target);
-        if (StarAt(goal)?.Id != StarAt(craft.Position)?.Id) return $"{name} is in another system: jump through a warp gate.";
+        if (SystemAt(goal)?.Id != SystemAt(craft.Position)?.Id) return $"{name} is in another system: jump through a warp gate.";
         if (goal.DistanceTo(craft.Position) - radius < FlyToMinM) return $"{name} is close: fly there by hand.";
         if (!craft.Cruising && CruiseBlocker(craft) is { } blocked) return blocked;
         var positions = AllBodyPositions(TimeS);
