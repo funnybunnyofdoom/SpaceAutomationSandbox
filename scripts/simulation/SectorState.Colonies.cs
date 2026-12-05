@@ -75,8 +75,9 @@ public sealed partial class SectorState
     public string ColonyName(Colony colony) =>
         colony.MegaId != 0 && _megas.FirstOrDefault(m => m.Id == colony.MegaId) is { } mega ? mega.Name : _byId.TryGetValue(colony.BodyId, out var body) ? body.Name : "A lost world";
 
-    /// <summary>A cylinder's colony lives in ideal conditions (#204): it grows as on the kindest world.</summary>
-    private double HabitabilityFor(Colony colony) => colony.MegaId != 0 ? 100 : _byId.TryGetValue(colony.BodyId, out var b) ? HabitabilityOf(b) : 0;
+    /// <summary>A colony's world for its people (#205: a civilization's by its own race); a cylinder's colony lives in ideal conditions (#204): it grows as on the kindest world.</summary>
+    public double HabitabilityFor(Colony colony) =>
+        colony.MegaId != 0 ? 100 : !_byId.TryGetValue(colony.BodyId, out var b) ? 0 : colony.FactionId == 0 ? HabitabilityOf(b) : HabitabilityOf(b, ClimateOf(FactionById(colony.FactionId)));
 
     /// <summary>How many people an O'Neill cylinder holds now: its share of the most, by stages built.</summary>
     private double CylinderHolds(Colony colony) =>
@@ -95,7 +96,7 @@ public sealed partial class SectorState
     /// <summary>How many people a colony's world holds.</summary>
     public double CapacityOf(Colony colony) =>
         colony.MegaId != 0 ? CylinderHolds(colony)
-        : colony.Machine ? MachineHolds : _byId.TryGetValue(colony.BodyId, out var body) ? DomesHold + Math.Pow(HabitabilityOf(body) / 100, 2) * GardenHolds : 0;
+        : colony.Machine ? MachineHolds : _byId.ContainsKey(colony.BodyId) ? DomesHold + Math.Pow(HabitabilityFor(colony) / 100, 2) * GardenHolds : 0;
 
     /// <summary>How much of each need its world gives (0 to 1).</summary>
     public (double Food, double Water, double Air) SelfSufficiency(Colony colony)
@@ -208,7 +209,7 @@ public sealed partial class SectorState
             }
             colony.Population = Math.Max(Math.Min(colony.Population, FoundingPeople), colony.Population + grown); // people leave, but some always stay
             if (colony.FactionId == 0 && colony.Population >= ColonyResearchFrom) research += ColonyResearchPerMillionS * colony.Population / 1e6;
-            if (colony.FactionId != 0) TerraformSlowly(body);
+            if (colony.FactionId != 0) TerraformSlowly(body, ClimateOf(FactionById(colony.FactionId)));
             if (colony.FactionId == 0) StepEvacuation(colony, body, station);
         }
         if (research > 0) ResearchPoints += Math.Min(research, ColonyResearchMaxS);
@@ -249,12 +250,12 @@ public sealed partial class SectorState
         _colonies.Add(new Colony { Id = _nextColonyId++, BodyId = world.Id, FactionId = faction.Id, Population = Math.Round(rng.Range(1e6, 2e7)), Machine = faction.Race?.Crew == 0, SelfSustaining = true });
     }
 
-    /// <summary>Civilizations terraform their own world, slowly: towards the ideal temperature and clean air.</summary>
-    private void TerraformSlowly(CelestialBodyState body)
+    /// <summary>Civilizations terraform their own world, slowly: towards their race's ideal temperature (#205) and clean air, if they breathe.</summary>
+    private void TerraformSlowly(CelestialBodyState body, Construction.RaceClimate climate)
     {
-        var c = ConditionsOf(body);
-        if (Math.Abs(c.TemperatureK - IdealTempK) > 2) Terraform(body, tempK: Math.Sign(IdealTempK - c.TemperatureK) * 0.05 / 3600);
-        if (c.Breathable < 1) Terraform(body, breathable: 0.001 / 3600);
+        var c = ConditionsOf(body, climate);
+        if (Math.Abs(c.TemperatureK - climate.TempK) > 2) Terraform(body, tempK: Math.Sign(climate.TempK - c.TemperatureK) * 0.05 / 3600);
+        if (c.Breathable < 1 && climate.Air > 0) Terraform(body, breathable: 0.001 / 3600);
     }
 
     /// <summary>Once a minute: conservationists and pacifists warm to the worlds you've brought to life.</summary>

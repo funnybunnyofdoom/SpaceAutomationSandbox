@@ -57,6 +57,32 @@ public static class CivilizationTraits
     };
 }
 
+/// <summary>
+/// The world a race thrives on (#205): its ideal temperature, air and water, which habitability measures worlds against and its colonies
+/// terraform toward. Air or water of 0: it doesn't need any (machines). Costs no points: it only makes other worlds suit it.
+/// </summary>
+public sealed record RaceClimate
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.Never)]
+    public double TempK { get; init; } = 288;
+
+    /// <summary>Atmospheres.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.Never)]
+    public double Air { get; init; } = 1;
+
+    /// <summary>Share of the surface.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.Never)]
+    public double Water { get; init; } = 0.6;
+
+    public const double MinTempK = 180, MaxTempK = 380, MaxAir = 3;
+
+    /// <summary>Earth's: Human's, and any race's that doesn't say.</summary>
+    public static readonly RaceClimate Usual = new();
+
+    /// <summary>"15 °C, 1 atm of air, 60% water".</summary>
+    public string Words => $"{TempK - 273:0} °C, " + (Air > 0 ? $"{Air:0.#} atm of air" : "no air needed") + ", " + (Water > 0 ? $"{Water * 100:0}% water" : "no water needed");
+}
+
 /// <summary>Who the player is (#97, #116), from data/races/&lt;id&gt;/race.json: how the game starts, its traits, and how civilizations see it.</summary>
 public sealed record RaceDefinition
 {
@@ -123,6 +149,12 @@ public sealed record RaceDefinition
     public const double SharedView = 10, MaxView = 50;
 
     public double ViewOf(RaceDefinition player) => Views.TryGetValue(player.Id, out var view) ? view : player.Id == Id ? SharedView : 0;
+
+    /// <summary>The world it thrives on (#205); null: Earth's.</summary>
+    public RaceClimate? Climate { get; init; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public RaceClimate Habitat => Climate ?? RaceClimate.Usual;
 
     /// <summary>What the first ship and the shipyard are called.</summary>
     public string ShipName { get; init; } = "Player";
@@ -253,6 +285,8 @@ public sealed class RaceCatalog
         foreach (var material in race.StockKg.Keys)
             if (!catalog.Materials.Contains(material)) throw new FormatException($"unknown material '{material}'.");
         if (race.Views.Values.Any(v => !(Math.Abs(v) <= RaceDefinition.MaxView))) throw new FormatException($"views of other races are from -{RaceDefinition.MaxView} to {RaceDefinition.MaxView}.");
+        if (race.Climate is { } climate && !(climate.TempK is >= RaceClimate.MinTempK and <= RaceClimate.MaxTempK && climate.Air is >= 0 and <= RaceClimate.MaxAir && climate.Water is >= 0 and <= 1))
+            throw new FormatException($"its climate is {RaceClimate.MinTempK:0} to {RaceClimate.MaxTempK:0} K, 0 to {RaceClimate.MaxAir:0} atm of air and 0 to 1 water.");
         if (race.CivilizationNames.Any(n => n.Length > MaxName)) throw new FormatException($"civilizations' names have at most {MaxName} characters.");
         foreach (var law in race.BlockedLaws.Keys.Concat(race.Leanings.Keys))
             if (!laws.Contains(law)) throw new FormatException($"unknown law '{law}'.");

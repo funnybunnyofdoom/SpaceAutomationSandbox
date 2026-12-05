@@ -33,6 +33,7 @@ A race is a folder in `data/races/`. Add one and it's in the New Game screen; no
 | `civilizationNames` | no | What such civilizations may be called |
 | `civTraits` | no | How its civilizations behave (#125): percent, from -50 to 50, by civilization trait (below) |
 | `favours` | no | Up to 4 goods its civilizations pay 50% more for (and don't sell) |
+| `climate` | no | The world it thrives on (#205): `{ "tempK": 288, "air": 1, "water": 0.6 }` (180 to 380 K, 0 to 3 atm, 0 to 1 of the surface; air or water 0: needs none). Habitability is measured against it, Home is made to match, and its civilizations terraform toward it. Left out: Earth's |
 | `shipName`, `shipyardName` | no | What the first ship and the shipyard are called |
 | `goalHints` | no | Goal list hints that differ, by goal id |
 | `notes` | no | Extra lines for the New Game screen. What the data means is listed by itself |

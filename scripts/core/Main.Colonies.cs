@@ -42,7 +42,7 @@ public partial class Main
             yield return new HudRow("planet", $"Ideal conditions   holds {People(_sector.CapacityOf(colony))}, more with each section", Severity.Good, 1, Link: TargetRef.Of(body));
         else
         {
-            yield return new HudRow("planet", $"Habitability {c.Habitability:0}%   holds {People(_sector.CapacityOf(colony))}", c.Habitability >= 60 ? Severity.Good : Severity.Muted, c.Habitability / 100, Link: TargetRef.Of(body));
+            yield return new HudRow("planet", $"Habitability {c.Habitability:0}%   holds {People(_sector.CapacityOf(colony))}", c.Habitability >= 60 ? Severity.Good : Severity.Muted, c.Habitability / 100, Link: TargetRef.Of(body), Tip: ThriveTip);
             yield return new HudRow("star", $"{c.TemperatureK - 273.15:0} °C   air {c.AirWords} ({c.AirAtm:0.##} atm)   water {c.Water * 100:0}%{(c.Frozen ? " ice" : "")}   life {c.Life * 100:0}%", Severity.Muted);
         }
         if (colony.SelfSustaining) yield return new HudRow("ok", "Feeds itself", Severity.Good);
@@ -67,6 +67,9 @@ public partial class Main
         }
     }
 
+    /// <summary>Habitability is for your race (#205).</summary>
+    private string ThriveTip => $"For your people, who thrive at {_sector.Race.Habitat.Words}";
+
     private static string People(double n) => n >= 1e6 ? $"{n / 1e6:0.##}M" : n >= 1e4 ? $"{n / 1e3:0}k" : $"{n:N0}";
 
     private static string Growth(double perHour) => perHour == 0 ? "steady" : $"{(perHour > 0 ? "+" : "")}{perHour * 100:0.#}%/h";
@@ -77,9 +80,10 @@ public partial class Main
         if (!SectorState.CanHostColony(body)) yield break;
         var c = _sector.ConditionsOf(body);
         yield return new HudRow("life", $"Habitability {c.Habitability:0}%   {c.TemperatureK - 273.15:0} °C, air {c.AirWords}, water {c.Water * 100:0}%{(c.Frozen ? " (ice)" : "")}",
-            c.Habitability >= 60 ? Severity.Good : Severity.Muted, c.Habitability / 100);
+            c.Habitability >= 60 ? Severity.Good : Severity.Muted, c.Habitability / 100, Tip: ThriveTip);
         foreach (var colony in _sector.Colonies.Where(k => k.BodyId == body.Id))
-            yield return new HudRow("crew", $"{People(colony.Population)} {(colony.Machine ? "machines" : "people")}{(colony.FactionId == 0 ? ": your colony" : $" of {_sector.FactionById(colony.FactionId)?.Name ?? "a civilization"}")}", Severity.Muted);
+            yield return new HudRow("crew", $"{People(colony.Population)} {(colony.Machine ? "machines" : "people")}{(colony.FactionId == 0 ? ": your colony" : $" of {_sector.FactionById(colony.FactionId)?.Name ?? "a civilization"}, {_sector.HabitabilityFor(colony):0}% habitable for them")}", Severity.Muted,
+                Tip: colony.FactionId == 0 ? "" : $"They thrive at {SectorState.ClimateOf(_sector.FactionById(colony.FactionId)).Words}, and slowly terraform their world toward it");
         if (!body.IceTarget.IsNone && _sector.BodyOrNull(body.IceTarget) is { } to) yield return new HudRow("mat_ice", $"Throwing its ice at {to.Name}", Severity.Muted, Link: TargetRef.Of(to));
     }
 

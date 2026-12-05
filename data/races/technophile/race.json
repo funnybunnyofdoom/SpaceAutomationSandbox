@@ -7,6 +7,7 @@
   "accent": "#b08cff",
   "hullTint": "#d8ccff",
   "crew": 4,
+  "climate": { "tempK": 278, "air": 0.7, "water": 0.4 },
   "supplies": true,
   "traits": {
     "research": 25,

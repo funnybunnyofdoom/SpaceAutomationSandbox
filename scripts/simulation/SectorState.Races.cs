@@ -67,6 +67,7 @@ public sealed partial class SectorState
             if (view.Wants != 0) lines.Add($"Civilizations that want {name} are {Of(view.Wants)}" + (view.Opposes != 0 ? $", those against it {Of(view.Opposes)}" : ""));
             else if (view.Opposes != 0) lines.Add($"Civilizations against {name} are {Of(view.Opposes)}");
         }
+        if (race.Climate is not null) lines.Add("Thrives at " + race.Habitat.Words);
         foreach (var law in race.BlockedLaws.Keys) lines.Add($"Can't pass the law {Laws.Get(law).Name}");
         foreach (var trait in CivilizationTraits.All) // #125
             if (race.CivTraits.GetValueOrDefault(trait.Id) is not 0 and var percent) lines.Add("As a civilization: " + string.Format(percent > 0 ? trait.More : trait.Less, Math.Abs(percent)).ToLowerInvariant());

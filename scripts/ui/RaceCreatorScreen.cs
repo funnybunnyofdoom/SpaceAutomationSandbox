@@ -29,6 +29,7 @@ public partial class RaceCreatorScreen : Control
     private readonly Dictionary<string, (HSlider Slider, Label Value)> _traits = new(), _stock = new(), _wants = new(), _opposes = new();
     private readonly Dictionary<string, CheckBox> _tech = new(), _blocked = new(), _favours = new();
     private readonly Dictionary<string, (HSlider Slider, Label Value)> _civTraits = new();
+    private readonly Dictionary<string, (HSlider Slider, Label Value, Func<double, string> Words)> _climate = new(); // #205
     private OptionButton _startShip = null!, _startYard = null!;
     private List<ShipDesign?> _ships = new(), _yards = new();
     private VBoxContainer _fields = null!;
@@ -113,6 +114,13 @@ public partial class RaceCreatorScreen : Control
         var traits = Grid(3);
         foreach (var trait in RaceTraits.All)
             _traits[trait.Id] = Slide(traits, trait.Name, RaceTraits.Limit, 5, v => _race with { Traits = With(_race.Traits, trait.Id, (int)v, 0) });
+
+        Section("The world it thrives on"); // #205
+        _fields.AddChild(new Label { Text = "Habitability measures worlds against this, and its colonies terraform toward it (costs no points)", ThemeTypeVariation = "HudText", Modulate = new Color(1, 1, 1, 0.7f) });
+        var climate = Grid(3);
+        Ranged(climate, "temp", "Temperature", RaceClimate.MinTempK, RaceClimate.MaxTempK, 1, v => $"{v - 273:0} °C", v => _race with { Climate = Earthless(_race.Habitat with { TempK = v }) });
+        Ranged(climate, "air", "Air, atm (0: needs none)", 0, RaceClimate.MaxAir, 0.1, v => v > 0 ? $"{v:0.0}" : "none", v => _race with { Climate = Earthless(_race.Habitat with { Air = v }) });
+        Ranged(climate, "water", "Water, share of the surface", 0, 1, 0.05, v => v > 0 ? $"{v * 100:0}%" : "none", v => _race with { Climate = Earthless(_race.Habitat with { Water = v }) });
 
         Section("At the start");
         var start = Grid(2);
@@ -270,6 +278,21 @@ public partial class RaceCreatorScreen : Control
         return (slider, value);
     }
 
+    /// <summary>Earth's climate is the usual: saved as none.</summary>
+    private static RaceClimate? Earthless(RaceClimate climate) => climate == RaceClimate.Usual ? null : climate;
+
+    /// <summary>A slider from one value to another, its value in words (#205).</summary>
+    private void Ranged(Container grid, string id, string label, double min, double max, double step, Func<double, string> words, Func<double, RaceDefinition> change)
+    {
+        grid.AddChild(new Label { Text = label, CustomMinimumSize = new Vector2(230, 0) });
+        var slider = new HSlider { MinValue = min, MaxValue = max, Step = step, SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter, CustomMinimumSize = new Vector2(150, 24), Scrollable = false };
+        var value = new Label { CustomMinimumSize = new Vector2(60, 0), HorizontalAlignment = HorizontalAlignment.Right };
+        slider.ValueChanged += v => { value.Text = words(v); Set(change(Math.Round(v, 2))); };
+        grid.AddChild(slider);
+        grid.AddChild(value);
+        _climate[id] = (slider, value, words);
+    }
+
     private static Dictionary<string, T> With<T>(Dictionary<string, T> all, string key, T value, T none) where T : notnull
     {
         var next = new Dictionary<string, T>(all);
@@ -361,6 +384,12 @@ public partial class RaceCreatorScreen : Control
         ListDesigns();
         _robots.Disabled = _race.Shipyard is not null;
         foreach (var (id, row) in _traits) Put(row, _race.Traits.GetValueOrDefault(id));
+        foreach (var (id, row) in _climate)
+        {
+            var v = id == "temp" ? _race.Habitat.TempK : id == "air" ? _race.Habitat.Air : _race.Habitat.Water;
+            row.Slider.SetValueNoSignal(v);
+            row.Value.Text = row.Words(v);
+        }
         foreach (var (id, row) in _stock) Put(row, _race.StockKg.GetValueOrDefault(id) / 1000.0);
         foreach (var (id, row) in _wants) Put(row, _race.Leanings.GetValueOrDefault(id)?.Wants ?? 0);
         foreach (var (id, row) in _opposes) Put(row, _race.Leanings.GetValueOrDefault(id)?.Opposes ?? 0);
