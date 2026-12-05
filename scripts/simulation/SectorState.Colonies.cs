@@ -235,7 +235,7 @@ public sealed partial class SectorState
     {
         ColoniesStarted = true;
         var home = SectorGenerator.HomePlanet(this);
-        if (ColonyOn(home.Id) is null)
+        if (ColonyOn(home.Id) is null && !Homeless) // #188: no Home colony without Home
             _colonies.Add(new Colony { Id = _nextColonyId++, BodyId = home.Id, Population = 5_000, Machine = ImmuneToUprising, SelfSustaining = true });
     }
 

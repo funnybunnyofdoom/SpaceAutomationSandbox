@@ -88,6 +88,8 @@ public static class SaveGameSerializer
                 UnlockedTech = sector.UnlockedTech.Count > 0 ? sector.UnlockedTech.ToList() : null,
                 ResearchAllUnlocked = sector.ResearchAllUnlocked,
                 NextKitTick = sector.NextKitTick, NextAidTick = sector.NextAidTick, // #202
+                Scenario = sector.Scenario == Scenario.None ? null : ScenarioInfo.Of(sector.Scenario).Key, // #188
+                ScenarioOutcome = sector.ScenarioOutcome == ScenarioOutcome.None ? null : sector.ScenarioOutcome.ToString().ToLowerInvariant(),
                 NanoBlocks = sector.NanoBlocks.Count > 0 ? sector.NanoBlocks.Select(n => new NanoBlockDto { Part = n.PartId, Name = n.Name }).ToList() : null, // #161
                 Factions = sector.Factions.Count > 0
                     ? sector.Factions.Select(f => new FactionDto
@@ -601,6 +603,8 @@ public static class SaveGameSerializer
             if (!(dto.ResearchPoints >= 0)) throw new FormatException("Negative research points.");
             sector.RestoreResearch(dto.ResearchPoints, dto.UnlockedTech ?? new List<string>(), dto.ResearchAllUnlocked);
             sector.RestoreRescue(dto.NextKitTick, dto.NextAidTick); // #202
+            sector.RestoreScenario(ScenarioInfo.FromKey(dto.Scenario), dto.ScenarioOutcome is null ? ScenarioOutcome.None // #188
+                : Enum.TryParse<ScenarioOutcome>(dto.ScenarioOutcome, ignoreCase: true, out var outcome) && Enum.IsDefined(outcome) ? outcome : throw new FormatException($"Unknown scenario outcome '{dto.ScenarioOutcome}'."));
             sector.RestoreNanoBlocks((dto.NanoBlocks ?? new List<NanoBlockDto>()).Select(n =>
                 new NanoBlockEntry(n.Part ?? throw new FormatException("Nano block without a part."), n.Name ?? n.Part))); // #161
             // Civilizations, laws and the event log (#36), all optional.
@@ -1097,6 +1101,14 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public long NextAidTick { get; set; }
+
+        /// <summary>The scenario (#188): its key, absent for none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? Scenario { get; set; }
+
+        /// <summary>A timed scenario's outcome: "won" or "timeup", absent while it runs or for none.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public string? ScenarioOutcome { get; set; }
 
         /// <summary>#161 (optional): the nano blocks the player made, for the ship editor's palette.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

@@ -322,7 +322,8 @@ public partial class Main : Node2D
 
         // Dev/test hooks, e.g. `godot --path . -- --open-editor`: start with a panel open.
         var args = OS.GetCmdlineUserArgs();
-        if (System.Array.IndexOf(args, "--new-game") >= 0) StartNewGame(NewGame.DefaultSeed, "New game", race: _catalog?.Races.Races.FirstOrDefault(r => System.Array.IndexOf(args, "--race=" + r.Id) >= 0)); // ignores the save; nothing is written
+        if (System.Array.IndexOf(args, "--new-game") >= 0) StartNewGame(NewGame.DefaultSeed, "New game", race: _catalog?.Races.Races.FirstOrDefault(r => System.Array.IndexOf(args, "--race=" + r.Id) >= 0), // ignores the save; nothing is written
+            scenario: args.FirstOrDefault(a => a.StartsWith("--scenario=")) is { } chosen ? ScenarioInfo.FromKey(chosen["--scenario=".Length..]) : Scenario.None); // dev (#188)
         if (System.Array.IndexOf(args, "--demo-build") >= 0) DemoBuild();
         if (System.Array.IndexOf(args, "--demo-anchor") >= 0 && _player != null)
         {
@@ -597,7 +598,7 @@ public partial class Main : Node2D
     private bool HasUnsavedChanges => _player != null && !InMenu && (_sector.Tick != _savedTick || _changedSinceSave);
 
     /// <summary>The pause menu, the save screen or a question is showing: the game waits.</summary>
-    private bool ModalOpen => _loadingScreen is { Visible: true } || _pause is { Visible: true } || _saveScreen is { Visible: true } || _confirm is { Visible: true } || _controls is { Visible: true };
+    private bool ModalOpen => _loadingScreen is { Visible: true } || _pause is { Visible: true } || _saveScreen is { Visible: true } || _confirm is { Visible: true } || _controls is { Visible: true } || MomentOpen;
 
     private bool _pausedBeforeMenu;
 
@@ -638,7 +639,7 @@ public partial class Main : Node2D
         _raceCreator.Changed += () => { if (_catalog is { } c) c.WithRaces(RaceLibrary.Load(c)); };
         _raceCreator.Closed += id => _newGame.Return(id);
         _newGame.CreatorChosen += race => { _uiRoot.MoveChild(_raceCreator, _uiRoot.GetChildCount() - 1); _raceCreator.Open(race); };
-        _newGame.StartChosen += (name, seed, goals, supplies, race, options) => LeaveTitle(() => { StartNewGame(seed, name, supplies, race, options); _goalsOn = goals; });
+        _newGame.StartChosen += (name, seed, goals, supplies, race, options, scenario) => LeaveTitle(() => { StartNewGame(seed, name, supplies, race, options, scenario); _goalsOn = goals; });
         _newGame.BackChosen += ShowTitle;
         _pause = new PauseMenu();
         _pause.ResumeChosen += ResumeFromPause;
@@ -938,7 +939,7 @@ public partial class Main : Node2D
     /// <summary>A new game from a seed (#62); the default seed for command-line starts.</summary>
     private void StartNewGame() => StartNewGame(NewGame.DefaultSeed, "New game");
 
-    private void StartNewGame(ulong seed, string name, StartingSupplies supplies = StartingSupplies.Standard, RaceDefinition? race = null, WorldOptions? options = null)
+    private void StartNewGame(ulong seed, string name, StartingSupplies supplies = StartingSupplies.Standard, RaceDefinition? race = null, WorldOptions? options = null, Scenario scenario = Scenario.None)
     {
         _gameName = name;
         _goalsOn = false;
@@ -953,7 +954,7 @@ public partial class Main : Node2D
             return;
         }
 
-        var game = NewGame.Create(seed, _catalog, _starterDesign, _starterShipyard, supplies, race, options ?? WorldOptions.Usual()); // #119
+        var game = NewGame.Create(seed, _catalog, _starterDesign, _starterShipyard, supplies, race, options ?? WorldOptions.Usual(), scenario); // #119, #188
         _sector = game.Sector;
         ShowRace(_sector.Race);
         _lastEventShown = null; // events from before don't show as new (#36)
@@ -1044,6 +1045,12 @@ public partial class Main : Node2D
         // Named actions (InputActions), so bindings can change; Echo is ignored for one-shot actions.
         bool Pressed(string action) => @event.IsActionPressed(action, allowEcho: false);
 
+        if (MomentOpen && (Pressed(InputActions.ClosePanels) || @event.IsActionPressed("ui_cancel"))) // #188
+        {
+            CloseMoment();
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (ModalOpen)
         {
             // The pause menu, save screen and questions have focus; Esc (or Start) on the pause menu resumes.
@@ -1168,6 +1175,8 @@ public partial class Main : Node2D
         UpdatePanelNav();
         ShowNewEvents(); // civilizations, laws (#36)
         WatchAchievements(delta); // #189
+        WatchMoments(); // #188
+        CentreMoment();
         StressFrame(delta);
         UpdateGoals(delta);
         if (InMenu)

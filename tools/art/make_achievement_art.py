@@ -25,6 +25,7 @@ BADGES = {
     "megastructure": "mega", "moved_world": "planet", "colony": "landed", "garden": "mat_biomass", "precursors": "ruin",
     "nano_block": "fit", "replicator": "copy", "captured": "docked", "lifeboat": "kit", "starlifted": "gas", "moved_star": "gravity",
     "wormhole": "discovery", "oneill": "orbit", "dyson": "shield", "million": "crew",
+    "type_one": "power", "type_two": "star", "type_three": "map", "united": "laws", "beat_dismantle": "cut", "beat_type_one": "clock",
 }
 
 CLEAR = (0, 0, 0, 0)

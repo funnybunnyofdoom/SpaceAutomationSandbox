@@ -16,7 +16,7 @@ public partial class NewGameScreen : Control
 {
     /// <summary>Start a game with this name and seed.</summary>
     /// <summary>Start a game with this name and seed; the bool is the goal list for new players (#65); then the starting supplies.</summary>
-    public event Action<string, ulong, bool, StartingSupplies, RaceDefinition, WorldOptions>? StartChosen;
+    public event Action<string, ulong, bool, StartingSupplies, RaceDefinition, WorldOptions, Scenario>? StartChosen;
     public event Action? BackChosen;
 
     /// <summary>Make a race from this one, or change it if it's the player's (#117).</summary>
@@ -26,6 +26,8 @@ public partial class NewGameScreen : Control
     private Label _seedInfo = null!;
     private CheckBox _goals = null!;
     private OptionButton _supplies = null!;
+    private OptionButton _scenario = null!;
+    private Label _scenarioInfo = null!;
     private readonly WorldOptionsBox _world = new(beside: true, newGame: true); // #119; the year's range too (#155)
     private WorldOptions _options = WorldOptions.Usual();
     private readonly Random _random = new();
@@ -114,6 +116,16 @@ public partial class NewGameScreen : Control
         _supplies.AddItem("Generous: about 52 days");
         grid.AddChild(_supplies);
 
+        grid.AddChild(new Label { Text = "Scenario", SizeFlagsVertical = SizeFlags.ShrinkBegin }); // #188
+        var scenarioBox = new VBoxContainer();
+        _scenario = new OptionButton { TooltipText = "A challenge start, or none for the sandbox" };
+        foreach (var scenario in ScenarioInfo.All) _scenario.AddItem(scenario.Name);
+        _scenario.ItemSelected += _ => ShowScenario();
+        scenarioBox.AddChild(_scenario);
+        _scenarioInfo = new Label { Modulate = new Color(1, 1, 1, 0.6f), AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(340, 0) };
+        scenarioBox.AddChild(_scenarioInfo);
+        grid.AddChild(scenarioBox);
+
         grid.AddChild(new Control());
         _goals = new CheckBox { Text = "Goal list for new players", ButtonPressed = true, TooltipText = "A checklist of the core loop on the left of the screen. Turn it off or restart it from the pause menu." };
         grid.AddChild(_goals);
@@ -138,6 +150,8 @@ public partial class NewGameScreen : Control
     {
         _name.Text = "New game";
         _supplies.Select((int)StartingSupplies.Standard);
+        _scenario.Select(0);
+        ShowScenario();
         _world.Set(_options = WorldOptions.Usual());
         _seed.Text = RandomSeed().ToString();
         ShowSeed();
@@ -192,6 +206,14 @@ public partial class NewGameScreen : Control
         _creator.Text = race.IsCustom ? $"Change {race.Name}..." : $"Make a race from {race.Name}...";
         _raceInfo.Text = race.Description + string.Concat(_describe(race).Select(e => $"\n•  {e}"));
         _supplies.Visible = _suppliesTitle.Visible = race.Supplies;
+        if (_scenario is not null && _scenarioInfo is not null) ShowScenario();
+    }
+
+    /// <summary>The scenario's words; a lone machine plays a robot race whichever is picked (#188).</summary>
+    private void ShowScenario()
+    {
+        var info = ScenarioInfo.All[Math.Max(0, _scenario.Selected)];
+        _scenarioInfo.Text = info.Description + (info.Id == Scenario.LoneMachine && _race.Crew > 0 ? " (It plays a robot race, whichever race is picked.)" : "");
     }
 
     private void ShowSeed()
@@ -209,7 +231,7 @@ public partial class NewGameScreen : Control
         var seedText = _seed.Text.Trim();
         var seed = seedText.Length == 0 ? RandomSeed() : NewGame.SeedFromText(seedText);
         Visible = false;
-        StartChosen?.Invoke(name.Length > 0 ? name : "New game", seed, _goals.ButtonPressed, (StartingSupplies)_supplies.Selected, _race, _options);
+        StartChosen?.Invoke(name.Length > 0 ? name : "New game", seed, _goals.ButtonPressed, (StartingSupplies)_supplies.Selected, _race, _options, ScenarioInfo.All[_scenario.Selected].Id);
     }
 
     private void Back()

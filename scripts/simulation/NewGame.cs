@@ -96,9 +96,10 @@ public static class NewGame
     }
 
     public static NewGameResult Create(ulong seed, PartCatalog catalog, ShipDesign starterShip, ShipDesign starterShipyard,
-        StartingSupplies supplies = StartingSupplies.Standard, RaceDefinition? race = null, WorldOptions? options = null)
+        StartingSupplies supplies = StartingSupplies.Standard, RaceDefinition? race = null, WorldOptions? options = null, Scenario scenario = Scenario.None)
     {
         race ??= catalog.Races.Default;
+        if (scenario == Scenario.LoneMachine && race.Crew > 0) race = catalog.Races.Races.FirstOrDefault(r => r.Crew == 0) ?? race; // #188: a robot race's start
         (starterShip, starterShipyard) = StarterDesigns(race, starterShip, starterShipyard);
         Require(starterShip.Validate(catalog, DesignRole.Ship), starterShip);
         Require(starterShipyard.Validate(catalog, DesignRole.Station), starterShipyard);
@@ -110,6 +111,7 @@ public static class NewGame
         sector.Recipes = catalog.Recipes;
         sector.Parts = catalog;
         sector.Race = race;
+        sector.RestoreScenario(scenario, ScenarioOutcome.None); // #188
         if (options is not null) sector.Options = options.Copy(); // #119
         sector.PlacePoints(sector.Stars[0], 0);
         var known = race.Tech.ToList();
@@ -117,7 +119,9 @@ public static class NewGame
         if (known.Count > 0) sector.RestoreResearch(0, known, allUnlocked: false);
         var primary = SectorGenerator.HomePlanet(sector);
 
-        var player = new CraftState(sector.AllocateCraftId(), race.ShipName, starterShip, starterShip.ComputeStats(catalog),
+        var homeless = sector.Homeless; // #188: the ship carries the yard as a kit, and its crew (a habitat for them) or a nanite bay
+        var shipDesign = !homeless ? starterShip : WithPart(starterShip, race.Crew > 0 ? "habitat" : "nanite_bay", catalog);
+        var player = new CraftState(sector.AllocateCraftId(), race.ShipName, shipDesign, shipDesign.ComputeStats(catalog),
             SectorGenerator.PlayerSpawnPoint(sector), headingRad: 0)
         {
             // In a circular orbit around Home (#32): it doesn't fall, and it keeps pace with the yard.
@@ -129,6 +133,13 @@ public static class NewGame
         player.Inventory.Add(SectorState.FuelMaterial, PlayerStartingFuelKg);
         sector.PilotCraftId = player.Id;
 
+        if (homeless)
+        {
+            PackYard(sector, catalog, race, player, starterShipyard);
+            (sector.RescueShip, sector.RescueShipyard) = (starterShip, starterShipyard);
+            sector.ClearStats();
+            return new NewGameResult(sector, player.Id, CraftId.None);
+        }
         var yard = new CraftState(sector.AllocateCraftId(), race.ShipyardName, starterShipyard, starterShipyard.ComputeStats(catalog),
             Vector2D.Zero, headingRad: 0);
         sector.AddCraft(yard);
@@ -154,6 +165,41 @@ public static class NewGame
         (sector.RescueShip, sector.RescueShipyard) = (starterShip, starterShipyard); // what Home sends if all is lost (#202)
         sector.ClearStats(); // what a game starts with isn't production (#186)
         return new NewGameResult(sector, player.Id, yard.Id);
+    }
+
+    /// <summary>What a homeless start carries (#188): the yard packed as a kit in the ship's hold, with its crew aboard (a habitat added for them) and a little of its stock; a lone machine's ship mends itself (a nanite bay added).</summary>
+    public static readonly IReadOnlyDictionary<string, long> HomelessStockKg = new SortedDictionary<string, long>(StringComparer.Ordinal)
+    {
+        ["metal"] = 3_000, ["electronics"] = 1_500, ["composites"] = 1_000, ["slag"] = 1_000, ["fuel"] = 2_000, // fuel for the cruise drive
+    };
+
+    private static void PackYard(SectorState sector, PartCatalog catalog, RaceDefinition race, CraftState player, ShipDesign yard)
+    {
+        var bill = yard.ComputeBillOfMaterials(catalog).ToWholeKg();
+        player.KitsList.Add(new ConstructionKit(sector.AllocateOrderId(), race.ShipyardName, yard, yard.ComputeStats(catalog), bill));
+        foreach (var (material, kg) in HomelessStockKg) player.Inventory.Add(material, kg);
+        if (race.Crew > 0)
+        {
+            sector.RestoreCrew(player.Id, race.Crew, 0, 0, 0, 0, legacyNoCrew: false);
+            var (food, water) = SuppliesKg(StartingSupplies.Lean);
+            player.Inventory.Add(SectorState.FoodMaterial, food);
+            player.Inventory.Add(SectorState.WaterMaterial, water);
+        }
+    }
+
+    /// <summary>The design with one more of this part, on the first free cell beside the others where it still checks out.</summary>
+    private static ShipDesign WithPart(ShipDesign design, string partId, PartCatalog catalog)
+    {
+        var taken = design.Cells.Select(c => c.Pos).ToHashSet();
+        foreach (var cell in design.Cells)
+            foreach (var (dx, dy) in new[] { (0, 1), (1, 0), (-1, 0), (0, -1) })
+            {
+                var at = new GridPos(cell.Pos.X + dx, cell.Pos.Y + dy);
+                if (taken.Contains(at)) continue;
+                var tried = new ShipDesign(design.Id, design.Name, design.Cells.Append(new DesignCell(at, partId)), design.Paint);
+                if (tried.Validate(catalog, DesignRole.Ship).Count == 0) return tried;
+            }
+        throw new InvalidOperationException($"No room for a {partId} on {design.Name}.");
     }
 
     private static void Require(IReadOnlyList<string> errors, ShipDesign design)

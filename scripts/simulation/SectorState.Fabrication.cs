@@ -18,6 +18,8 @@ public sealed partial class SectorState
 
     private long _nextOrderId = 1;
 
+    internal OrderId AllocateOrderId() => new(_nextOrderId++);
+
     /// <summary>Next order id to hand out (saved, so ids are never reused).</summary>
     public long NextOrderId => _nextOrderId;
 

@@ -45,5 +45,11 @@ When it is first set, everything already earned is sent too.
 | `ACH_ONEILL` | A world inside | Settle an O'Neill cylinder. | `oneill.png` |
 | `ACH_DYSON` | A star in a shell | Finish a Dyson sphere. | `dyson.png` |
 | `ACH_MILLION` | A million souls | Have a million people (or machines) in your colonies. | `million.png` |
+| `ACH_TYPE_ONE` | Type I | Make 100 MW of power: a world's worth. | `type_one.png` |
+| `ACH_TYPE_TWO` | Type II | Make 2 GW of power: a star's worth. | `type_two.png` |
+| `ACH_TYPE_THREE` | Type III | Make 40 GW of power: a galaxy's worth. | `type_three.png` |
+| `ACH_UNITED` | One galaxy | Have every civilization you've met friendly at once (at least 3). | `united.png` |
+| `ACH_BEAT_DISMANTLE` | Planet breaker | Win the scenario: dismantle a planet in 50 hours. | `beat_dismantle.png` |
+| `ACH_BEAT_TYPE_ONE` | Power rush | Win the scenario: Type I in 20 hours. | `beat_type_one.png` |
 
 Adding one: add the milestone, add its icon to `BADGES` in the art tool, run it and `export_art.py`, and add its row here (a test checks all three).

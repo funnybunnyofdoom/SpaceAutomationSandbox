@@ -117,7 +117,7 @@ public sealed partial class SectorState
     {
         rng ??= new DeterministicRandom(Seed ^ (0xFAC7104EUL * (ulong)(_factions.Count + 1)) ^ star.Id.Value);
         var culture = cultureId is null ? Culture.All[(int)(rng.NextUInt64() % (ulong)Culture.All.Count)] : Culture.Get(cultureId);
-        var faction = new Faction(_factions.Count + 1, FactionName(rng), culture.Id, star.Id, (baseline ?? Math.Round(rng.Range(-20, 20))) + Race.Leaning(culture.StanceOn))
+        var faction = new Faction(_factions.Count + 1, FactionName(rng), culture.Id, star.Id, (baseline ?? Math.Round(rng.Range(-20, 20))) + Race.Leaning(culture.StanceOn) - (Scenario == Scenario.LoneMachine ? LoneMachineColder : 0))
         {
             NextEventTick = Tick + (long)(FactionDecisionIntervalS * FixedStepClock.TicksPerSecond),
         };

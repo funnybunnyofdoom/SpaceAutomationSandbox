@@ -306,6 +306,7 @@ public sealed partial class SectorState
         StepFactions(); // other civilizations' attitude and raids (#36)
         StepEjection();
         EndPowerTick();
+        StepGoals(); // #188
         StepMilestones(); // #38
         StepCards(); // #178
         Stats.Advance(Tick); // #186

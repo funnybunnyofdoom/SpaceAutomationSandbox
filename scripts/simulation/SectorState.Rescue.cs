@@ -89,7 +89,7 @@ public sealed partial class SectorState
     private void StepRescue()
     {
         if (Tick % (60 * FixedStepClock.TicksPerSecond) != 30 || Parts is null || RescueShip is null || RescueShipyard is null) return;
-        if (!HasWorkingShipyard() && Tick >= NextKitTick) SendKit(RescueShip, RescueShipyard);
+        if (!HasWorkingShipyard() && Tick >= NextKitTick && !Homeless) SendKit(RescueShip, RescueShipyard);
         if (InTrouble && Tick >= NextAidTick) SendAid();
     }
 

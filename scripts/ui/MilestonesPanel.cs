@@ -18,6 +18,8 @@ public partial class MilestonesPanel : PanelContainer
     private readonly Func<AchievementStore> _achievements;
     private readonly List<(Milestone Milestone, PanelContainer Badge, StyleBoxFlat Style, Label When, TextureRect Icon)> _badges = new();
     private readonly InfoList _count = new();
+    private readonly InfoList _goals = new();
+    private readonly List<GoalPicture> _totem = new();
     private double _sinceRefresh;
 
     public MilestonesPanel(Func<SectorState> sector, Func<AchievementStore> achievements)
@@ -35,9 +37,25 @@ public partial class MilestonesPanel : PanelContainer
         box.AddThemeConstantOverride("separation", 6);
         scroll.AddChild(box);
         var title = new Label { MouseFilter = MouseFilterEnum.Pass, TooltipText = "Nothing here ends the game: they're things to try." };
-        InputActions.TitleWithKey(title, "MILESTONES", InputActions.Milestones);
+        InputActions.TitleWithKey(title, "GOALS AND MILESTONES", InputActions.Milestones);
         title.AddThemeFontSizeOverride("font_size", 18);
         box.AddChild(title);
+        // #188: the Kardashev totem, each level filling with colour as you rise, and the long goals.
+        var totem = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        totem.AddThemeConstantOverride("separation", 8);
+        box.AddChild(totem);
+        foreach (var (id, name, kw) in new[] { ("type_one", "Type I", "100 MW"), ("type_two", "Type II", "2 GW"), ("type_three", "Type III", "40 GW") })
+        {
+            var level = new VBoxContainer();
+            level.AddThemeConstantOverride("separation", 2);
+            var picture = new GoalPicture(id, 128) { TooltipText = $"Kardashev {name}: your civilization makes {kw} of power" };
+            level.AddChild(picture);
+            level.AddChild(Text($"{name}  ·  {kw}", 13));
+            totem.AddChild(level);
+            _totem.Add(picture);
+        }
+        box.AddChild(_goals);
+        box.AddChild(UiTheme.Header("Milestones"));
         box.AddChild(_count);
         var grid = new GridContainer { Columns = 3 };
         grid.AddThemeConstantOverride("h_separation", 5);
@@ -67,6 +85,37 @@ public partial class MilestonesPanel : PanelContainer
 
     public MilestonesPanel() : this(() => new SectorState(0), AchievementStore.InMemory) { }
 
+    private void ShowGoals(SectorState s)
+    {
+        var k = s.Kardashev;
+        for (var i = 0; i < _totem.Count; i++) _totem[i].SetFill(k - i);
+        var rows = new List<HudRow>();
+        var next = SectorState.TypeKW.FirstOrDefault(kw => kw > s.CivilizationKW);
+        rows.Add(new HudRow("power", $"You make {Power(s.CivilizationKW)}: Type {k:0.00}{(next > 0 ? $"; Type {(int)Math.Floor(k) + 1} at {Power(next)}" : "")}", k >= 1 ? Severity.Good : Severity.Normal, k < 1 ? s.CivilizationKW / SectorState.TypeOneKW : k - Math.Floor(k),
+            Tip: "The Kardashev scale: the power your civilization makes, from sunlight, heat, generators that have fuel, and megastructures. Each type is 20 times the last."));
+        var (read, chapters) = s.PrecursorProgress;
+        var found = s.MilestonesReached.ContainsKey("precursors");
+        rows.Add(new HudRow("ruin", found ? "Uncover the precursors: done" : chapters == 0 || read == 0 && s.TrailSites.Count == 0 ? "Uncover the precursors: no trail yet" : $"Uncover the precursors: {read} of {chapters} chapters read",
+            found ? Severity.Good : Severity.Normal, found ? 1 : chapters > 0 ? read / (double)chapters : 0, Tip: "Follow their trail from system to system, reading each site, to learn their engineering"));
+        var (met, friendly) = s.Unity;
+        var united = s.MilestonesReached.ContainsKey("united");
+        rows.Add(new HudRow("laws", united ? "Unite the civilizations: done" : $"Unite the civilizations: {friendly} of {met} friendly{(met < SectorState.UniteAtLeast ? $" (meet at least {SectorState.UniteAtLeast})" : "")}",
+            united ? Severity.Good : Severity.Normal, united ? 1 : friendly / (double)Math.Max(SectorState.UniteAtLeast, met), Tip: "Every civilization you've met friendly at once"));
+        if (s.Scenario != Scenario.None)
+        {
+            var info = ScenarioInfo.Of(s.Scenario);
+            var left = (s.ScenarioEndTick - s.Tick) * FixedStepClock.TickSeconds / 3600;
+            rows.Add(new HudRow("goal", $"Scenario: {info.Name}" + (s.ScenarioEndTick == 0 ? "" : s.ScenarioOutcome switch
+            {
+                ScenarioOutcome.Won => ": won", ScenarioOutcome.TimeUp => ": time's up", _ => $": {info.Goal.ToLowerInvariant()}; {left:0.0} h left",
+            }), s.ScenarioOutcome == ScenarioOutcome.Won ? Severity.Good : s.ScenarioOutcome == ScenarioOutcome.TimeUp ? Severity.Muted : Severity.Normal,
+                s.ScenarioEndTick > 0 && s.ScenarioOutcome == ScenarioOutcome.None ? left / ScenarioInfo.Of(s.Scenario).Hours : null, Tip: info.Description));
+        }
+        _goals.Set(rows);
+    }
+
+    private static string Power(double kw) => kw >= 1e6 ? $"{kw / 1e6:0.##} GW" : kw >= 1e3 ? $"{kw / 1e3:0.#} MW" : $"{kw:0} kW";
+
     private static Label Text(string text, int size)
     {
         var label = new Label
@@ -94,7 +143,9 @@ public partial class MilestonesPanel : PanelContainer
     private void Refresh()
     {
         _sinceRefresh = 0;
-        var reached = _sector().MilestonesReached;
+        var s = _sector();
+        ShowGoals(s);
+        var reached = s.MilestonesReached;
         var count = Milestones.All.Count(m => reached.ContainsKey(m.Id));
         var store = _achievements();
         var earned = Milestones.All.Count(m => store.Has(m.Id));

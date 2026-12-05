@@ -54,6 +54,13 @@ public static class Milestones
         new("oneill", "A world inside", "Settle an O'Neill cylinder.", s => s.Colonies.Any(c => c.MegaId != 0 && c.FactionId == 0)),
         new("dyson", "A star in a shell", "Finish a Dyson sphere.", s => s.Megas.Any(m => m.KindId == "dyson_sphere" && s.KindOf(m) is { } k && m.Stages >= k.Stages.Count)),
         new("million", "A million souls", "Have a million people (or machines) in your colonies.", s => s.Colonies.Where(c => c.FactionId == 0).Sum(c => c.Population) >= 1e6),
+        // #188: the long goals, and the timed scenarios beaten.
+        new("type_one", "Type I", "Make 100 MW of power: a world's worth.", s => s.Kardashev >= 1),
+        new("type_two", "Type II", "Make 2 GW of power: a star's worth.", s => s.Kardashev >= 2),
+        new("type_three", "Type III", "Make 40 GW of power: a galaxy's worth.", s => s.Kardashev >= 3),
+        new("united", "One galaxy", $"Have every civilization you've met friendly at once (at least {SectorState.UniteAtLeast}).", s => s.United),
+        new("beat_dismantle", "Planet breaker", "Win the scenario: dismantle a planet in 50 hours.", _ => false), // noted when it happens
+        new("beat_type_one", "Power rush", "Win the scenario: Type I in 20 hours.", _ => false), // noted when it happens
     };
 }
 
