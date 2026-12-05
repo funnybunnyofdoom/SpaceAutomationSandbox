@@ -79,6 +79,7 @@ public sealed partial class SectorState
         if (faction is not null) faction.Grievance = Math.Max(0, faction.Grievance - CaptureGrievanceEased);
         Make("dock", target.Position);
         AddEvent($"{ship.Name} took {target.Name}{(faction is null ? "" : $"; its {faction.Name} crew of {defenders} were sent home")}. It's yours now.", EventKind.Fleet, TargetRef.Of(target));
+        ReachMilestone("captured"); // #189
         return new(true, $"Captured {target.Name}.");
     }
 }

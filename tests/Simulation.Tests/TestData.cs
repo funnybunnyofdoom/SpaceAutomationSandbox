@@ -25,6 +25,8 @@ internal static class TestData
 
     public static string Read(string relativePath) => File.ReadAllText(Path.Combine(RepoRoot.Value, relativePath));
 
+    public static bool Exists(string relativePath) => File.Exists(Path.Combine(RepoRoot.Value, relativePath));
+
     public static MaterialCatalog Materials() => MaterialCatalog.FromJson(Read("data/materials/materials.json"));
 
     public static RecipeCatalog Recipes() => RecipeCatalog.FromJson(Read("data/recipes/recipes.json"), Materials());

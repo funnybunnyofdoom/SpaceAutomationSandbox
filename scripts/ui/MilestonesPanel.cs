@@ -3,30 +3,27 @@ using System.Collections.Generic;
 using System.Linq;
 using Godot;
 using SpaceAutomationSandbox.Core;
+using SpaceAutomationSandbox.Save;
 using SpaceAutomationSandbox.Simulation;
 
 namespace SpaceAutomationSandbox.UI;
 
-/// <summary>Milestones (#38) as badges (#104): what the player has reached, and when, and what's left to try.</summary>
+/// <summary>Milestones (#38) as badges (#104): what the player has reached, and when, and what's left to try. Each is an achievement too (#189):
+/// one earned in another game shows gold-edged, its badge in colour.</summary>
 public partial class MilestonesPanel : PanelContainer
 {
     private const double RefreshSeconds = 1;
 
-    private static readonly Dictionary<string, string> Icons = new()
-    {
-        ["automated"] = "work", ["ships_10"] = "fleet", ["researched"] = "research", ["new_star"] = "gate", ["stars_5"] = "star", ["contact"] = "message",
-        ["friend"] = "ok", ["trade"] = "trade", ["victory"] = "weapon", ["life"] = "life", ["thriving"] = "planet", ["swarm_1000"] = "swarm", ["ships_1000"] = "fleet",
-        ["giant_ship"] = "shipyard", ["fusion"] = "power", ["antimatter"] = "mat_antimatter", ["quantum"] = "speed", ["dismantled"] = "mining", ["megastructure"] = "mega", ["moved_world"] = "planet",
-    };
-
     private readonly Func<SectorState> _sector;
-    private readonly List<(Milestone Milestone, PanelContainer Badge, StyleBoxFlat Style, Label When)> _badges = new();
+    private readonly Func<AchievementStore> _achievements;
+    private readonly List<(Milestone Milestone, PanelContainer Badge, StyleBoxFlat Style, Label When, TextureRect Icon)> _badges = new();
     private readonly InfoList _count = new();
     private double _sinceRefresh;
 
-    public MilestonesPanel(Func<SectorState> sector)
+    public MilestonesPanel(Func<SectorState> sector, Func<AchievementStore> achievements)
     {
         _sector = sector;
+        _achievements = achievements;
         SetAnchorsPreset(LayoutPreset.RightWide);
         OffsetLeft = -452;
         OffsetRight = -12;
@@ -56,7 +53,7 @@ public partial class MilestonesPanel : PanelContainer
             var inside = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
             inside.AddThemeConstantOverride("separation", 2);
             badge.AddChild(inside);
-            var icon = UiTheme.Icon(Icons.GetValueOrDefault(milestone.Id, "milestones"), 48);
+            var icon = UiTheme.Icon("milestones", 64);
             icon.SizeFlagsHorizontal = SizeFlags.ShrinkCenter;
             inside.AddChild(icon);
             inside.AddChild(Text(milestone.Title, 14));
@@ -64,11 +61,11 @@ public partial class MilestonesPanel : PanelContainer
             when.Modulate = new Color(1, 1, 1, 0.7f);
             inside.AddChild(when);
             grid.AddChild(badge);
-            _badges.Add((milestone, badge, style, when));
+            _badges.Add((milestone, badge, style, when, icon));
         }
     }
 
-    public MilestonesPanel() : this(() => new SectorState(0)) { }
+    public MilestonesPanel() : this(() => new SectorState(0), AchievementStore.InMemory) { }
 
     private static Label Text(string text, int size)
     {
@@ -99,14 +96,24 @@ public partial class MilestonesPanel : PanelContainer
         _sinceRefresh = 0;
         var reached = _sector().MilestonesReached;
         var count = Milestones.All.Count(m => reached.ContainsKey(m.Id));
-        _count.Set(new[] { new HudRow("milestones", $"{count} of {Milestones.All.Count} reached", Severity.Normal, count / (double)Milestones.All.Count) });
-        foreach (var (milestone, badge, style, when) in _badges)
+        var store = _achievements();
+        var earned = Milestones.All.Count(m => store.Has(m.Id));
+        _count.Set(new[]
+        {
+            new HudRow("milestones", $"{count} of {Milestones.All.Count} reached in this game", Severity.Normal, count / (double)Milestones.All.Count),
+            new HudRow("favourite", $"{earned} of {Milestones.All.Count} achievements earned, in all your games", Severity.Muted, earned / (double)Milestones.All.Count,
+                Tip: "An achievement is earned for good the first time its milestone is reached in any game"),
+        });
+        foreach (var (milestone, badge, style, when, icon) in _badges)
         {
             var done = reached.TryGetValue(milestone.Id, out var tick);
+            var elsewhere = !done && store.Has(milestone.Id);
             var seconds = (long)(tick * FixedStepClock.TickSeconds);
-            when.Text = !done ? milestone.Hint : tick > 0 ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}" : "reached"; // a word or a time, not only the colour (#68)
-            badge.Modulate = new Color(1, 1, 1, done ? 1 : 0.5f);
-            style.BorderColor = done ? UiTheme.Accent : new Color(1, 1, 1, 0.15f);
+            when.Text = !done ? elsewhere ? $"Earned in another game. {milestone.Hint}" : milestone.Hint
+                : tick > 0 ? $"{seconds / 3600}:{seconds / 60 % 60:00}:{seconds % 60:00}" : "reached"; // a word or a time, not only the colour (#68)
+            icon.Texture = UiIcons.Achievement(milestone.Id, done || elsewhere) ?? UiIcons.Get("milestones");
+            badge.Modulate = new Color(1, 1, 1, done || elsewhere ? 1 : 0.5f);
+            style.BorderColor = done ? UiTheme.Accent : elsewhere ? new Color(0.91f, 0.72f, 0.29f, 0.6f) : new Color(1, 1, 1, 0.15f);
             style.BgColor = done ? new Color(0.1f, 0.35f, 0.5f, 0.45f) : new Color(0, 0, 0, 0.3f);
         }
     }

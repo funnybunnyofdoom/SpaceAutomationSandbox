@@ -43,6 +43,17 @@ public static class Milestones
         new("colony", "A new home", "Found a colony.", _ => false), // #190: noted when it happens
         new("garden", "A garden world", "Bring a colony's world to 80% habitability.", s => s.GardenWorld()),
         new("precursors", "Those who moved their star", "Follow the precursor trail to its end.", _ => false), // #198: noted when it happens
+        // #189: later feats, so every big thing has its achievement.
+        new("nano_block", "Smaller inside", "Design a nano block.", s => s.NanoBlocks.Count > 0),
+        new("replicator", "Copies of copies", "Have a swarm build a copy of itself.", s => s.Swarms.Any(w => w.ReplicatedCount > 0)),
+        new("captured", "Prize ship", "Board and capture an enemy ship.", _ => false), // noted when it happens
+        new("lifeboat", "Back from the brink", "Get away in a lifeboat when your ship is lost.", _ => false), // noted when it happens
+        new("starlifted", "Star lifter", "Lift matter off a star.", s => s.Stars.Any(b => b.OriginalMassKg > 0 && b.MassKg < b.OriginalMassKg)),
+        new("moved_star", "Mover of stars", "Push a star's system into another's.", _ => false), // noted when it happens
+        new("wormhole", "A door held open", "Anchor a wormhole.", s => s.Wormholes.Any(w => w.Anchored)),
+        new("oneill", "A world inside", "Settle an O'Neill cylinder.", s => s.Colonies.Any(c => c.MegaId != 0 && c.FactionId == 0)),
+        new("dyson", "A star in a shell", "Finish a Dyson sphere.", s => s.Megas.Any(m => m.KindId == "dyson_sphere" && s.KindOf(m) is { } k && m.Stages >= k.Stages.Count)),
+        new("million", "A million souls", "Have a million people (or machines) in your colonies.", s => s.Colonies.Where(c => c.FactionId == 0).Sum(c => c.Population) >= 1e6),
     };
 }
 

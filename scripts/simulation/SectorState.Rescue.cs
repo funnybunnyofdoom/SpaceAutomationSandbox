@@ -82,6 +82,7 @@ public sealed partial class SectorState
         }
         PilotCraftId = boat.Id;
         AddEvent($"You got away from {wreck.Name} in a lifeboat{(fuel > 0 ? $" with {fuel} kg of fuel" : "")}.", EventKind.Danger, TargetRef.Of(boat));
+        ReachMilestone("lifeboat"); // #189
     }
 
     /// <summary>Once a minute: Home and friendly civilizations help a player in trouble, if they can again.</summary>

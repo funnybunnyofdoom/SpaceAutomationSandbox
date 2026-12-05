@@ -36,6 +36,7 @@ public static class DisplayOptions
         new("screen.backdrop", "Nebulae and galaxies", "Clouds and distant galaxies behind the stars"),
         new("screen.domes", "Colony domes", "Domes round a colony's station"),
         new("screen.points", "Points of interest", "Marks for derelicts, ruins, anomalies and signals"),
+        new("screen.achievements", "Achievement banners", "A banner for a few seconds when you earn an achievement (#189)"),
         new("screen.population", "Colony people", "How many people live on a world, when zoomed far out (hover a world to see it anyway)", false),
 
         // The system map.

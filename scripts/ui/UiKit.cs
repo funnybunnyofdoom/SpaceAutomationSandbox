@@ -18,6 +18,15 @@ public static class UiIcons
         return Loaded[name] = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
     }
 
+    /// <summary>An achievement's 64x64 badge (#189), earned or not, or null if it has no art.</summary>
+    public static Texture2D? Achievement(string id, bool earned)
+    {
+        var name = $"achievement:{id}{(earned ? "" : "_locked")}";
+        if (Loaded.TryGetValue(name, out var texture)) return texture;
+        var path = $"res://assets/art/achievements/{id}{(earned ? "" : "_locked")}.png";
+        return Loaded[name] = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+    }
+
     public static Texture2D? Material(string id) => Get("mat_" + id);
 
     /// <summary>The icon name for a body, by its kind.</summary>

@@ -121,5 +121,6 @@ public sealed partial class SectorState
         Make("warp", GetPosition(star.Id));
         AddEvent($"{star.Name}'s system has arrived in {into.Name}'s: they are one system now, with no gate needed between them.", EventKind.Milestone, new TargetRef(CraftId.None, star.Id));
         ReachMilestone("moved_world");
+        ReachMilestone("moved_star"); // #189
     }
 }

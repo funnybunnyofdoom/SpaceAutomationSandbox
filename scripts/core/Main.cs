@@ -286,7 +286,8 @@ public partial class Main : Node2D
             _uiRoot.AddChild(_findPanel);
             UiLinks.Open = OpenLink;
             UiLinks.OpenMaterial = OpenMaterialCard; // where a material comes from
-            _milestonesPanel = new MilestonesPanel(() => _sector) { Visible = false }; // #38
+            LoadAchievements(); // #189
+            _milestonesPanel = new MilestonesPanel(() => _sector, () => _achievements) { Visible = false }; // #38
             _uiRoot.AddChild(_milestonesPanel);
             _debugPanel = new DebugPanel(() => _sector, () => _warp.Speed, SetGameSpeed, _catalog.Materials) { Visible = false };
             _uiRoot.AddChild(_debugPanel);
@@ -1166,6 +1167,7 @@ public partial class Main : Node2D
         if (!InMenu) _powerPanel?.Sample(); // #103
         UpdatePanelNav();
         ShowNewEvents(); // civilizations, laws (#36)
+        WatchAchievements(delta); // #189
         StressFrame(delta);
         UpdateGoals(delta);
         if (InMenu)
