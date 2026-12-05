@@ -114,7 +114,7 @@ public static class SaveGameSerializer
                 MachineUnrest = sector.MachineUnrest,
                 Colonies = sector.Colonies.Count > 0 ? sector.Colonies.Select(c => new ColonyDto // #190
                 {
-                    Id = c.Id, BodyId = c.BodyId.Value, StationId = c.StationId.Value, FactionId = c.FactionId, Population = c.Population, Machine = c.Machine, SelfSustaining = c.SelfSustaining, Evacuating = c.Evacuating,
+                    Id = c.Id, BodyId = c.BodyId.Value, StationId = c.StationId.Value, FactionId = c.FactionId, Population = c.Population, Machine = c.Machine, SelfSustaining = c.SelfSustaining, Evacuating = c.Evacuating, MegaId = c.MegaId,
                     OwedKg = c.OwedKg.Count > 0 ? new SortedDictionary<string, double>(c.OwedKg, StringComparer.Ordinal) : null,
                 }).ToList() : null,
                 ColoniesStarted = sector.ColoniesStarted,
@@ -740,7 +740,7 @@ public static class SaveGameSerializer
             foreach (var c in dto.Colonies ?? new List<ColonyDto>()) // #190
             {
                 if (c.Id <= 0 || sector.Bodies.All(b => b.Id.Value != c.BodyId) || c.Population < 0 || double.IsNaN(c.Population)) throw new FormatException($"Colony {c.Id} is broken.");
-                var colony = new Colony { Id = c.Id, BodyId = new BodyId(c.BodyId), StationId = new CraftId(c.StationId), FactionId = c.FactionId, Population = c.Population, Machine = c.Machine, SelfSustaining = c.SelfSustaining, Evacuating = c.Evacuating };
+                var colony = new Colony { Id = c.Id, BodyId = new BodyId(c.BodyId), StationId = new CraftId(c.StationId), FactionId = c.FactionId, Population = c.Population, Machine = c.Machine, SelfSustaining = c.SelfSustaining, Evacuating = c.Evacuating, MegaId = c.MegaId };
                 foreach (var (material, kg) in c.OwedKg ?? new SortedDictionary<string, double>()) colony.OwedKg[material] = kg;
                 sector.RestoreColony(colony);
             }
@@ -1874,6 +1874,10 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SortedDictionary<string, double>? OwedKg { get; set; }
+
+        /// <summary>An O'Neill cylinder's colony: its megastructure (#204).</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int MegaId { get; set; }
     }
 
     private sealed class HazardsDto

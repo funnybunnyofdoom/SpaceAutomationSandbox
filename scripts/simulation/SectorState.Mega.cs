@@ -55,7 +55,20 @@ public sealed partial class SectorState
 
     public MegaKind? KindOf(MegaProject project) => MegaKinds.Find(project.KindId);
 
-    internal void RestoreMega(MegaProject project) => _megas.Add(project);
+    internal void RestoreMega(MegaProject project)
+    {
+        _megas.Add(project);
+        ShroudStars();
+    }
+
+    /// <summary>A Dyson sphere (#204) shuts its star's light in, a share for each stage built: it reaches its worlds no more.</summary>
+    private void ShroudStars()
+    {
+        foreach (var body in _bodies) if (body.Kind == BodyKind.Star) body.Shroud = 0;
+        foreach (var project in _megas)
+            if (KindOf(project) is { Effect.DarkensStar: true } kind && _byId.TryGetValue(project.BodyId, out var star))
+                star.Shroud = Math.Max(star.Shroud, (double)project.Stages / kind.Stages.Count);
+    }
 
     /// <summary>The share of its effect it gives now: finished stages over all, or nothing while neglected or without its hub.</summary>
     public double Share(MegaProject project) =>
@@ -92,6 +105,8 @@ public sealed partial class SectorState
         };
         if (!fits) return kind.Place switch { MegaPlace.Star => "It goes round a star that shines.", MegaPlace.BlackHole => "It goes round a black hole.", MegaPlace.Wormhole => "It goes round a wormhole's mouth.", MegaPlace.RockyPlanet => "It stands on a rocky planet or moon.", MegaPlace.World => "It goes round a rocky or icy world: a planet, moon or rock.", _ => "It goes round a planet or moon." };
         if (_megas.Any(m => m.KindId == kind.Id && m.BodyId == body.Id)) return $"{body.Name} already has one.";
+        if (kind.Requires.Length > 0 && !_megas.Any(m => m.KindId == kind.Requires && m.BodyId == body.Id && KindOf(m) is { } k && m.Stages >= k.Stages.Count)) // #204
+            return $"It's built on a finished {MegaKinds.Find(kind.Requires)?.Name.ToLowerInvariant() ?? kind.Requires} round {body.Name}.";
         return null;
     }
 
@@ -102,7 +117,7 @@ public sealed partial class SectorState
         if (FoundBlocker(kind, body) is { } why) return new(false, why);
         var design = HubDesign(kind.HubBuilds);
         var copies = _megas.Count(m => m.KindId == kind.Id);
-        var name = $"{body.Name} {kind.Name.ToLowerInvariant()}";
+        var name = $"{body.Name} {LowerName(kind.Name)}";
         var hub = new CraftState(AllocateCraftId(), $"{kind.Name} hub{(copies > 0 ? $" {copies + 1}" : "")}", design, design.ComputeStats(Parts), GetPosition(body.Id), 0);
         AddCraft(hub);
         var radius = body.RadiusM + kind.AltitudeM;
@@ -115,6 +130,10 @@ public sealed partial class SectorState
         AddEvent($"Founded: {name}. Its hub asks for the first stage's materials.", EventKind.Milestone, TargetRef.Of(hub));
         return new(true, $"{name} founded: bring {Describe(kind.Stages[0].MaterialsKg)} to {hub.Name}.");
     }
+
+    /// <summary>A kind's name in a sentence: lower case, but people's names kept (a Dyson sphere, an O'Neill cylinder; #204).</summary>
+    private static string LowerName(string name) =>
+        string.Join(" ", name.Split(' ').Select(w => w is "Dyson" or "O'Neill" ? w : w.ToLowerInvariant()));
 
     public ActionResult PauseMega(int id, bool paused)
     {
@@ -163,6 +182,7 @@ public sealed partial class SectorState
             project.Working = false;
             project.WorkTicks = 0;
             project.Stages++;
+            StageDone(project, kind, hub);
             Make("mega_stage", hub.Position); // #129
             var done = project.Stages == kind.Stages.Count;
             AddEvent(done ? $"{project.Name} is finished." : $"{project.Name}: {stage.Name} done ({project.Stages} of {kind.Stages.Count}).", EventKind.Milestone, TargetRef.Of(hub));
@@ -221,6 +241,7 @@ public sealed partial class SectorState
         foreach (var project in _megas)
         {
             if (KindOf(project) is not { Effect.PowerKW: > 0 } kind || Share(project) is var share && share <= 0) continue;
+            if (kind.Effect.PowerEverywhere) { if (!Movable(craft)) kw += kind.Effect.PowerKW * share / Math.Max(1, StationsEverywhere()); continue; } // #204
             if (!kind.Effect.PowerToSystem) { if (project.HubId == craft.Id) kw += kind.Effect.PowerKW * share; continue; }
             if (Movable(craft) || StarOf(project.BodyId) is not { } star && GetBody(project.BodyId) is not { Kind: BodyKind.Star }) continue;
             var system = GetBody(project.BodyId).Kind == BodyKind.Star ? project.BodyId : StarOf(project.BodyId)!.Id;
@@ -229,6 +250,24 @@ public sealed partial class SectorState
             kw += kind.Effect.PowerKW * share / Math.Max(1, stations);
         }
         return kw;
+    }
+
+    private long _stationsTick = -1;
+    private int _stations;
+
+    /// <summary>Your stations in every system, counted once a tick (a Dyson sphere's power is shared among them).</summary>
+    private int StationsEverywhere()
+    {
+        if (_stationsTick == Tick) return _stations;
+        _stationsTick = Tick;
+        return _stations = _crafts.Count(c => IsPlayers(c) && !c.IsWreck && !Movable(c));
+    }
+
+    /// <summary>What a finished stage starts (#204): a Dyson sphere darkens its star; an O'Neill cylinder's first stage takes in its colony.</summary>
+    private void StageDone(MegaProject project, MegaKind kind, CraftState hub)
+    {
+        if (kind.Effect.DarkensStar) ShroudStars();
+        if (kind.Effect.ColonyHolds > 0 && project.Stages >= 1 && _colonies.All(c => c.MegaId != project.Id)) FoundCylinderColony(project, hub);
     }
 
     /// <summary>Once a second: elevators move goods between the hub and your stations landed on their planet.</summary>

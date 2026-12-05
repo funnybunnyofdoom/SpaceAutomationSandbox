@@ -128,6 +128,7 @@ public sealed partial class SectorState
             project.BuiltKg += kg;
             DiscoveredKg += kg;
             project.Stages++;
+            if (_craftsById.TryGetValue(project.HubId, out var at)) StageDone(project, kind, at);
         }
         project.Working = false;
         project.WorkTicks = 0;

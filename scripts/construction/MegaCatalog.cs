@@ -53,6 +53,15 @@ public sealed record MegaEffect
 
     /// <summary>Finished round a star (#200), it can push the whole system into another one.</summary>
     public bool PushesStar { get; init; }
+
+    /// <summary>Its power goes to every station of yours in every system, not only its own (a Dyson sphere, #204).</summary>
+    public bool PowerEverywhere { get; init; }
+
+    /// <summary>Round a star (#204), it keeps the star's light from its worlds, by its finished stages.</summary>
+    public bool DarkensStar { get; init; }
+
+    /// <summary>People live in it (an O'Neill cylinder, #204): a colony of yours at its hub, holding this many finished.</summary>
+    public double ColonyHolds { get; init; }
 }
 
 /// <summary>A kind of megastructure, from data/megastructures/&lt;id&gt;.json.</summary>
@@ -78,6 +87,9 @@ public sealed record MegaKind
 
     /// <summary>Its hub has a fabricator (the orbital dock).</summary>
     public bool HubBuilds { get; init; }
+
+    /// <summary>Another kind that must be finished at the same body first (a Dyson sphere needs a solar swarm, #204).</summary>
+    public string Requires { get; init; } = "";
 
     public long TotalKg => Stages.Sum(s => s.MaterialsKg.Values.Sum());
 }
@@ -132,7 +144,7 @@ public sealed class MegaCatalog
                 if (!catalog.Materials.Contains(material) || kg <= 0) throw new FormatException($"'{material}' {kg} kg isn't right.");
         }
         var e = kind.Effect;
-        if (e.StorageKg < 0 || !(e.PowerKW >= 0) || !(e.LiftKgPerMinute >= 0) || !(e.FabricationKgPerS >= 0) || !(kind.Grievance >= 0)) throw new FormatException("its effect can't be negative.");
+        if (e.StorageKg < 0 || !(e.ColonyHolds >= 0) || !(e.PowerKW >= 0) || !(e.LiftKgPerMinute >= 0) || !(e.FabricationKgPerS >= 0) || !(kind.Grievance >= 0)) throw new FormatException("its effect can't be negative.");
         return kind;
     }
 }

@@ -66,7 +66,7 @@ public sealed partial class SectorState
     public double HabitabilityOf(CelestialBodyState body) => ConditionsOf(body).Habitability;
 
     /// <summary>A world you founded a colony on, 80% habitable or more (a milestone and a card).</summary>
-    public bool GardenWorld() => _colonies.Any(c => c.FactionId == 0 && !c.SelfSustaining && _byId.TryGetValue(c.BodyId, out var b) && HabitabilityOf(b) >= 80);
+    public bool GardenWorld() => _colonies.Any(c => c.FactionId == 0 && !c.SelfSustaining && c.MegaId == 0 && _byId.TryGetValue(c.BodyId, out var b) && HabitabilityOf(b) >= 80);
 
     /// <summary>A body by id, or null if it's gone.</summary>
     public CelestialBodyState? BodyOrNull(BodyId id) => _byId.TryGetValue(id, out var body) ? body : null;

@@ -27,7 +27,7 @@ public partial class Main
             var growth = _sector.GrowthPerHour(colony);
             var open = colony.Id == _openColony;
             var id = colony.Id;
-            rows.Add(new HudRow(colony.Machine ? "work" : "crew", $"{(open ? "▾" : "▸")} {body.Name}: {People(colony.Population)}   {Growth(growth)}",
+            rows.Add(new HudRow(colony.Machine ? "work" : "crew", $"{(open ? "▾" : "▸")} {_sector.ColonyName(colony)}: {People(colony.Population)}   {Growth(growth)}",
                 colony.Short.Length > 0 ? Severity.Warning : growth > 0 ? Severity.Normal : Severity.Muted, colony.Population / Math.Max(1, _sector.CapacityOf(colony)),
                 Tip: colony.Short.Length > 0 ? $"Short of {colony.Short}: people are leaving" : "Click for more", Click: () => _openColony = _openColony == id ? 0 : id));
             if (open) rows.AddRange(ColonyRows(colony, body));
@@ -38,8 +38,13 @@ public partial class Main
     private IEnumerable<HudRow> ColonyRows(Colony colony, CelestialBodyState body)
     {
         var c = _sector.ConditionsOf(body);
-        yield return new HudRow("planet", $"Habitability {c.Habitability:0}%   holds {People(_sector.CapacityOf(colony))}", c.Habitability >= 60 ? Severity.Good : Severity.Muted, c.Habitability / 100, Link: TargetRef.Of(body));
-        yield return new HudRow("star", $"{c.TemperatureK - 273.15:0} °C   air {c.AirWords} ({c.AirAtm:0.##} atm)   water {c.Water * 100:0}%{(c.Frozen ? " ice" : "")}   life {c.Life * 100:0}%", Severity.Muted);
+        if (colony.MegaId != 0) // #204: an O'Neill cylinder's conditions are ideal; it holds more as its sections are built
+            yield return new HudRow("planet", $"Ideal conditions   holds {People(_sector.CapacityOf(colony))}, more with each section", Severity.Good, 1, Link: TargetRef.Of(body));
+        else
+        {
+            yield return new HudRow("planet", $"Habitability {c.Habitability:0}%   holds {People(_sector.CapacityOf(colony))}", c.Habitability >= 60 ? Severity.Good : Severity.Muted, c.Habitability / 100, Link: TargetRef.Of(body));
+            yield return new HudRow("star", $"{c.TemperatureK - 273.15:0} °C   air {c.AirWords} ({c.AirAtm:0.##} atm)   water {c.Water * 100:0}%{(c.Frozen ? " ice" : "")}   life {c.Life * 100:0}%", Severity.Muted);
+        }
         if (colony.SelfSustaining) yield return new HudRow("ok", "Feeds itself", Severity.Good);
         else
         {
@@ -52,7 +57,7 @@ public partial class Main
             else yield return new HudRow("warn", "Its station is gone: it can't be supplied", Severity.Warning);
         }
         var research = colony.Population >= SectorState.ColonyResearchFrom ? SectorState.ColonyResearchPerMillionS * colony.Population / 1e6 : 0;
-        yield return new HudRow("research", $"Gives {(research > 0 ? $"{research:0.###} research/s" : "research from 10,000 people")}{(colony.Machine ? "" : ", free crew to recruit")}, {Math.Min(25, 25 * colony.Population / 1e6):0.#}% faster work here", Severity.Muted,
+        yield return new HudRow("research", $"Gives {(research > 0 ? $"{research:0.###} research/s" : "research from 10,000 people")}{(colony.Machine ? "" : ", free crew to recruit")}, {(colony.MegaId != 0 ? "" : $", {Math.Min(25, 25 * colony.Population / 1e6):0.#}% faster work here")}", Severity.Muted,
             Tip: "All your colonies give at most 1 research a second; the work bonus is for stations landed on its world");
         if (!colony.Machine && !colony.SelfSustaining || colony.Evacuating)
         {

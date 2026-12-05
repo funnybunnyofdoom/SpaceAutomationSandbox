@@ -296,7 +296,10 @@ public partial class MegaPanel : PanelContainer
             var e = kind.Effect;
             var what = new List<string>();
             if (e.StorageKg > 0) what.Add($"{e.StorageKg * share / 1e6:0.#} kt storage");
-            if (e.PowerKW > 0) what.Add($"{e.PowerKW * share / 1000:0.#} MW{(e.PowerToSystem ? " to your stations in the system" : "")}");
+            if (e.PowerKW > 0) what.Add($"{e.PowerKW * share / 1000:N0} MW{(e.PowerEverywhere ? " to all your stations, in every system" : e.PowerToSystem ? " to your stations in the system" : "")}");
+            if (e.DarkensStar) what.Add($"{s.GetBody(p.BodyId).Name}'s light reaches {s.GetBody(p.BodyId).Light:0%} of its worlds' old sunlight"); // #204
+            if (e.ColonyHolds > 0) what.Add(s.Colonies.FirstOrDefault(c => c.MegaId == p.Id) is { } colony
+                ? $"a home for {colony.Population:N0} of up to {s.CapacityOf(colony):N0} people" : $"a colony for up to {e.ColonyHolds * share:N0} people");
             if (e.LiftKgPerMinute > 0) what.Add($"lifts {e.LiftKgPerMinute * share / 1000:0.#} t a minute");
             if (e.FabricationKgPerS > 0) what.Add($"builds {e.FabricationKgPerS * share:0} kg/s more");
             if (e.TerraformKPerHour != 0) what.Add($"{(e.TerraformKPerHour > 0 ? "warms" : "cools")} {s.GetBody(p.BodyId).Name} {Math.Abs(e.TerraformKPerHour * share):0.##} K an hour"); // #190

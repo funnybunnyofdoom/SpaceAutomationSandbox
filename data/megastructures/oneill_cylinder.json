@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "id": "oneill_cylinder",
+  "name": "O'Neill cylinder",
+  "description": "A spinning cylinder in orbit with a world inside: a colony of yours, with its own farms and mirrors, that grows as each section is finished.",
+  "tech": "oneill_cylinders",
+  "place": "planet",
+  "altitudeM": 20000,
+  "stages": [
+    {
+      "name": "End caps",
+      "materialsKg": {
+        "metal": 80000,
+        "composites": 40000,
+        "electronics": 10000,
+        "water": 20000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "First section",
+      "materialsKg": {
+        "metal": 80000,
+        "composites": 40000,
+        "electronics": 10000,
+        "water": 20000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Second section",
+      "materialsKg": {
+        "metal": 80000,
+        "composites": 40000,
+        "electronics": 10000,
+        "water": 20000
+      },
+      "workMinutes": 30
+    },
+    {
+      "name": "Mirrors and farms",
+      "materialsKg": {
+        "metal": 80000,
+        "composites": 40000,
+        "electronics": 10000,
+        "water": 20000
+      },
+      "workMinutes": 30
+    }
+  ],
+  "effect": {
+    "powerKW": 25000,
+    "colonyHolds": 1000000
+  },
+  "upkeepKgPerHour": {
+    "metal": 100
+  },
+  "grievance": 0
+}

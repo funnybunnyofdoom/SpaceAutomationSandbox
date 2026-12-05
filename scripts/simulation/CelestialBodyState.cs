@@ -347,7 +347,13 @@ public sealed class CelestialBodyState
     public StarClass StarClass { get; internal set; }
 
     /// <summary>Sunlight compared with a yellow star at the same distance.</summary>
-    public double SunlightFactor => (StarClass switch { StarClass.Red => 0.5, StarClass.Blue => 2.0, StarClass.BlackHole => 0, StarClass.Pulsar => 0.25, _ => 1.0 }) * Brightness;
+    public double SunlightFactor => (StarClass switch { StarClass.Red => 0.5, StarClass.Blue => 2.0, StarClass.BlackHole => 0, StarClass.Pulsar => 0.25, _ => 1.0 }) * Light;
+
+    /// <summary>A star's light shut in by a Dyson sphere round it (#204), 0 to 1: a share for each stage built. Worked out from the sector's megastructures, not saved.</summary>
+    public double Shroud { get; internal set; }
+
+    /// <summary>The light that reaches a star's worlds: its brightness, less what a Dyson sphere shuts in (#204).</summary>
+    public double Light => Brightness * (1 - Shroud);
 
     /// <summary>A star's light as a share of what it started with (#199): mass^3.5, and none once it has gone out. 1 for anything else.</summary>
     public double Brightness => Kind != BodyKind.Star || OriginalMassKg <= 0 || MassKg >= OriginalMassKg ? 1 : IsBurnedOut ? 0 : Math.Pow(MassKg / OriginalMassKg, 3.5);

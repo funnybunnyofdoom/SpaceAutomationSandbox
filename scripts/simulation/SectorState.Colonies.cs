@@ -26,6 +26,9 @@ public sealed class Colony
 
     public bool Evacuating { get; internal set; }
 
+    /// <summary>An O'Neill cylinder's colony (#204): the megastructure it lives in (its station is the hub); 0 for a world's.</summary>
+    public int MegaId { get; init; }
+
     /// <summary>Fractions of a kg owed, by material (food, water, oxygen; or metal, electronics).</summary>
     public SortedDictionary<string, double> OwedKg { get; } = new(StringComparer.Ordinal);
 
@@ -66,16 +69,39 @@ public sealed partial class SectorState
     /// <summary>Home's colony and civilizations' are made once (old games too). Saved.</summary>
     public bool ColoniesStarted { get; internal set; }
 
-    public Colony? ColonyOn(BodyId body, int factionId = 0) => _colonies.FirstOrDefault(c => c.BodyId == body && c.FactionId == factionId);
+    public Colony? ColonyOn(BodyId body, int factionId = 0) => _colonies.FirstOrDefault(c => c.BodyId == body && c.FactionId == factionId && c.MegaId == 0);
+
+    /// <summary>A colony's name: its world's, or its O'Neill cylinder's (#204).</summary>
+    public string ColonyName(Colony colony) =>
+        colony.MegaId != 0 && _megas.FirstOrDefault(m => m.Id == colony.MegaId) is { } mega ? mega.Name : _byId.TryGetValue(colony.BodyId, out var body) ? body.Name : "A lost world";
+
+    /// <summary>A cylinder's colony lives in ideal conditions (#204): it grows as on the kindest world.</summary>
+    private double HabitabilityFor(Colony colony) => colony.MegaId != 0 ? 100 : _byId.TryGetValue(colony.BodyId, out var b) ? HabitabilityOf(b) : 0;
+
+    /// <summary>How many people an O'Neill cylinder holds now: its share of the most, by stages built.</summary>
+    private double CylinderHolds(Colony colony) =>
+        _megas.FirstOrDefault(m => m.Id == colony.MegaId) is { } mega && KindOf(mega) is { } kind ? kind.Effect.ColonyHolds * mega.Stages / kind.Stages.Count : 0;
+
+    /// <summary>An O'Neill cylinder's first stage done (#204): people from Home move in (up to a thousand), or the founding 20 if Home has none to spare.</summary>
+    private void FoundCylinderColony(MegaProject project, CraftState hub)
+    {
+        var home = ColonyOn(SectorGenerator.HomePlanet(this).Id);
+        var moving = home is null ? FoundingPeople : Math.Max(FoundingPeople, Math.Min(1000, Math.Floor(home.Population - FoundingPeople)));
+        if (home is not null && home.Population - FoundingPeople >= moving) home.Population -= moving;
+        _colonies.Add(new Colony { Id = _nextColonyId++, BodyId = project.BodyId, StationId = hub.Id, Population = moving, Machine = ImmuneToUprising, MegaId = project.Id });
+        AddEvent($"{project.Name} takes in its first {moving:N0} {(ImmuneToUprising ? "machines" : "people")}: a colony in space.", EventKind.Milestone, TargetRef.Of(hub));
+    }
 
     /// <summary>How many people a colony's world holds.</summary>
     public double CapacityOf(Colony colony) =>
-        colony.Machine ? MachineHolds : _byId.TryGetValue(colony.BodyId, out var body) ? DomesHold + Math.Pow(HabitabilityOf(body) / 100, 2) * GardenHolds : 0;
+        colony.MegaId != 0 ? CylinderHolds(colony)
+        : colony.Machine ? MachineHolds : _byId.TryGetValue(colony.BodyId, out var body) ? DomesHold + Math.Pow(HabitabilityOf(body) / 100, 2) * GardenHolds : 0;
 
     /// <summary>How much of each need its world gives (0 to 1).</summary>
     public (double Food, double Water, double Air) SelfSufficiency(Colony colony)
     {
         if (colony.SelfSustaining || colony.FactionId != 0) return (1, 1, 1);
+        if (colony.MegaId != 0) return (1, 0.5, 0.5); // #204: its farms feed it; water and air are recycled, half lost
         if (!_byId.TryGetValue(colony.BodyId, out var body)) return (0, 0, 0);
         var c = ConditionsOf(body);
         var water = c.Frozen ? c.Water * 0.3 : Math.Min(1, c.Water / 0.5);
@@ -103,7 +129,7 @@ public sealed partial class SectorState
         if (colony.Short.Length > 0) return -0.03;
         var capacity = CapacityOf(colony);
         if (capacity <= 0) return 0;
-        var kind = colony.Machine ? 0.06 : 0.08 * (0.25 + (_byId.TryGetValue(colony.BodyId, out var b) ? HabitabilityOf(b) : 0) / 100);
+        var kind = colony.Machine ? 0.06 : 0.08 * (0.25 + HabitabilityFor(colony) / 100);
         var immigrants = colony.FactionId == 0 && !colony.Machine ? 1 + 0.1 * _factions.Count(f => f.Disposition == Disposition.Friendly) : 1;
         return kind * immigrants * (1 - colony.Population / capacity);
     }
@@ -234,7 +260,7 @@ public sealed partial class SectorState
     /// <summary>Once a minute: conservationists and pacifists warm to the worlds you've brought to life.</summary>
     private void StepColonyGoodwill()
     {
-        var thriving = _colonies.Count(c => c.FactionId == 0 && _byId.TryGetValue(c.BodyId, out var b) && HabitabilityOf(b) >= 60 && c.Population > 10_000);
+        var thriving = _colonies.Count(c => c.FactionId == 0 && HabitabilityFor(c) >= 60 && c.Population > 10_000);
         if (thriving == 0) return;
         foreach (var faction in _factions.Where(f => f.Culture.Id is "conservationist" or "pacifist"))
             faction.Goodwill += Math.Min(2, 0.5 * thriving) / 60;
@@ -255,7 +281,7 @@ public sealed partial class SectorState
     {
         if (_colonies.FirstOrDefault(c => c.Id == colonyId && c.FactionId == 0) is not { } colony) return new(false, "No such colony of yours.");
         colony.Evacuating = on;
-        var name = GetBody(colony.BodyId).Name;
+        var name = ColonyName(colony);
         return new(true, on ? $"{name} is evacuating: its people board the habitats of craft at the colony." : $"{name} has stopped evacuating.");
     }
 
@@ -275,7 +301,7 @@ public sealed partial class SectorState
         }
         if (colony.Population >= 1) return;
         _colonies.Remove(colony);
-        AddEvent($"{body.Name} is evacuated: its colony is gone.", EventKind.Milestone, TargetRef.Of(body));
+        AddEvent($"{ColonyName(colony)} is evacuated: its colony is gone.", EventKind.Milestone, TargetRef.Of(body));
     }
 
     /// <summary>Settlers aboard a craft at another colony of yours move in.</summary>
@@ -289,7 +315,7 @@ public sealed partial class SectorState
             var moving = Math.Min(craft.Settlers, craft.Crew);
             craft.Crew -= moving;
             colony.Population += moving;
-            AddEvent($"{moving} settlers from {craft.Name} moved into {GetBody(colony.BodyId).Name}'s colony.", EventKind.Fleet, TargetRef.Of(craft));
+            AddEvent($"{moving} settlers from {craft.Name} moved into {ColonyName(colony)}'s colony.", EventKind.Fleet, TargetRef.Of(craft));
             craft.Settlers = 0;
             craft.SettlersFrom = 0;
             return;
@@ -303,7 +329,7 @@ public sealed partial class SectorState
     {
         if (!craft.IsLanded || _colonies.Count == 0) return 1;
         foreach (var colony in _colonies)
-            if (colony.FactionId == 0 && colony.BodyId == craft.LandedOnBodyId) return 1 + 0.25 * Math.Min(1, colony.Population / 1e6);
+            if (colony.FactionId == 0 && colony.MegaId == 0 && colony.BodyId == craft.LandedOnBodyId) return 1 + 0.25 * Math.Min(1, colony.Population / 1e6);
         return 1;
     }
 
@@ -315,7 +341,7 @@ public sealed partial class SectorState
     /// <summary>A world with people on it is taken apart: they're gone, and every civilization is outraged.</summary>
     private void ColonyWorldGone(CelestialBodyState body)
     {
-        var lived = _colonies.Where(c => c.BodyId == body.Id).ToList();
+        var lived = _colonies.Where(c => c.BodyId == body.Id && c.MegaId == 0).ToList(); // a cylinder's people aren't on it (#204)
         if (lived.Count == 0) return;
         foreach (var colony in lived) _colonies.Remove(colony);
         AddEvent($"{body.Name} is gone, and the {lived.Sum(c => c.Population):N0} people who lived there with it fled.", EventKind.Danger, TargetRef.Of(body));

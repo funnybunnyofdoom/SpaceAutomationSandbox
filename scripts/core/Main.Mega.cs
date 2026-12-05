@@ -57,7 +57,8 @@ public partial class Main
                 {
                     if (radius > 6) DashedArc(centre, radius, new Color(MegaColor, 0.15f), 1);
                     var engine = kind.Effect.PushesStar; // #200: a mirror over half the star, facing its hub
-                    var count = (int)((engine ? 120 : 240) * built);
+                    var shell = kind.Effect.DarkensStar; // #204: a Dyson sphere, its collectors packed into a shell that grows round from the hub
+                    var count = (int)((engine ? 120 : shell ? 720 : 240) * built);
                     var collector = Mathf.Max(8 * ui, 400 * _pixelsPerMetre);
                     if (kind.Effect.StarliftKgPerHour > 0 && _sector.Share(project) > 0 && !body.IsBurnedOut) // #199: gas streaming up off the star into the funnels
                         for (var i = 0; i < 8; i++)
@@ -69,16 +70,23 @@ public partial class Main
                         }
                     for (var i = 0; i < count; i++)
                     {
-                        var angle = engine ? start - Mathf.Pi / 2 + Mathf.Pi * i / 120 : Mathf.Tau * i / 240 + (float)(renderTimeS * 0.0005);
+                        var angle = engine ? start - Mathf.Pi / 2 + Mathf.Pi * i / 120 : shell ? start + Mathf.Tau * i / 720 : Mathf.Tau * i / 240 + (float)(renderTimeS * 0.0005);
                         var at = centre + Vector2.FromAngle(angle) * radius;
                         if (pieces && collector >= 8) Piece(at, collector, angle, "mega_collector", colour.A);
                         else DrawRect(new Rect2(at - Vector2.One * 1.5f * ui, Vector2.One * 3 * ui), colour);
+                    }
+                    if (shell && built > 0 && radius > 6) // the shell's inner face, and the next band going up as scaffolding
+                    {
+                        DrawArc(centre, radius - collector * 0.6f, start, start + Mathf.Tau * built, Mathf.Clamp((int)(radius / 4), 32, 720), new Color(0.12f, 0.1f, 0.08f, 0.8f), Mathf.Max(2f, collector * 0.5f));
+                        if (stage > 0 && pieces) PieceArc(centre, radius, start + Mathf.Tau * built, start + Mathf.Tau * (built + stage), "mega_scaffold", collector, 1, sparks: true, body);
                     }
                     if (pieces) FlushBatch();
                     break;
                 }
                 default:
-                    if (kind.HubBuilds) // a frame round the hub, an edge a stage
+                    if (kind.Effect.ColonyHolds > 0) // #204: an O'Neill cylinder beside its hub, a section a stage, along its orbit
+                        Cylinder(hub, start + Mathf.Pi / 2, built, stage, colour.A, ui, pieces, body);
+                    else if (kind.HubBuilds) // a frame round the hub, an edge a stage
                     {
                         var size = Mathf.Max(24 * ui, 400 * _pixelsPerMetre);
                         var corners = new[] { new Vector2(-1, -1), new Vector2(1, -1), new Vector2(1, 1), new Vector2(-1, 1) };
@@ -111,6 +119,39 @@ public partial class Main
             }
             if (_mapMode && _settings.Shows("map.megas")) MapIcon("mega", hub + new Vector2(0, -16) * ui, 16 * ui);
         }
+    }
+
+    /// <summary>An O'Neill cylinder (#204): a hull in sections along <paramref name="angle"/>, strips of land and window down it, mirrors once it's done.</summary>
+    private void Cylinder(Vector2 hub, float angle, float built, float stage, float alpha, float ui, bool pieces, CelestialBodyState body)
+    {
+        var length = Mathf.Max(64 * ui, 6400 * _pixelsPerMetre);
+        var half = length / 8; // a quarter as wide as long
+        var along = Vector2.FromAngle(angle);
+        var across = along.Orthogonal();
+        var from = hub + across * half * 2.5f - along * length / 2;
+        const int sections = 4;
+        Vector2[] Quad(float a, float b, float w0, float w1) => new[] { from + along * a + across * w0, from + along * b + across * w0, from + along * b + across * w1, from + along * a + across * w1 };
+        for (var i = 0; i < sections; i++)
+        {
+            var (a, b) = (length * i / sections, length * (i + 1) / sections);
+            if (i < Mathf.RoundToInt(built * sections))
+            {
+                DrawColoredPolygon(Quad(a, b, -half, half), new Color(0.55f, 0.62f, 0.7f, alpha));
+                DrawColoredPolygon(Quad(a, b, -half * 0.55f, -half * 0.15f), new Color(0.3f, 0.6f, 0.3f, alpha)); // land
+                DrawColoredPolygon(Quad(a, b, half * 0.15f, half * 0.55f), new Color(0.75f, 0.9f, 1f, alpha * 0.9f)); // window
+                DrawLine(from + along * a + across * -half, from + along * a + across * half, new Color(0.3f, 0.35f, 0.4f, alpha), Mathf.Max(1f, half / 10));
+            }
+            else if (i < Mathf.RoundToInt((built + stage) * sections) && pieces)
+            {
+                PieceRun(from + along * a + across * -half, from + along * b + across * -half, "mega_scaffold", Mathf.Max(12 * ui, half / 2), 1, sparks: true, body);
+                PieceRun(from + along * a + across * half, from + along * b + across * half, "mega_scaffold", Mathf.Max(12 * ui, half / 2), 1);
+            }
+            else DashedLine(from + along * a + across * half, from + along * b + across * half, new Color(MegaColor, 0.3f), 1);
+        }
+        if (pieces) FlushBatch();
+        if (built < 1) return;
+        foreach (var side in new[] { -1f, 1f }) // the mirrors, opened out to the light
+            DrawLine(from + along * length + across * side * half, from + along * length * 1.35f + across * side * half * 3, new Color(0.85f, 0.95f, 1f, alpha), Mathf.Max(1.5f, half / 6));
     }
 
     /// <summary>One piece, its length along <paramref name="angle"/>.</summary>
@@ -218,6 +259,17 @@ public partial class Main
             if (_sector.Stars.Count < 2) SectorGenerator.GenerateSystem(_sector, 1);
             if (_sector.FoundMega("world_engine", rock.Id).Done) _sector.DebugBuildMega(_sector.Megas.Last().Id, 3);
             ShowStatus(_sector.StartMove(rock.Id, 1_200_000, _sector.Stars.First(s => s != _sector.StarOf(rock.Id)).Id).Message);
+        }
+        if (OS.GetCmdlineUserArgs().Contains("--demo-dyson")) // dev (#204): Home's star in a Dyson sphere 4 stages of 6 built (on a finished swarm), and an O'Neill cylinder at Home with 3 of 4
+        {
+            var sun = _sector.Stars[0];
+            if (_sector.FoundMega("solar_swarm", sun.Id).Done) _sector.DebugBuildMega(_sector.Megas.Last().Id, 10);
+            if (_sector.FoundMega("dyson_sphere", sun.Id).Done) { _sector.DebugBuildMega(_sector.Megas.Last().Id, 4); _sector.Megas.Last().Working = true; }
+            if (_sector.FoundMega("oneill_cylinder", home.Id).Done) { _sector.DebugBuildMega(_sector.Megas.Last().Id, 3); _sector.Megas.Last().Working = true; }
+            _sector.SetTarget(_player.Id, sun.Id);
+            _devViewBody ??= sun;
+            _megaPanel?.Open();
+            return;
         }
         if (OS.GetCmdlineUserArgs().Contains("--demo-stars")) // dev (#199, #200): Home's star lifted to 80% of its mass; a second system's engine pushing it into Home's
         {

@@ -1,0 +1,81 @@
+{
+  "schemaVersion": 1,
+  "id": "dyson_sphere",
+  "name": "Dyson sphere",
+  "description": "A shell of collectors closed round a star with a finished solar swarm. It sends huge power to every station of yours, in every system, and its star goes dark for the worlds round it.",
+  "tech": "dyson_spheres",
+  "place": "star",
+  "altitudeM": 120000,
+  "requires": "solar_swarm",
+  "stages": [
+    {
+      "name": "First band",
+      "materialsKg": {
+        "metal": 200000,
+        "electronics": 50000,
+        "superconductors": 20000,
+        "composites": 50000
+      },
+      "workMinutes": 60
+    },
+    {
+      "name": "Second band",
+      "materialsKg": {
+        "metal": 200000,
+        "electronics": 50000,
+        "superconductors": 20000,
+        "composites": 50000
+      },
+      "workMinutes": 60
+    },
+    {
+      "name": "Third band",
+      "materialsKg": {
+        "metal": 200000,
+        "electronics": 50000,
+        "superconductors": 20000,
+        "composites": 50000
+      },
+      "workMinutes": 60
+    },
+    {
+      "name": "Fourth band",
+      "materialsKg": {
+        "metal": 200000,
+        "electronics": 50000,
+        "superconductors": 20000,
+        "composites": 50000
+      },
+      "workMinutes": 60
+    },
+    {
+      "name": "Fifth band",
+      "materialsKg": {
+        "metal": 200000,
+        "electronics": 50000,
+        "superconductors": 20000,
+        "composites": 50000
+      },
+      "workMinutes": 60
+    },
+    {
+      "name": "The shell closed",
+      "materialsKg": {
+        "metal": 200000,
+        "electronics": 50000,
+        "superconductors": 20000,
+        "composites": 50000
+      },
+      "workMinutes": 60
+    }
+  ],
+  "effect": {
+    "powerKW": 2000000,
+    "powerEverywhere": true,
+    "darkensStar": true
+  },
+  "upkeepKgPerHour": {
+    "electronics": 2000
+  },
+  "grievance": 40
+}
