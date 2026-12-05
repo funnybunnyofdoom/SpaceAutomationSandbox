@@ -405,6 +405,13 @@ public partial class Main : Node2D
             OpenEditor();
             _editor?.DevNano(2, new[] { "drill_mk2", "cargo_mk2", "sensor_mk2" });
         }
+        if (System.Array.IndexOf(args, "--demo-rescue") >= 0 && _player is not null) // dev (#202): your ship and shipyard destroyed; a lifeboat, Home's kit
+        {
+            foreach (var yard in _sector.Crafts.Where(c => c.IsShipyard && SectorState.IsPlayers(c)).ToList()) _sector.DebugWreck(yard.Id);
+            _sector.DebugWreck(_player.Id);
+            _player = _sector.GetCraft(_sector.PilotCraftId);
+            for (var i = 0; i < 61 * FixedStepClock.TicksPerSecond; i++) _sector.Step();
+        }
         if (System.Array.IndexOf(args, "--open-editor") >= 0) OpenEditor();
         if (System.Array.IndexOf(args, "--open-painter") >= 0) { OpenEditor(); _editor?.OpenPainterNow(System.Array.IndexOf(args, "--painter-demo") >= 0); }
         if (System.Array.IndexOf(args, "--paint-demo") >= 0 && _player is { } painted) // dev (#152): the ship you fly in stripes
@@ -796,6 +803,8 @@ public partial class Main : Node2D
     {
         {
             _sector = loaded.Sector;
+            if (_starterDesign is not null && _starterShipyard is not null) // what Home sends if all is lost (#202)
+                (_sector.RescueShip, _sector.RescueShipyard) = NewGame.StarterDesigns(_sector.Race, _starterDesign, _starterShipyard);
             ShowRace(_sector.Race);
             _lastEventShown = null; // events from before don't show as new (#36)
             _player = loaded.PlayerCraftId.IsNone ? null : _sector.GetCraft(loaded.PlayerCraftId);
@@ -1191,6 +1200,7 @@ public partial class Main : Node2D
             var tickStart = System.Diagnostics.Stopwatch.GetTimestamp();
             _sector.Step();
             ran++;
+            if (_player is not null && _sector.PilotCraftId != _player.Id && _sector.CraftOrNull(_sector.PilotCraftId) is { } boat) _player = boat; // a lifeboat (#202)
             _tickCost.Add(System.Diagnostics.Stopwatch.GetElapsedTime(tickStart).TotalMilliseconds);
             if (System.Diagnostics.Stopwatch.GetElapsedTime(frameStart).TotalMilliseconds > TimeWarp.FrameBudgetMs) break;
         }

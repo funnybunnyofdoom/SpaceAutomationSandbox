@@ -524,6 +524,7 @@ public sealed partial class SectorState
             if (ship.DockClaimStation == craft.Id) ReleaseClaim(ship);
         }
         if (destroyed) AddEvent(IsPlayers(craft) ? $"{craft.Name} was destroyed: its wreck is adrift." : $"{craft.Name} was destroyed.", IsPlayers(craft) ? EventKind.Danger : EventKind.Fleet, TargetRef.Of(craft));
+        if (destroyed && craft.Id == PilotCraftId) LaunchLifeboat(craft); // #202
         if (!wasGate) return;
         // Its twin stays tied to this system (#36): the next jump sends a new far gate through, from its own stock.
         var star = StarAt(craft.Position);

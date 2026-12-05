@@ -84,15 +84,22 @@ public static class NewGame
         return all;
     }
 
+    /// <summary>The race's own starter ship and shipyard (#116, #97), from the usual ones.</summary>
+    public static (ShipDesign Ship, ShipDesign Shipyard) StarterDesigns(RaceDefinition race, ShipDesign starterShip, ShipDesign starterShipyard)
+    {
+        var ship = race.Ship ?? starterShip; // #116
+        var yard = race.Shipyard ?? starterShipyard;
+        if (race.ShipyardParts.Count > 0) // #97
+            yard = new ShipDesign($"{yard.Id}_{race.Id}", $"{yard.Name} ({race.Name})",
+                yard.Cells.Select(c => race.ShipyardParts.TryGetValue(c.PartId, out var instead) ? c with { PartId = instead } : c));
+        return (ship, yard);
+    }
+
     public static NewGameResult Create(ulong seed, PartCatalog catalog, ShipDesign starterShip, ShipDesign starterShipyard,
         StartingSupplies supplies = StartingSupplies.Standard, RaceDefinition? race = null, WorldOptions? options = null)
     {
         race ??= catalog.Races.Default;
-        starterShip = race.Ship ?? starterShip; // #116
-        starterShipyard = race.Shipyard ?? starterShipyard;
-        if (race.ShipyardParts.Count > 0) // #97
-            starterShipyard = new ShipDesign($"{starterShipyard.Id}_{race.Id}", $"{starterShipyard.Name} ({race.Name})",
-                starterShipyard.Cells.Select(c => race.ShipyardParts.TryGetValue(c.PartId, out var instead) ? c with { PartId = instead } : c));
+        (starterShip, starterShipyard) = StarterDesigns(race, starterShip, starterShipyard);
         Require(starterShip.Validate(catalog, DesignRole.Ship), starterShip);
         Require(starterShipyard.Validate(catalog, DesignRole.Station), starterShipyard);
 
@@ -144,6 +151,7 @@ public static class NewGame
         }
 
         sector.RestoreCrew(yard.Id, race.Crew, 0, 0, 0, 0, legacyNoCrew: false);
+        (sector.RescueShip, sector.RescueShipyard) = (starterShip, starterShipyard); // what Home sends if all is lost (#202)
         sector.ClearStats(); // what a game starts with isn't production (#186)
         return new NewGameResult(sector, player.Id, yard.Id);
     }
