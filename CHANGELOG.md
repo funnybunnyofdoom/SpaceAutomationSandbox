@@ -1,6 +1,11 @@
 # Changelog
 
-## 1.0.0 (2026-12-05)
+## Unreleased
+
+## 0.9.0 (2026-12-05)
+
+A test build: back from release candidates to content updates before the next release candidate for 1.0.
+
 
 - Each race thrives on its own kind of world (#205). A race has an ideal temperature, air and water, and habitability measures every world against your race's: Human likes Earth (15 °C, 1 atm, 60% water), the Ixari hotter and wetter under thick air (35 °C, 1.6 atm, 80%), Technophiles cooler and drier under thinner air (5 °C, 0.7 atm, 40%), and Robotic machines want only the cold (-23 °C) and need no air or water. Your Home is made as your race likes it. Civilizations' colonies are measured by their own race and slowly terraform their world toward it; a world's card says how habitable it is for them. A race of your own sets its climate with three sliders in the race creator (it costs no points).
 - Long goals and scenarios (#188). The Kardashev scale measures the power your civilization makes: Type I at 100 MW, Type II at 2 GW, Type III at 40 GW. It is shown as a totem of three pictures at the top of the Milestones panel (now Goals and milestones), each filling with colour as you rise, next to the other long goals: uncover the precursors, and unite the civilizations (every civilization you've met friendly at once). Reaching one pauses the game for a card, then you carry on. The New Game screen has scenarios: No Home (one ship with your shipyard packed in its hold), Lone machine (a robot race's self-repairing ship among colder civilizations), Dismantle a planet in 50 hours, and Type I in 20 hours. Six new achievements come with them.
