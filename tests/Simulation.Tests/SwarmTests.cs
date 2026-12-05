@@ -51,7 +51,7 @@ public class SwarmTests
         s.Bodies.Where(b => b.IsMineable).Sum(b => b.MassKg)
         + s.Crafts.Sum(c => c.Stats.TotalMassKg + c.Inventory.TotalKg + c.KitsKg + c.BuildQueue.Sum(o => o.MaterialsKg.Values.Sum())
                             + (c.RefiningBatch?.InputsKg.Values.Sum() ?? 0))
-        + s.Swarms.Sum(w => w.DryMassKg + w.Inventory.TotalKg)
+        + s.Swarms.Sum(w => w.DryMassKg + w.Inventory.TotalKg + w.ReplicateRockKg)
         + s.EjectedKg.Values.Sum();
 
     [Theory]

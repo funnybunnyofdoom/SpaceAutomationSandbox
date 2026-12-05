@@ -99,16 +99,24 @@ public partial class Main
         if (_starterDesign is null || _catalog is null || _sector.Crafts.FirstOrDefault(c => c.IsShipyard) is not { } yard) return;
         _sector.DebugSurveyAll();
         var moon = _sector.Bodies.First(b => b.Kind == BodyKind.Moon && b.IsMineable);
-        var stats = _starterDesign.ComputeStats(_catalog);
+        var design = _starterDesign;
+        if (System.Array.IndexOf(args, "--probes") >= 0) // #196: Von Neumann probes, a replicator on the side, replicating to twice as many
+        {
+            _sector.DebugUnlockAllResearch();
+            var edge = design.Cells.OrderByDescending(c => c.Pos.X).ThenBy(c => c.Pos.Y).First();
+            design = new Construction.ShipDesign("probe", "Probe", design.Cells.Append(new Construction.DesignCell(new Construction.GridPos(edge.Pos.X + 1, edge.Pos.Y), "replicator")));
+        }
+        var stats = design.ComputeStats(_catalog);
         var ids = new List<CraftId>();
         for (var i = 0; i < System.Math.Max(count, SectorState.MinSwarmShips); i++)
         {
-            var craft = new CraftState(_sector.AllocateCraftId(), $"S{i}", _starterDesign, stats, yard.Position + new Vector2D(300 + i, 300), 0) { Velocity = yard.Velocity };
+            var craft = new CraftState(_sector.AllocateCraftId(), $"S{i}", design, stats, yard.Position + new Vector2D(300 + i, 300), 0) { Velocity = yard.Velocity };
             _sector.AddCraft(craft);
             _sector.StartJob(craft.Id, new MiningJob(moon.Id, moon.BulkMaterialId, yard.Id, 0.25));
             ids.Add(craft.Id);
         }
         ShowStatus(_sector.FormSwarm(ids).Message);
-        for (var i = 0; i < 1200; i++) _sector.Step();
+        if (stats.ReplicateKgPerS > 0) _sector.SetReplicateTarget(_sector.Swarms[^1].Id, ids.Count * 2);
+        for (var i = 0; i < (stats.ReplicateKgPerS > 0 ? 20 * 60 * 20 : 1200); i++) _sector.Step();
     }
 }

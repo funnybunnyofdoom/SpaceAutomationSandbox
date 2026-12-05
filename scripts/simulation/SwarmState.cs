@@ -65,6 +65,21 @@ public sealed class SwarmState
     public CraftId GrowYardId { get; internal set; } = CraftId.None;
     public int GrowRemaining { get; internal set; }
 
+    /// <summary>Von Neumann probes (#196): the swarm builds copies of itself up to this many ships (0: it doesn't). Saved.</summary>
+    public int ReplicateTarget { get; internal set; }
+
+    /// <summary>Kg of the next copy built so far (0 up to one ship's mass). Saved.</summary>
+    public double ReplicateProgressKg { get; internal set; }
+
+    /// <summary>Mined material set aside for the next copy, whole kg (up to twice a ship's mass). Saved; in the mass ledger.</summary>
+    public long ReplicateRockKg { get; internal set; }
+
+    /// <summary>Ships it has built of itself, all told. Saved.</summary>
+    public long ReplicatedCount { get; internal set; }
+
+    /// <summary>Why replicating is waiting, or null. Not saved.</summary>
+    public string? ReplicateWaitReason { get; internal set; }
+
     /// <summary>Why growth is waiting, or null. Not saved.</summary>
     public string? GrowWaitReason { get; internal set; }
 

@@ -114,6 +114,9 @@ public sealed record PartDefinition
     /// <summary>Repair work nanites do on their own craft (#83), kg per second, rebuilding lost parts too.</summary>
     public double NanoRepairKgPerS { get; init; }
 
+    /// <summary>A replicator (#196): in a swarm, each ship builds copies of its design at this many kg of ship a second, from twice that of what it mines.</summary>
+    public double ReplicateKgPerS { get; init; }
+
     /// <summary>Keeps native animals off the site it's anchored on (#93).</summary>
     public bool IsRepeller { get; init; }
 
@@ -218,7 +221,7 @@ public sealed class PartCatalog
             if (part.ThrustN < 0 || part.CargoCapacityKg < 0 || part.EnergyCapacityKJ < 0 || part.MiningRateKgPerS < 0
                 || part.FabricationRateKgPerS < 0 || part.RefiningRateKgPerS < 0
                 || part.PowerUseKW < 0 || part.PowerGenerationKW < 0 || part.EjectionRateKgPerS < 0
-                || part.CrewCapacity < 0 || part.FoodRateKgPerS < 0 || part.RobotCount < 0 || part.SalvageRateKgPerS < 0 || part.ShieldCapacity < 0 || part.HarvestRateKgPerS < 0 || part.RanchRateKgPerS < 0 || part.PenCapacityKg < 0 || part.AntimatterCapacityKg < 0 || part.NanoRepairKgPerS < 0 || part.ShieldRechargePerS < 0 || part.RepairRateKgPerS < 0 || part.ResearchRatePerS < 0 || part.SurveyRangeM < 0 || part.TeleportRangeM < 0 || part.TeleportKJPerTonneKm < 0)
+                || part.CrewCapacity < 0 || part.FoodRateKgPerS < 0 || part.RobotCount < 0 || part.SalvageRateKgPerS < 0 || part.ShieldCapacity < 0 || part.HarvestRateKgPerS < 0 || part.RanchRateKgPerS < 0 || part.PenCapacityKg < 0 || part.AntimatterCapacityKg < 0 || part.NanoRepairKgPerS < 0 || part.ReplicateKgPerS < 0 || part.ShieldRechargePerS < 0 || part.RepairRateKgPerS < 0 || part.ResearchRatePerS < 0 || part.SurveyRangeM < 0 || part.TeleportRangeM < 0 || part.TeleportKJPerTonneKm < 0)
                 throw new FormatException($"Part '{part.Id}' has a negative stat.");
             ValidateMaterials(part, materials);
             ValidateGenerator(part, materials);

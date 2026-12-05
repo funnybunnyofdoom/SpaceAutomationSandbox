@@ -52,7 +52,7 @@ public class ConstructionTests
             "anchor_clamp", "animal_pen", "antimatter_drive", "antimatter_factory", "antimatter_reactor", "cockpit", "colony_hub", "containment", "docking_port", "electrolyser",
             "foundation", "fuel_cell", "fuel_generator", "fusion_reactor", "gas_plant", "gas_scoop", "gate_defense", "gate_lock", "generation_drive", "geothermal_tap", "harvester", "heat_collector", "heater", "hull", "ion_drive",
             "isotope_separator", "light_sail", "mass_driver", "methalox_rocket", "methane_generator", "missile_launcher", "nanite_bay", "nano_assembler", "nuclear_rocket", "paint_bay", "point_defense", "precursor_heart",
-            "quantum_drive", "ranch", "reactor", "repeller", "rocket", "sail_laser", "seeder", "slag_ejector", "solar_array", "warp_gate",
+            "quantum_drive", "ranch", "reactor", "repeller", "replicator", "rocket", "sail_laser", "seeder", "slag_ejector", "solar_array", "warp_gate",
         };
         var tiered = new[]
         {

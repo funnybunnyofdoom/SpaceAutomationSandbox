@@ -87,6 +87,7 @@ public sealed partial class SectorState
     private void StepFabrication(double endS)
     {
         StepSwarmGrowth(); // standing orders for swarms (#30)
+        StepSwarmReplication(); // swarms that copy themselves (#196)
         List<(CraftState Yard, BuildOrder Order)>? finished = null;
         foreach (var yard in _crafts)
         {

@@ -677,6 +677,16 @@ def generation_drive(a):
     return b, d
 
 
+def replicator(a):
+    """A replicator (#196): a little arm over a build bed with a half-made copy of the craft on it."""
+    b, d = panel(), Img()
+    d.rect(2, 9, 13, 13, DARK); d.outline(2, 9, 13, 13, OUT)  # the bed
+    d.rect(6, 10, 9, 12, shade(a, 0.6)); d.rect(6, 10, 7, 12, a); d.set(8, 10, shade(a, 1.4))  # the copy, half done
+    d.vline(3, 2, 8, SHADOW); d.hline(3, 9, 3, SHADOW); d.vline(9, 3, 7, PLATE_L)  # the arm
+    d.set(9, 8, shade(a, 1.6)); d.set(8, 8, shade(a, 1.2))  # its tool, lit
+    return b, d
+
+
 def nano_block(a, tier):
     """A nano block (#161): small cells packed into one, one for each part it holds (2 to 5), and the tier's pips."""
     b, d = panel(), Img()
@@ -803,6 +813,7 @@ DRAW = {
     "solar_array": solar_array, "heat_collector": heat_collector, "methane_generator": methane_generator,
     "methalox_rocket": methalox_rocket, "nuclear_rocket": nuclear_rocket, "isotope_separator": isotope_separator,
     "fusion_reactor": fusion_reactor, "mass_driver": mass_driver, "precursor_heart": precursor_heart, "gas_scoop": gas_scoop, "tractor_beam": tractor_beam, "cloak": cloak, "sail_laser": sail_laser, "light_sail": light_sail, "generation_drive": generation_drive,
+    "replicator": replicator,
 }
 
 

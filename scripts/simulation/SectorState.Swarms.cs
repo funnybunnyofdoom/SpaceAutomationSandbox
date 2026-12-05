@@ -196,6 +196,7 @@ public sealed partial class SectorState
         if (swarm.Count == 0)
         {
             if (swarm.Inventory.TotalKg > 0) throw new InvalidOperationException($"{swarm.Name} ended with cargo left."); // can't happen: shares round up
+            if (swarm.ReplicateRockKg > 0) _ejectedKg[swarm.MaterialId] = _ejectedKg.GetValueOrDefault(swarm.MaterialId) + swarm.ReplicateRockKg; // #196: no one left to build with it
             _swarms.Remove(swarm);
         }
         return split == 0

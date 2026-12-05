@@ -51,7 +51,7 @@ public sealed partial class SectorState
         }
         foreach (var swarm in _swarms) // their holds and the ships themselves (#30)
         {
-            stock += swarm.Inventory.TotalKg;
+            stock += swarm.Inventory.TotalKg + swarm.ReplicateRockKg; // #196: set aside for a copy
             craftKg += swarm.Count * (long)Math.Round(swarm.Stats.TotalMassKg);
         }
         craftKg += MegaBuiltKg(); // megastructures (#126)

@@ -60,7 +60,7 @@ public static class NanoBlocks
         : p.IsWarpGate || p.IsGateLock || p.IsSailLaser || p.IsLightSail || p.IsGenerationDrive || p.IsQuantumDrive || p.MassDriverKgPerS > 0 ? "it's too special to shrink"
         : p.GeneratorKW > 0 || p.ConverterKW > 0 || p.PropellantKgPerS is { Count: > 0 } || p.AntimatterCapacityKg > 0 ? "it handles fuel or volatile stock"
         : p.IsDockingPort || p.IsAnchorClamp || p.IsFoundation || p.IsRepeller ? "it holds onto ships or the ground"
-        : p.CloakRevealM > 0 ? "it's too special to shrink"
+        : p.CloakRevealM > 0 || p.ReplicateKgPerS > 0 ? "it's too special to shrink"
         : p.OpensLargeDesigns ? "it's too special to shrink"
         : null;
 

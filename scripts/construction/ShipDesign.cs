@@ -159,7 +159,8 @@ public sealed record ShipStats(
     double HeatKPerHour = 0,
     double AirAtmPerHour = 0,
     double SeedPerHour = 0,
-    double TerraformPowerKW = 0)
+    double TerraformPowerKW = 0,
+    double ReplicateKgPerS = 0)
 {
     /// <summary>Weapons, in cell order (#85); empty if none.</summary>
     public IReadOnlyList<WeaponMount> WeaponList => Weapons ?? Array.Empty<WeaponMount>();
@@ -478,7 +479,7 @@ public sealed class ShipDesign
         int sailLasers = 0, sails = 0, generationDrives = 0; // #201, #195
         int hubs = 0; double heat = 0, airMade = 0, seed = 0, terraformPower = 0; // #190
         double teleport = 0, teleportCost = 0; // #174: the furthest-reaching working teleporter, and its cost
-        double antimatter = 0, containmentPower = 0, quantum = 0, nano = 0, nanoPower = 0;
+        double antimatter = 0, containmentPower = 0, quantum = 0, nano = 0, nanoPower = 0, replicate = 0;
         var generatorKW = new SortedDictionary<string, double>(StringComparer.Ordinal);
         var converterKW = new SortedDictionary<string, double>(StringComparer.Ordinal);
         double geothermal = 0, stellarHeat = 0;
@@ -551,6 +552,7 @@ public sealed class ShipDesign
             else if (part.NanoRepairKgPerS > 0) nanoPower += part.PowerUseKW;
             antimatter += part.AntimatterCapacityKg; // #81
             nano += part.NanoRepairKgPerS * h; // #83
+            replicate += part.ReplicateKgPerS * h; // #196
             if (part.IsGateLock) locks++; // #95
             if (h > 0) survey = Math.Max(survey, part.SurveyRangeM); // #172
             scoop += part.ScoopKgPerS * h; // #191
@@ -607,7 +609,7 @@ public sealed class ShipDesign
             converterKW.Count == 0 ? null : converterKW.Select(c => ConverterStats.From(catalog.Get(c.Key), c.Value)).ToList(),
             geothermal,
             drives.Count == 0 ? null : drives.Select(d => PropellantDrive.From(catalog.Get(d.Key.Item1), d.Key.Item2, d.Value)).ToList(),
-            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey, teleport, teleportCost, scoop, tractor, tractorKg, tractorPower, cloak, cloakPower, sailLasers, sails, generationDrives, hubs, heat, airMade, seed, terraformPower);
+            stellarHeat, weapons, salvage, salvagePower, repair, repairPower, shield, shieldRecharge, shieldPower, armour, harvest, harvestPower, repellers, repelPower, ranch, ranchPower, pens, antimatter, containmentPower, quantum, nano, nanoPower, locks, survey, teleport, teleportCost, scoop, tractor, tractorKg, tractorPower, cloak, cloakPower, sailLasers, sails, generationDrives, hubs, heat, airMade, seed, terraformPower, replicate);
     }
 
     private static readonly Dictionary<string, double> NoMaterials = new();

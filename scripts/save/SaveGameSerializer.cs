@@ -180,6 +180,7 @@ public static class SaveGameSerializer
                         InventoryKg = s.Inventory.Kg.Count > 0 ? new SortedDictionary<string, long>(s.Inventory.Kg.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal) : null,
                         StoredEnergyKJ = s.StoredEnergyKJ, MineRemainderKg = s.MineRemainderKg, DeliverRemainderKg = s.DeliverRemainderKg,
                         DeliveredKg = s.DeliveredKg, GrowYardId = s.GrowYardId.Value, GrowRemaining = s.GrowRemaining,
+                        ReplicateTarget = s.ReplicateTarget, ReplicateProgressKg = s.ReplicateProgressKg, ReplicateRockKg = s.ReplicateRockKg, ReplicatedCount = s.ReplicatedCount, // #196
                     }).ToList()
                     : null,
                 EjectedKg = sector.EjectedKg.Count > 0
@@ -638,7 +639,10 @@ public static class SaveGameSerializer
                 {
                     StoredEnergyKJ = s.StoredEnergyKJ, MineRemainderKg = s.MineRemainderKg, DeliverRemainderKg = s.DeliverRemainderKg,
                     DeliveredKg = s.DeliveredKg, GrowYardId = new CraftId(s.GrowYardId), GrowRemaining = s.GrowRemaining,
+                    ReplicateTarget = s.ReplicateTarget, ReplicateProgressKg = s.ReplicateProgressKg, ReplicateRockKg = s.ReplicateRockKg, ReplicatedCount = s.ReplicatedCount,
                 };
+                if (s.ReplicateTarget < 0 || s.ReplicateRockKg < 0 || s.ReplicatedCount < 0 || !(s.ReplicateProgressKg >= 0) || !double.IsFinite(s.ReplicateProgressKg))
+                    throw new FormatException($"Swarm {s.Id} has invalid replication.");
                 if (!(s.StoredEnergyKJ >= 0) || s.StoredEnergyKJ > swarm.Count * swarm.Stats.EnergyCapacityKJ * (1 + 1e-9) + 1e-6)
                     throw new FormatException($"Swarm {s.Id} holds {s.StoredEnergyKJ} kJ.");
                 foreach (var (material, kg) in s.InventoryKg ?? new SortedDictionary<string, long>())
@@ -2108,6 +2112,19 @@ public static class SaveGameSerializer
         public long DeliveredKg { get; set; }
         public uint GrowYardId { get; set; }
         public int GrowRemaining { get; set; }
+
+        /// <summary>#196 (optional): Von Neumann probes' target, the next copy's progress, and copies made.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public int ReplicateTarget { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public double ReplicateProgressKg { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long ReplicateRockKg { get; set; }
+
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+        public long ReplicatedCount { get; set; }
     }
 
     private sealed class OrderDto

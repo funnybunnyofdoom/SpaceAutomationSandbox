@@ -173,6 +173,15 @@ public partial class SwarmPanel : PanelContainer
             rows.Add(new("shipyard", $"growing: {swarm.GrowRemaining:N0} more to order at {Craft(sector, swarm.GrowYardId)}"));
             if (swarm.GrowWaitReason is { } why) rows.Add(new("wait", $"growth waiting: {why}", Severity.Warning));
         }
+        if (swarm.Stats.ReplicateKgPerS > 0 && swarm.ReplicateTarget > swarm.Count) // #196
+        {
+            var shipKg = Math.Max(1, swarm.Stats.TotalMassKg);
+            var perHour = swarm.Count * swarm.Stats.ReplicateKgPerS * 3600 / shipKg;
+            rows.Add(new("swarm", $"replicating to {swarm.ReplicateTarget:N0}: about {perHour:N1} ships an hour", Severity.Good, swarm.ReplicateProgressKg / shipKg,
+                Tip: $"Next copy {swarm.ReplicateProgressKg / shipKg:P0} built. {swarm.ReplicatedCount:N0} built so far. Each takes {SectorState.ReplicateRockPerKg * shipKg / 1000:N1} t of {swarm.MaterialId}, set aside from the holds as it's mined ({swarm.ReplicateRockKg / 1000.0:N1} t now); half goes into the copy, half is thrown away."));
+            if (swarm.ReplicateWaitReason is { } wait) rows.Add(new("wait", $"replicating waits: {wait}", Severity.Warning));
+        }
+        else if (swarm.ReplicatedCount > 0) rows.Add(new("swarm", $"{swarm.ReplicatedCount:N0} ships built by the swarm itself", Severity.Muted));
         list.Set(rows);
     }
 
@@ -206,6 +215,23 @@ public partial class SwarmPanel : PanelContainer
                 Show(new ActionResult(true, "Growth stopped."));
             }));
             box.AddChild(grow);
+        }
+
+        if (swarm.Stats.ReplicateKgPerS > 0) // Von Neumann probes (#196)
+        {
+            var copy = new HBoxContainer();
+            copy.AddChild(new Label { Text = "Replicate to" });
+            var target = new SpinBox
+            {
+                MinValue = 1, MaxValue = SectorState.MaxReplicateTarget, Step = 1, Rounded = true, SelectAllOnFocus = true,
+                Value = swarm.ReplicateTarget > 0 ? swarm.ReplicateTarget : Math.Min(SectorState.MaxReplicateTarget, swarm.Count * 2),
+                TooltipText = "Ships the swarm builds itself up to, from what it mines",
+            };
+            copy.AddChild(target);
+            copy.AddChild(Act("Set", "The ships build copies of themselves from what they mine, two tonnes of it for each tonne of ship, until there are this many",
+                () => Show(_sector().SetReplicateTarget(id, (int)target.Value))));
+            copy.AddChild(Act("Stop", "Build no more copies", () => Show(_sector().SetReplicateTarget(id, 0))));
+            box.AddChild(copy);
         }
 
         var split = new HBoxContainer();
