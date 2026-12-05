@@ -56,6 +56,7 @@ public partial class BlueprintEditorView : Control
         _soundCount = 0;
         _palette = PartOrder.Sorted(catalog.Parts, PartOrder.ByType); // by type, each part's tiers together (#156)
         _selectedPart = _palette.FirstOrDefault()?.Id;
+        _paletteMode = PartOrder.ByType;
         Build();
     }
 
@@ -73,7 +74,8 @@ public partial class BlueprintEditorView : Control
         }
         RefreshLoadList();
         // Research changes over time: mark the parts that can't be built yet (they can still be planned with).
-        FilterPalette();
+        RebuildPalette(); // the game's nano blocks (#161) may have changed too
+        SyncNano();
         if (_modulesBox.Visible) ListModules();
         Visible = true;
         if (_usingButtons) UseButtons(false);
@@ -140,32 +142,7 @@ public partial class BlueprintEditorView : Control
         var paletteList = _paletteList = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill };
         paletteList.AddThemeConstantOverride("separation", 2);
         paletteScroll.AddChild(paletteList);
-        var group = new ButtonGroup();
-        for (var i = 0; i < _palette.Count; i++)
-        {
-            var part = _palette[i];
-            var button = new Button
-            {
-                ToggleMode = true,
-                ButtonGroup = group,
-                ButtonPressed = part.Id == _selectedPart,
-                Alignment = HorizontalAlignment.Left,
-                ClipText = true, // a narrow window shortens it; the tooltip has it all
-                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill,
-                FocusMode = FocusModeEnum.None,
-                Icon = PartSprites.Icon(part.Id), // its pixel art (#46)
-            };
-            var id = part.Id;
-            button.AddThemeConstantOverride("icon_max_width", 32);
-            button.CustomMinimumSize = new Vector2(0, 36);
-            button.TextureFilter = TextureFilterEnum.Nearest;
-            button.Pressed += () => { _selectedPart = id; _search.ReleaseFocus(); };
-            button.MouseEntered += () => Point(id, button, 0.15);
-            button.MouseExited += () => { if (_pointed == id) StopPointing(); };
-            _paletteButtons.Add(button);
-            paletteList.AddChild(button);
-        }
+        RebuildPalette();
         left.AddChild(new Label
         {
             Text = "Left drag: place    Right drag: erase    R: rotate\nCtrl+S: save    B or Esc: close    Arrows, Enter: without a mouse\nNumber keys: pick (Shift for 11 to 20)",
@@ -186,6 +163,7 @@ public partial class BlueprintEditorView : Control
             _soundCount = count;
         };
         BuildToolbar(centre);
+        BuildNano(centre); // #161
         centre.AddChild(_grid);
         _grid.PartPointed += (id, cell) =>
         {
@@ -297,6 +275,7 @@ public partial class BlueprintEditorView : Control
             _refreshDue = false;
             Refresh();
         }
+        if (_nanoBox.Visible && _selectedPart != _nanoSeenPart) { _nanoSeenPart = _selectedPart; SyncNano(); } // its "+ part" follows the palette (#161)
         // The palette takes what the grid and the numbers leave.
         var width = Mathf.Clamp(Size.X * 0.22f, 290, 420);
         if (_left is { } left && !Mathf.IsEqualApprox(left.CustomMinimumSize.X, width)) left.CustomMinimumSize = new Vector2(width, 0);
@@ -312,19 +291,57 @@ public partial class BlueprintEditorView : Control
 
     private VBoxContainer _paletteList = null!;
 
+    private PartOrder.Mode _paletteMode;
+    private readonly ButtonGroup _paletteGroup = new();
+
     /// <summary>Puts the palette in another order (#156); the number keys follow it.</summary>
     private void SortPalette(PartOrder.Mode mode)
     {
-        var buttons = _palette.Select((p, i) => (p.Id, Button: _paletteButtons[i])).ToDictionary(x => x.Id, x => x.Button);
-        var order = PartOrder.Sorted(_catalog.Parts, mode); // from the file's order each time, so switching back is the same
+        _paletteMode = mode;
+        RebuildPalette();
+    }
+
+    /// <summary>
+    /// The parts file's parts and the game's nano blocks (#161, by the names they were given), in the palette's order,
+    /// from the file's order each time so switching back is the same.
+    /// </summary>
+    private void RebuildPalette()
+    {
+        var nano = NanoBlockList().Select(e => _catalog.TryGet(e.PartId, out var block) ? block with { Name = e.Name } : null).OfType<PartDefinition>();
+        var order = PartOrder.Sorted(_catalog.Parts.Concat(nano), _paletteMode);
+        if (order.Select(p => (p.Id, p.Name)).SequenceEqual(_palette.Select(p => (p.Id, p.Name))) && _paletteButtons.Count == _palette.Count)
+        {
+            FilterPalette();
+            return;
+        }
         _palette.Clear();
         _palette.AddRange(order);
+        StopPointing();
+        foreach (var old in _paletteButtons) { _paletteList.RemoveChild(old); old.QueueFree(); }
         _paletteButtons.Clear();
-        for (var i = 0; i < order.Count; i++)
+        foreach (var part in _palette)
         {
-            var button = buttons[order[i].Id];
+            var id = part.Id;
+            var button = new Button
+            {
+                ToggleMode = true,
+                ButtonGroup = _paletteGroup,
+                ButtonPressed = id == _selectedPart,
+                Alignment = HorizontalAlignment.Left,
+                ClipText = true, // a narrow window shortens it; the tooltip has it all
+                TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill,
+                FocusMode = FocusModeEnum.None,
+                Icon = PartSprites.Icon(id), // its pixel art (#46)
+            };
+            button.AddThemeConstantOverride("icon_max_width", 32);
+            button.CustomMinimumSize = new Vector2(0, 36);
+            button.TextureFilter = TextureFilterEnum.Nearest;
+            button.Pressed += () => { _selectedPart = id; _search.ReleaseFocus(); SyncNano(); };
+            button.MouseEntered += () => Point(id, button, 0.15);
+            button.MouseExited += () => { if (_pointed == id) StopPointing(); };
             _paletteButtons.Add(button);
-            _paletteList.MoveChild(button, i);
+            _paletteList.AddChild(button);
         }
         FilterPalette();
     }

@@ -70,7 +70,7 @@ public partial class Main : Node2D
 
     private readonly TimeWarp _warp = new();
     private readonly TickCostMeter _tickCost = new();
-    private readonly Dictionary<string, Color> _partColors = new();
+    private readonly PartColors _partColors = new(); // nano blocks (#161) have a colour of their own
     private PartCatalog? _catalog;
     private ShipDesign? _starterDesign;
     private ShipDesign? _starterShipyard;
@@ -192,7 +192,12 @@ public partial class Main : Node2D
         if (_catalog != null)
         {
             _editor = new BlueprintEditorView(_catalog, _partColors, () => _player?.Design) { Visible = false };
-            _editor.LockedBy = partId => _sector.IsPartUnlocked(partId) ? null : _catalog.Research.TechFor(partId)?.Name; // research (#37)
+            _editor.LockedBy = partId => _sector.LockingTech(partId)?.Name; // research (#37)
+            _editor.NanoBlockList = () => _sector.NanoBlocks; // #161
+            _editor.NanoTier = () => _sector.NanoTier();
+            _editor.NanoBlocker = (tier, parts) => _sector.NanoBlocker(tier, parts);
+            _editor.MakeNano = (tier, parts, name) => _sector.AddNanoBlock(tier, parts, name);
+            _editor.RemoveNano = id => _sector.RemoveNanoBlock(id);
             _editor.LargeOpen = () => _sector is { LargeDesigns: true } || DevLarge; // #111
             _editor.CloseRequested += CloseEditor;
             _uiRoot.AddChild(_editor);
@@ -392,6 +397,14 @@ public partial class Main : Node2D
         }
         if (System.Array.IndexOf(args, "--open-job") >= 0) _jobPanel?.Open();
         if (System.Array.IndexOf(args, "--open-debug") >= 0) _debugPanel?.Open();
+        if (System.Array.IndexOf(args, "--nano-builder") >= 0) // dev (#161): two nano blocks made, and the builder open with a third
+        {
+            _sector.DebugUnlockAllResearch();
+            _sector.AddNanoBlock(1, new[] { "drill", "cargo" }, "Pocket miner");
+            _sector.AddNanoBlock(3, new[] { "solar_panel_mk3", "battery_mk3", "sensor_mk3", "tractor_beam" }, "");
+            OpenEditor();
+            _editor?.DevNano(2, new[] { "drill_mk2", "cargo_mk2", "sensor_mk2" });
+        }
         if (System.Array.IndexOf(args, "--open-editor") >= 0) OpenEditor();
         if (System.Array.IndexOf(args, "--open-painter") >= 0) { OpenEditor(); _editor?.OpenPainterNow(System.Array.IndexOf(args, "--painter-demo") >= 0); }
         if (System.Array.IndexOf(args, "--paint-demo") >= 0 && _player is { } painted) // dev (#152): the ship you fly in stripes
@@ -848,7 +861,7 @@ public partial class Main : Node2D
                 _partColors[part.Id] = part.PlaceholderColor is { } hex ? Color.FromHtml(hex) : Colors.Magenta;
             foreach (var material in materials.Materials)
                 if (material.PlaceholderColor is { } hex) _materialColors[material.Id] = Color.FromHtml(hex);
-            PartSprites.Load(catalog.Parts.Select(p => p.Id)); // pixel-art parts (#46)
+            PartSprites.Load(catalog.Parts.Select(p => p.Id).Concat(NanoBlocks.SpriteIds)); // pixel-art parts (#46), and nano blocks (#161)
             _catalog = catalog;
             _starterDesign = design;
             _starterShipyard = shipyard;

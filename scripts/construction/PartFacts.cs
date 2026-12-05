@@ -18,6 +18,8 @@ public static class PartFacts
         string Name(string id) => materials.Contains(id) ? materials.Get(id).Name.ToLowerInvariant() : id;
         string Mix(IEnumerable<KeyValuePair<string, double>> amounts, string unit) => string.Join(" + ", amounts.Select(a => $"{N(a.Value)} {unit} {Name(a.Key)}"));
 
+        if (NanoBlocks.TryParse(p.Id, out var tier, out var inside)) // #161
+            Add(true, "swarm", $"Nano block Mk{tier}: {inside.Length} parts in one cell, each at {N(NanoBlocks.Share(tier) * 100)}% of its size, power and cost.");
         Add(p.IsControlSource, "crew", "Control: a ship needs one to be flown or automated.");
         Add(p.ThrustN > 0, "speed", $"Thrust {N(p.ThrustN / 1000)} kN, the way its arrow points.");
         if (p.PropellantKgPerS is { Count: > 0 } burns) Add(true, "mat_" + burns.Keys.First(), $"Burns {Mix(burns, "kg/s")} at full thrust.");
@@ -96,10 +98,12 @@ public static class PartFacts
     {
         ("Structure", "hull"), ("Propulsion", "speed"), ("Power", "power"), ("Storage", "cargo"), ("Industry", "work"),
         ("Crew and life", "crew"), ("Weapons and defense", "weapon"), ("Stations and gates", "gate"),
+        ("Nano blocks", "swarm"),
     };
 
     public static string Category(PartDefinition p) =>
-        p.Weapon is not null || p.IsArmour || p.ShieldCapacity > 0 ? "Weapons and defense"
+        NanoBlocks.IsNano(p.Id) ? "Nano blocks"
+        : p.Weapon is not null || p.IsArmour || p.ShieldCapacity > 0 ? "Weapons and defense"
         : p.IsDockingPort || p.IsWarpGate || p.IsGateLock ? "Stations and gates"
         : p.ThrustN > 0 || p.IsQuantumDrive ? "Propulsion"
         : p.EnergyCapacityKJ > 0 || p.PowerGenerationKW > 0 || p.GeneratorKW > 0 || p.GeothermalKW > 0 || p.StellarHeatKW > 0 ? "Power"

@@ -677,6 +677,18 @@ def generation_drive(a):
     return b, d
 
 
+def nano_block(a, tier):
+    """A nano block (#161): small cells packed into one, one for each part it holds (2 to 5), and the tier's pips."""
+    b, d = panel(), Img()
+    spots = {1: [(3, 3), (9, 9)], 2: [(3, 3), (9, 3), (6, 9)], 3: [(3, 3), (9, 3), (3, 9), (9, 9)],
+             4: [(3, 3), (9, 3), (3, 9), (9, 9), (6, 6)]}[tier]
+    for i, (x, y) in enumerate(spots):
+        d.rect(x, y, x + 3, y + 3, shade(a, 0.55 + 0.12 * (i % 3))); d.outline(x, y, x + 3, y + 3, OUT)
+        d.set(x + 1, y + 1, shade(a, 1.5))
+    for i in range(tier - 1): d.set(12 - 2 * i, 14, shade(a, 1.5))  # Mk2 to Mk4 marks, along the bottom
+    return b, d
+
+
 def tractor_beam(a):
     """A tractor beam (#193): an emitter dish with a glowing focus and three prongs."""
     b, d = panel(), Img()
@@ -820,6 +832,10 @@ def main():
     missing = [p["id"] for p in parts if p["id"] not in DRAW and p["id"] not in hand_made]
     if missing:
         sys.exit(f"no drawing for: {', '.join(missing)}")
+    # Nano blocks (#161) aren't in the parts file: one sprite for each tier, in nano teal.
+    for tier in range(1, 5):
+        DRAW[f"nano_block_mk{tier}"] = (lambda t: lambda a: nano_block(a, t))(tier)
+        parts.append({"id": f"nano_block_mk{tier}", "placeholderColor": "#3fb8a8"})
     sheet = []
     for p in parts:
         if p["id"] in hand_made: continue

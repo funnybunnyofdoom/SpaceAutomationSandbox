@@ -17,6 +17,7 @@ public static class PartTiers
     /// <summary>The Mk1 id and the tier of a part id: "drill_mk3" is ("drill", 3), "drill" is ("drill", 1).</summary>
     public static (string Base, int Tier) Split(string partId)
     {
+        if (NanoBlocks.IsNano(partId)) return (partId, 1); // a nano block (#161) has no tiers of its own to swap to
         var m = TierSuffix.Match(partId);
         return m.Success ? (partId[..m.Index], m.Groups[1].Value[0] - '0') : (partId, 1);
     }

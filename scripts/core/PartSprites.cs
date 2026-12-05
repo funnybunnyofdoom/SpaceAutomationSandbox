@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Godot;
+using SpaceAutomationSandbox.Construction;
 
 namespace SpaceAutomationSandbox.Core;
 
@@ -67,7 +68,10 @@ public static class PartSprites
         Atlas = ImageTexture.CreateFromImage(atlas);
     }
 
-    public static bool Has(string partId) => UvRects.ContainsKey(partId);
+    public static bool Has(string partId) => UvRects.ContainsKey(Key(partId));
+
+    /// <summary>The sprite a part shows: its own, or for a nano block (#161) its tier's.</summary>
+    private static string Key(string partId) => NanoBlocks.IsNano(partId) ? NanoBlocks.SpriteId(partId[4] - '0') : partId;
 
     /// <summary>
     /// The atlas coordinates for a part's corners in screen order (top-left, top-right, bottom-right,
@@ -76,7 +80,7 @@ public static class PartSprites
     public static bool TryCorners(string partId, int rotation, out Vector2 c0, out Vector2 c1, out Vector2 c2, out Vector2 c3)
     {
         c0 = c1 = c2 = c3 = default;
-        if (!UvRects.TryGetValue(partId, out var r)) return false;
+        if (!UvRects.TryGetValue(Key(partId), out var r)) return false;
         Span<Vector2> uv = stackalloc Vector2[] { r.Position, new(r.End.X, r.Position.Y), r.End, new(r.Position.X, r.End.Y) };
         var turn = rotation & 3;
         c0 = uv[(4 - turn) % 4];
@@ -87,5 +91,5 @@ public static class PartSprites
     }
 
     /// <summary>The part's own texture, for buttons and the blueprint editor; null without a sprite.</summary>
-    public static Texture2D? Icon(string partId) => Icons.GetValueOrDefault(partId);
+    public static Texture2D? Icon(string partId) => Icons.GetValueOrDefault(Key(partId));
 }

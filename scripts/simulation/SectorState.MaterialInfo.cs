@@ -26,7 +26,7 @@ public sealed partial class SectorState
         string Name(string id) => materials.Contains(id) ? materials.Get(id).Name.ToLowerInvariant() : id;
         string Kg(double kg) => kg >= 1000 ? $"{(kg / 1000).ToString("0.##", CultureInfo.InvariantCulture)} t" : $"{kg.ToString("0.##", CultureInfo.InvariantCulture)} kg";
         string List(IReadOnlyDictionary<string, double> kg) => string.Join(" + ", kg.Select(kv => $"{Kg(kv.Value)} {Name(kv.Key)}"));
-        string Locked(string partId) => Tech.TechFor(partId) is { } tech && !IsTechUnlocked(tech.Id) ? $" (research {tech.Name})" : "";
+        string Locked(string partId) => LockingTech(partId) is { } tech ? $" (research {tech.Name})" : "";
 
         // Mined: surveyed bodies that hold it, nearest first.
         var from = near ?? Vector2D.Zero;

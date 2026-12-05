@@ -327,10 +327,35 @@ public sealed class PartCatalog
     /// <summary>All parts in file order (the editor palette uses this order).</summary>
     public IReadOnlyList<PartDefinition> Parts => _ordered;
 
-    public bool TryGet(string id, out PartDefinition part) => _parts.TryGetValue(id, out part!);
+    /// <summary>A part by id: one from the file, or a nano block (#161) made from them, if it can be.</summary>
+    public bool TryGet(string id, out PartDefinition part)
+    {
+        if (_parts.TryGetValue(id, out part!)) return true;
+        if (Nano(id) is { } nano) { part = nano.Part; return true; }
+        part = null!;
+        return false;
+    }
 
     public PartDefinition Get(string id) =>
-        _parts.TryGetValue(id, out var part) ? part : throw new KeyNotFoundException($"Unknown part '{id}'.");
+        TryGet(id, out var part) ? part : throw new KeyNotFoundException($"Unknown part '{id}'.");
+
+    /// <summary>A part from the file only (not a nano block).</summary>
+    public bool TryGetListed(string id, out PartDefinition part) => _parts.TryGetValue(id, out part!);
+
+    internal PartDefinition GetListed(string id) => _parts[id];
+
+    /// <summary>The parts inside a nano block, each at its share (#161), or null if the id isn't a nano block.</summary>
+    public IReadOnlyList<PartDefinition>? Pieces(string id) => NanoBlocks.IsNano(id) ? Nano(id)?.Pieces : null;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (PartDefinition Part, IReadOnlyList<PartDefinition> Pieces)?> _nano = new(StringComparer.Ordinal);
+
+    private (PartDefinition Part, IReadOnlyList<PartDefinition> Pieces)? Nano(string id) =>
+        !NanoBlocks.IsNano(id) ? null : _nano.GetOrAdd(id, key =>
+        {
+            if (!NanoBlocks.TryParse(key, out var tier, out var ids) || NanoBlocks.Blocker(this, tier, ids) is not null) return null;
+            var part = NanoBlocks.Combine(this, key, tier, ids);
+            return (part, NanoBlocks.MakePieces(this, tier, ids, part.MassKg));
+        });
 
     public static PartCatalog FromJson(string json, MaterialCatalog materials, RecipeCatalog? recipes = null)
     {

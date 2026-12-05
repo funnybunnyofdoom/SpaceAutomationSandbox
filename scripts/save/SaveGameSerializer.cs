@@ -87,6 +87,7 @@ public static class SaveGameSerializer
                 ResearchPoints = sector.ResearchPoints,
                 UnlockedTech = sector.UnlockedTech.Count > 0 ? sector.UnlockedTech.ToList() : null,
                 ResearchAllUnlocked = sector.ResearchAllUnlocked,
+                NanoBlocks = sector.NanoBlocks.Count > 0 ? sector.NanoBlocks.Select(n => new NanoBlockDto { Part = n.PartId, Name = n.Name }).ToList() : null, // #161
                 Factions = sector.Factions.Count > 0
                     ? sector.Factions.Select(f => new FactionDto
                     {
@@ -597,6 +598,8 @@ public static class SaveGameSerializer
             if (dto.YearS > 0) sector.YearS = dto.YearS; // #155
             if (!(dto.ResearchPoints >= 0)) throw new FormatException("Negative research points.");
             sector.RestoreResearch(dto.ResearchPoints, dto.UnlockedTech ?? new List<string>(), dto.ResearchAllUnlocked);
+            sector.RestoreNanoBlocks((dto.NanoBlocks ?? new List<NanoBlockDto>()).Select(n =>
+                new NanoBlockEntry(n.Part ?? throw new FormatException("Nano block without a part."), n.Name ?? n.Part))); // #161
             // Civilizations, laws and the event log (#36), all optional.
             foreach (var f in dto.Factions ?? new List<FactionDto>())
             {
@@ -1082,6 +1085,10 @@ public static class SaveGameSerializer
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
         public bool ResearchAllUnlocked { get; set; }
 
+        /// <summary>#161 (optional): the nano blocks the player made, for the ship editor's palette.</summary>
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public List<NanoBlockDto>? NanoBlocks { get; set; }
+
         /// <summary>v19 (later addition, optional, #36): civilizations met, laws in force, and the event log.</summary>
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public List<FactionDto>? Factions { get; set; }
@@ -1212,6 +1219,12 @@ public static class SaveGameSerializer
         public TuningDto? Tuning { get; set; }
         public List<BodyDto>? Bodies { get; set; }
         public List<CraftDto>? Crafts { get; set; }
+    }
+
+    private sealed class NanoBlockDto
+    {
+        public string? Part { get; set; }
+        public string? Name { get; set; }
     }
 
     private sealed class FactionDto

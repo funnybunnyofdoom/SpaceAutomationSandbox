@@ -40,7 +40,21 @@ public sealed partial class SectorState
     public bool IsTechUnlocked(string techId) => ResearchAllUnlocked || _unlockedTech.Contains(techId);
 
     /// <summary>Can this part be built now?</summary>
-    public bool IsPartUnlocked(string partId) => Tech.TechFor(partId) is not { } tech || IsTechUnlocked(tech.Id);
+    public bool IsPartUnlocked(string partId) => LockingTech(partId) is null;
+
+    /// <summary>
+    /// The tech still needed before a part can be built, or null if none. A nano block (#161) needs its tier's tech and every
+    /// part inside it researched.
+    /// </summary>
+    public TechDefinition? LockingTech(string partId)
+    {
+        if (Construction.NanoBlocks.TryParse(partId, out var tier, out var inside))
+        {
+            if (Tech.TryGet(Construction.NanoBlocks.TierTechs[tier - 1], out var tierTech) && !IsTechUnlocked(tierTech.Id)) return tierTech;
+            return inside.Select(LockingTech).FirstOrDefault(t => t is not null);
+        }
+        return Tech.TechFor(partId) is { } tech && !IsTechUnlocked(tech.Id) ? tech : null;
+    }
 
     /// <summary>Why a set of parts can't be built yet ("Warp gate needs Warp theory"), or null if they all can.</summary>
     public string? LockedPartsReason(IEnumerable<string> partIds)
@@ -48,7 +62,7 @@ public sealed partial class SectorState
         var locked = partIds.Distinct().Where(id => !IsPartUnlocked(id)).ToList();
         if (locked.Count == 0) return null;
         return "Not researched yet: " + string.Join(", ", locked.Select(id =>
-            $"{(Parts is { } p && p.TryGet(id, out var part) ? part.Name : id)} (needs {Tech.TechFor(id)!.Name})")) + ". Research it with R.";
+            $"{(Parts is { } p && p.TryGet(id, out var part) ? part.Name : id)} (needs {LockingTech(id)!.Name})")) + ". Research it with R.";
     }
 
     /// <summary>What still stands in the way of researching a tech, or null if it can be bought now.</summary>
@@ -72,7 +86,7 @@ public sealed partial class SectorState
         ResearchPoints -= tech.Cost;
         _unlockedTech.Add(techId);
         var parts = (tech.Parts ?? new List<string>()).Select(id => Parts!.TryGet(id, out var p) ? p.Name : id);
-        return new(true, $"Researched {tech.Name}: " + string.Join(", ", parts) + " can be built now.");
+        return new(true, parts.Any() ? $"Researched {tech.Name}: " + string.Join(", ", parts) + " can be built now." : $"Researched {tech.Name}.");
     }
 
     /// <summary>DEBUG: everything researched (tests and trying things out).</summary>

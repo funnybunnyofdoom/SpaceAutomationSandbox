@@ -48,6 +48,9 @@ public partial class BlueprintEditorView
         var paint = new Button { Text = "Paint", FocusMode = FocusModeEnum.None, TooltipText = "Paint the hull: brushes, lines, shapes, fills and swatches (#152). A shipyard with a Paint Bay builds it painted." };
         paint.Pressed += OpenPainter;
         bar.AddChild(paint);
+        var nano = new Button { Text = "Nano block", FocusMode = FocusModeEnum.None, TooltipText = "Shrink several parts into one cell (#161). Needs Nano blocks research." };
+        nano.Pressed += ToggleNano;
+        bar.AddChild(nano);
 
         _everyones = bar.GetChildCount();
         foreach (var (tool, icon, name, action) in Tools) _toolButtons.Add(Tool(_toolbar, icon, name, action, () => SetTool(tool), toggle: true));

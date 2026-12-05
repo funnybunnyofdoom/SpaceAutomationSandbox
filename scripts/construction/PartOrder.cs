@@ -20,6 +20,7 @@ public static class PartOrder
     public static List<PartDefinition> Sorted(IEnumerable<PartDefinition> parts, Mode mode)
     {
         var list = parts.ToList();
+        static int Tier(PartDefinition p) => NanoBlocks.TryParse(p.Id, out var nano, out _) ? nano : PartTiers.Split(p.Id).Tier; // #161
         var at = list.Select((p, i) => (p.Id, i)).ToDictionary(x => x.Id, x => x.i);
         int Category(PartDefinition p) => Math.Max(0, Array.FindIndex(PartFacts.Categories, c => c.Name == PartFacts.Category(p)));
         // A family is placed by its lowest tier's place in the list, and its category by that tier too, so Mk2 to Mk4 stay with Mk1.
@@ -30,7 +31,7 @@ public static class PartOrder
             return (Category(first), at[first.Id]);
         }
         return mode == Mode.ByType
-            ? list.OrderBy(p => Type(p).Category).ThenBy(p => Type(p).Family).ThenBy(p => PartTiers.Split(p.Id).Tier).ToList()
-            : list.OrderBy(p => PartTiers.Split(p.Id).Tier).ThenBy(p => Type(p).Category).ThenBy(p => Type(p).Family).ToList();
+            ? list.OrderBy(p => Type(p).Category).ThenBy(p => Type(p).Family).ThenBy(Tier).ToList()
+            : list.OrderBy(Tier).ThenBy(p => Type(p).Category).ThenBy(p => Type(p).Family).ToList();
     }
 }

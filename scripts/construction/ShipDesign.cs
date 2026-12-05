@@ -489,8 +489,15 @@ public sealed class ShipDesign
         var ports = new List<DockingPortInfo>();
         foreach (var cell in _cells)
         {
-            var part = catalog.Get(cell.PartId);
             var h = health is not null && health.TryGetValue(cell.Pos, out var cellHealth) ? Math.Clamp(cellHealth, 0, 1) : 1;
+            // A nano block (#161) counts each part inside it, at its share, as if it had the cell to itself.
+            if (catalog.Pieces(cell.PartId) is { } pieces)
+                foreach (var piece in pieces) Add(piece, cell, h);
+            else Add(catalog.Get(cell.PartId), cell, h);
+        }
+
+        void Add(PartDefinition part, DesignCell cell, double h)
+        {
             mass += part.MassKg;
             // A thruster pushes the way it faces: 0 forward, 1 right, 2 backward, 3 left.
             switch (cell.Rotation)
