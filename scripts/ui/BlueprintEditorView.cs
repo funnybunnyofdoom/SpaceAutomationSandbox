@@ -36,6 +36,10 @@ public partial class BlueprintEditorView : Control
     private List<int> _shown = new(); // palette indices in view, in order: what the number keys pick
     private Label _status = null!;
     private OptionButton _loadList = null!;
+    private CheckBox _allGames = null!;
+
+    /// <summary>The "designs from all games" switch changed (#206): keep it in settings.</summary>
+    public Action<bool>? ShowAllGamesChanged { get; set; }
     private List<BlueprintEntry> _entries = new();
     private string? _selectedPart;
     private int _rotation; // quarter turns clockwise applied to newly placed parts (R)
@@ -72,6 +76,7 @@ public partial class BlueprintEditorView : Control
             _model.Load(design);
             _loadedFromId = null;
         }
+        _allGames.SetPressedNoSignal(BlueprintLibrary.ShowAllGames);
         RefreshLoadList();
         // Research changes over time: mark the parts that can't be built yet (they can still be planned with).
         RebuildPalette(); // the game's nano blocks (#161) may have changed too
@@ -203,12 +208,15 @@ public partial class BlueprintEditorView : Control
         loadRow.AddChild(_loadList);
         loadRow.AddChild(ActionButton("Load", LoadSelected));
         right.AddChild(loadRow);
+        _allGames = new CheckBox { Text = "Designs from all games", FocusMode = FocusModeEnum.None, TooltipText = "List designs saved in your other games (and from before designs had games) too, here and in the shipyard. Saving one makes this game's own copy." };
+        _allGames.Toggled += on => { BlueprintLibrary.ShowAllGames = on; ShowAllGamesChanged?.Invoke(on); RefreshLoadList(selectId: _loadedFromId); };
+        right.AddChild(_allGames);
 
         _status = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(330, 0) };
         right.AddChild(_status);
         right.AddChild(new Label
         {
-            Text = "Designs are saved to your user folder. Editing a design does not change the ship you are flying.",
+            Text = "Designs are saved with this game, in your user folder. Editing a design does not change the ship you are flying.",
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             CustomMinimumSize = new Vector2(330, 0),
             Modulate = new Color(1, 1, 1, 0.55f),
@@ -548,7 +556,7 @@ public partial class BlueprintEditorView : Control
             {
                 var entry = _entries[index - 1];
                 _model.Load(BlueprintLibrary.Load(entry));
-                _loadedFromId = entry.IsBuiltIn ? null : entry.Id;
+                _loadedFromId = entry.IsBuiltIn || entry.FromElsewhere ? null : entry.Id; // another game's: saving it makes this game's copy (#206)
                 SetStatus($"Loaded {entry.Label}.");
             }
         }
@@ -566,7 +574,7 @@ public partial class BlueprintEditorView : Control
         _loadList.Clear();
         _loadList.AddItem("My current ship");
         foreach (var entry in _entries) _loadList.AddItem(entry.Label);
-        var match = selectId is null ? -1 : _entries.FindIndex(e => e.Id == selectId && !e.IsBuiltIn);
+        var match = selectId is null ? -1 : _entries.FindIndex(e => e.Id == selectId && !e.IsBuiltIn && !e.FromElsewhere);
         _loadList.Select(match >= 0 ? match + 1 : 0);
     }
 }

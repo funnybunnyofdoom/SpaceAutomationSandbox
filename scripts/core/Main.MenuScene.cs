@@ -124,7 +124,7 @@ public partial class Main
     {
         var ships = new System.Collections.Generic.List<ShipDesign>();
         var stations = new System.Collections.Generic.List<ShipDesign>();
-        foreach (var entry in BlueprintLibrary.List().Where(e => !e.IsBuiltIn))
+        foreach (var entry in BlueprintLibrary.List(all: true).Where(e => !e.IsBuiltIn)) // every game's (#206)
         {
             ShipDesign design;
             try { design = BlueprintLibrary.Load(entry); }

@@ -59,6 +59,9 @@ public sealed class GameSettings
     /// <summary>Show what needs attention when a save is loaded (#146).</summary>
     public bool ShowRecap { get; set; } = true;
 
+    /// <summary>The ship editor and shipyard list designs from every game, not only this one's (#206).</summary>
+    public bool DesignsFromAllGames { get; set; }
+
     /// <summary>Captions for important sounds (#129).</summary>
     public bool Captions { get; set; }
 
@@ -120,6 +123,7 @@ public sealed class GameSettings
         }
         settings.MuteWhenUnfocused = file.GetValue("audio", "mute_when_unfocused", true).AsBool();
         settings.ShowRecap = file.GetValue("game", "show_recap", true).AsBool();
+        settings.DesignsFromAllGames = file.GetValue("game", "designs_from_all_games", false).AsBool();
         settings.Captions = file.GetValue("audio", "captions", false).AsBool();
         settings.Effects = Math.Clamp(file.GetValue("display", "effects", 0).AsInt32(), 0, 2);
         var autosave = file.GetValue("game", "autosave_minutes", 10).AsInt32();
@@ -153,6 +157,7 @@ public sealed class GameSettings
         }
         file.SetValue("audio", "mute_when_unfocused", MuteWhenUnfocused);
         file.SetValue("game", "show_recap", ShowRecap);
+        file.SetValue("game", "designs_from_all_games", DesignsFromAllGames);
         file.SetValue("audio", "captions", Captions);
         file.SetValue("display", "effects", Effects);
         file.SetValue("game", "autosave_minutes", AutosaveMinutes);

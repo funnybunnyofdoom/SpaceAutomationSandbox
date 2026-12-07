@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Each game keeps its own ship designs (#206). Designs you save belong to the game you made them in, and the ship editor and the shipyard list only that game's (and the built-in ones). Tick "Designs from all games" under the editor's Load list to see every game's designs (and those from before this change), in the shipyard too; it's remembered. Saving a design from another game makes this game's own copy and leaves the other alone.
 ## 0.9.0 (2026-12-05)
 
 A test build: back from release candidates to content updates before the next release candidate for 1.0.

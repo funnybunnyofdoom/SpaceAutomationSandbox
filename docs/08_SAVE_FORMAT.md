@@ -127,6 +127,7 @@ Older saves are upgraded by `scripts/save/SaveMigrations.cs` (#26): one step per
 | 19 (later addition, optional) | `header` (`name`, `savedAtUtc`, `playTimeS`, `tick`, `seed`) before `sector` (#60) | Saves without one are listed by file name and time. |
 | 19 (later addition, optional) | `header.gameName`: the game's name from the new-game screen (#62) | Without it the game is named after the save. |
 | 19 (later addition, optional) | `header.goalsOn`, `header.goalsDone`: the new-player goal list and the ids of goals met (#65) | Without them the goal list is off. |
+| 44 (later addition, optional) | `header.gameKey`: which game it is (#206), naming its ship designs' folder `user://blueprints/games/<key>/` | Without it the key comes from the seed and the game's name, the same each load. |
 | 35 (later addition, optional) | `header.race`: the race's id (#98). Beside a save, `<save>.jpg` is its picture | Without it the race is looked for in the sector, else Human; without a picture the list shows an empty frame. |
 | 19 (later addition, optional) | `crafts[].propellantDebtKg`: propellant burned but not yet a whole kg, by material (#80) | Without it the fractions start at 0. |
 | 19 (later addition, optional) | `crafts[].converterProgressKJ`: energy put into each converter's current batch, by part id (#78) | Without it converters start their batch again. |

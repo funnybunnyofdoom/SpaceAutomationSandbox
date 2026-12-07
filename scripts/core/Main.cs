@@ -192,6 +192,8 @@ public partial class Main : Node2D
         if (_catalog != null)
         {
             _editor = new BlueprintEditorView(_catalog, _partColors, () => _player?.Design) { Visible = false };
+            BlueprintLibrary.ShowAllGames = _settings.DesignsFromAllGames; // #206
+            _editor.ShowAllGamesChanged = on => { _settings.DesignsFromAllGames = on; _settings.Save(); };
             _editor.LockedBy = partId => _sector.LockingTech(partId)?.Name; // research (#37)
             _editor.NanoBlockList = () => _sector.NanoBlocks; // #161
             _editor.NanoTier = () => _sector.NanoTier();
@@ -731,6 +733,7 @@ public partial class Main : Node2D
         _warp.Paused = false;
         _player = null;
         _sector = null!; // released: the title has its own (#98)
+        BlueprintLibrary.GameKey = null; // the title screen sees every design (#206)
         _mapMode = false;
         _galaxyView = false;
         _hud.CloseHelp();
@@ -743,7 +746,7 @@ public partial class Main : Node2D
         if (_player == null) return false;
         try
         {
-            var header = new SaveHeader(name, System.DateTime.UtcNow.ToString("O"), _playTimeS, _sector.Tick, _sector.Seed, _gameName, _goalsOn, _goalsDone.ToArray(), _sector.Race.Id, GameInfo.Version);
+            var header = new SaveHeader(name, System.DateTime.UtcNow.ToString("O"), _playTimeS, _sector.Tick, _sector.Seed, _gameName, _goalsOn, _goalsDone.ToArray(), _sector.Race.Id, GameInfo.Version, BlueprintLibrary.GameKey ?? "");
             SaveStore.Write(path, SaveGameSerializer.ToJson(_sector, _player.Id, header));
             SavePicture(path); // #98
             _savedTick = _sector.Tick;
@@ -812,6 +815,8 @@ public partial class Main : Node2D
             _player = loaded.PlayerCraftId.IsNone ? null : _sector.GetCraft(loaded.PlayerCraftId);
             _playTimeS = loaded.Header?.PlayTimeS ?? 0;
             _gameName = loaded.Header is { GameName.Length: > 0 } h ? h.GameName : loaded.Header?.Name ?? System.IO.Path.GetFileNameWithoutExtension(path);
+            BlueprintLibrary.GameKey = loaded.Header is { GameKey: var key } && DesignFolders.ValidKey(key) ? key : DesignFolders.KeyFor(_sector.Seed, _gameName); // its own designs (#206)
+            BlueprintLibrary.GameName = _gameName;
             _goalsOn = loaded.Header?.GoalsOn ?? false; // #65
             _goalsDone.Clear();
             foreach (var id in loaded.Header?.GoalsDone ?? System.Array.Empty<string>()) _goalsDone.Add(id);
@@ -942,6 +947,7 @@ public partial class Main : Node2D
     private void StartNewGame(ulong seed, string name, StartingSupplies supplies = StartingSupplies.Standard, RaceDefinition? race = null, WorldOptions? options = null, Scenario scenario = Scenario.None)
     {
         _gameName = name;
+        (BlueprintLibrary.GameKey, BlueprintLibrary.GameName) = (DesignFolders.NewKey(), name); // a game's designs are its own (#206)
         _goalsOn = false;
         _goalsDone.Clear();
         _player = null;

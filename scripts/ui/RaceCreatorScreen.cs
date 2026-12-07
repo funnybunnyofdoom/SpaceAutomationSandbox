@@ -412,7 +412,7 @@ public partial class RaceCreatorScreen : Control
     {
         if (_catalog() is not { } catalog) return;
         var all = new List<ShipDesign>();
-        foreach (var entry in BlueprintLibrary.List())
+        foreach (var entry in BlueprintLibrary.List(all: true)) // every game's (#206)
             try { all.Add(BlueprintLibrary.Load(entry)); } catch (Exception) { /* unreadable: the editor says so */ }
         _ships = all.Where(d => d.Validate(catalog, DesignRole.Ship).Count == 0).Prepend(null).ToList();
         _yards = all.Where(d => d.Validate(catalog, DesignRole.Station).Count == 0 && d.ComputeStats(catalog) is { FabricationRateKgPerS: > 0, DockingPorts.Count: > 0 }).Prepend(null).ToList();

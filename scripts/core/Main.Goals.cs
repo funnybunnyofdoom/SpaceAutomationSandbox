@@ -43,7 +43,7 @@ public partial class Main
         _allGoalsDoneS = 0;
         _sinceGoalCheckS = 0;
         var before = GoalList.Current(_goalsDone);
-        var designs = BlueprintLibrary.List().Count(e => !e.IsBuiltIn);
+        var designs = BlueprintLibrary.List(all: false).Count(e => !e.IsBuiltIn); // this game's (#206)
         if (!GoalList.Update(_goalsDone, _sector, _player?.Id ?? CraftId.None, designs)) return;
         _changedSinceSave = true;
         var now = GoalList.Current(_goalsDone);

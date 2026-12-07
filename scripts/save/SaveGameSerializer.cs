@@ -19,10 +19,11 @@ public sealed record LoadedGame(SectorState Sector, CraftId PlayerCraftId, SaveH
 /// <remarks>
 /// Later optional fields: <c>GameName</c> (#62); <c>GoalsOn</c> and <c>GoalsDone</c>, the new-player goal
 /// list and the ids of goals met (#65). Saves without them load with the goal list off. <c>GameVersion</c> (#136): the
-/// version of the game that wrote it, e.g. "1.0.0-rc1"; empty in older saves.
+/// version of the game that wrote it, e.g. "1.0.0-rc1"; empty in older saves. <c>GameKey</c> (#206): which game it is, for its own ship
+/// designs; empty in older saves, which get one from their seed and name.
 /// </remarks>
 public sealed record SaveHeader(string Name, string SavedAtUtc, double PlayTimeS, long Tick, ulong Seed, string GameName = "",
-    bool GoalsOn = false, string[]? GoalsDone = null, string Race = "", string GameVersion = "");
+    bool GoalsOn = false, string[]? GoalsDone = null, string Race = "", string GameVersion = "", string GameKey = "");
 
 /// <summary>
 /// Converts a whole <see cref="SectorState"/> to and from versioned JSON (format in docs/08_SAVE_FORMAT.md).
