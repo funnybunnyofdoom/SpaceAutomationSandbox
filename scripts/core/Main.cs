@@ -417,6 +417,7 @@ public partial class Main : Node2D
             for (var i = 0; i < 61 * FixedStepClock.TicksPerSecond; i++) _sector.Step();
         }
         if (System.Array.IndexOf(args, "--open-editor") >= 0) OpenEditor();
+        if (args.FirstOrDefault(a => a.StartsWith("--editor-load=")) is { } loadArg && int.TryParse(loadArg["--editor-load=".Length..], out var loadIndex)) _editor?.ShowLoad(loadIndex); // dev (#207 check)
         if (System.Array.IndexOf(args, "--open-painter") >= 0) { OpenEditor(); _editor?.OpenPainterNow(System.Array.IndexOf(args, "--painter-demo") >= 0); }
         if (System.Array.IndexOf(args, "--paint-demo") >= 0 && _player is { } painted) // dev (#152): the ship you fly in stripes
         {

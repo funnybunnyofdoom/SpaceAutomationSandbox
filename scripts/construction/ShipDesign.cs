@@ -201,6 +201,12 @@ public sealed record ShipStats(
     /// 1 right and 3 left (strafe). <see cref="NonForwardThrustN"/> is the sum of the last three.
     /// </summary>
     public double MaxAccelerationMps2 => TotalMassKg > 0 ? TotalThrustN / TotalMassKg : 0;
+
+    /// <summary>The craft's mass with its holds filled to a share of their capacity (#207), kg.</summary>
+    public double LoadedMassKg(double load) => TotalMassKg + Math.Clamp(load, 0, 1) * CargoCapacityKg;
+
+    /// <summary>Acceleration from a thrust with the holds filled to a share of their capacity (#207), m/s².</summary>
+    public double AccelerationMps2(double thrustN, double load) => LoadedMassKg(load) is var mass and > 0 ? thrustN / mass : 0;
 }
 
 /// <summary>

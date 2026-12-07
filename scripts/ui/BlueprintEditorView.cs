@@ -30,6 +30,7 @@ public partial class BlueprintEditorView : Control
     private BlueprintGridCanvas _grid = null!;
     private LineEdit _name = null!;
     private InfoList _stats = null!, _bill = null!, _problems = null!;
+    private OptionButton _load = null!; // #207
     private Label _summary = null!, _billTitle = null!;
     private LineEdit _search = null!;
     private string _category = "";
@@ -193,6 +194,11 @@ public partial class BlueprintEditorView : Control
         _summary = new Label { ThemeTypeVariation = "HudText", Modulate = new Color(1, 1, 1, 0.65f), AutowrapMode = TextServer.AutowrapMode.WordSmart };
         right.AddChild(_summary);
         right.AddChild(_problems = new InfoList());
+        _load = new OptionButton { FocusMode = FocusModeEnum.None, TooltipText = "Show thrust and acceleration with the holds this full (#207)" };
+        foreach (var load in Loads) _load.AddItem(load <= 0 ? "Load: empty" : $"Load: {load * 100:0}%");
+        _load.Select(0);
+        _load.ItemSelected += _ => Refresh(updateName: false);
+        right.AddChild(_load);
         right.AddChild(_stats = new InfoList());
         right.AddChild(_billTitle = UiTheme.Header("Materials"));
         right.AddChild(_bill = new InfoList());
@@ -376,15 +382,33 @@ public partial class BlueprintEditorView : Control
         }
     }
 
-    /// <summary>The design's numbers as bars (#102).</summary>
-    private static List<HudRow> StatRows(ShipStats s)
+    /// <summary>The loads the thrust can be shown with (#207): a share of the holds filled.</summary>
+    private static readonly double[] Loads = { 0, 0.25, 0.5, 0.75, 1 };
+
+    /// <summary>Dev (#207 check): shows the thrust at the n-th load (0 empty to 4 full).</summary>
+    public void ShowLoad(int index)
     {
-        var rows = new List<HudRow> { new("hull", $"{s.CellCount} parts    {s.TotalMassKg / 1000:0.0} t    radius {s.BoundingRadiusM:0.0} m") };
+        _load.Select(Math.Clamp(index, 0, Loads.Length - 1));
+        Refresh(updateName: false);
+    }
+
+    private static string LoadWords(double load) => load <= 0 ? "empty" : $"{load * 100:0}% loaded";
+
+    /// <summary>The design's numbers as bars (#102), its thrust with the holds filled to a share (#207).</summary>
+    private static List<HudRow> StatRows(ShipStats s, double load = 0)
+    {
+        load = s.CargoCapacityKg > 0 ? load : 0;
+        var accel = s.AccelerationMps2(s.TotalThrustN, load);
+        var rows = new List<HudRow> { new("hull", $"{s.CellCount} parts    {s.LoadedMassKg(load) / 1000:0.0} t{(load > 0 ? $" {LoadWords(load)}" : "")}    radius {s.BoundingRadiusM:0.0} m",
+            Tip: load > 0 ? $"{s.TotalMassKg / 1000:0.0} t empty, and {load * s.CargoCapacityKg / 1000:0.#} t of cargo" : "") };
         if (s.TotalThrustN > 0)
-            rows.Add(new("speed", $"{s.TotalThrustN / 1000:0} kN    {s.MaxAccelerationMps2:0.0} m/s²", s.MaxAccelerationMps2 < 2 ? Severity.Warning : Severity.Normal, s.MaxAccelerationMps2 / 20,
-                Tip: "Forward thrust and acceleration, empty. Full bar: 20 m/s²"));
+            rows.Add(new("speed", $"{s.TotalThrustN / 1000:0} kN    {accel:0.0} m/s²", accel < 2 ? Severity.Warning : Severity.Normal, accel / 20,
+                Tip: $"Forward thrust and acceleration, {LoadWords(load)}. Full bar: 20 m/s²"));
         if (s.NonForwardThrustN > 0)
-            rows.Add(new("speed", $"reverse {s.ReverseThrustN / 1000:0} kN    strafe {s.LeftThrustN / 1000:0} / {s.RightThrustN / 1000:0} kN", Severity.Muted));
+            rows.Add(new("speed", $"reverse {s.ReverseThrustN / 1000:0} kN {s.AccelerationMps2(s.ReverseThrustN, load):0.0} m/s²    strafe {s.LeftThrustN / 1000:0} / {s.RightThrustN / 1000:0} kN",
+                Severity.Muted, Tip: $"Strafe at {s.AccelerationMps2(s.LeftThrustN, load):0.0} / {s.AccelerationMps2(s.RightThrustN, load):0.0} m/s², {LoadWords(load)}"));
+        if (s.TotalThrustN > 0 && !s.IsFixedStructure && accel <= Simulation.SectorState.SurfaceGravityMps2(Simulation.BodyKind.Planet))
+            rows.Add(new("warn", $"Too weak to lift off from Home {LoadWords(load)} (needs over {Simulation.SectorState.SurfaceGravityMps2(Simulation.BodyKind.Planet):0.0} m/s²)", Severity.Warning));
         var made = s.PowerGenerationKW + s.GeneratorKW;
         if (made > 0 || s.TotalPowerUseKW > 0)
         {
@@ -452,7 +476,8 @@ public partial class BlueprintEditorView : Control
 
         var s = _model.Stats;
         _summary.Text = s is null ? "Empty design." : $"Id: {_model.Id}{(_model.IsDirty ? "   (unsaved)" : "")}";
-        _stats.Set(s is null ? Array.Empty<HudRow>() : StatRows(s));
+        _load.Visible = s is { CargoCapacityKg: > 0, TotalThrustN: > 0 };
+        _stats.Set(s is null ? Array.Empty<HudRow>() : StatRows(s, Loads[Math.Max(0, _load.Selected)]));
 
         // Materials, biggest share first by the order of the materials file.
         var bill = _model.BillOfMaterials;

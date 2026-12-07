@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The ship editor shows thrust with a load (#207). A Load dropdown above the design's numbers (empty, 25%, 50%, 75% or 100% of its cargo capacity) changes the mass and the forward, reverse and strafe acceleration to match, and a warning says when the design is too weak to lift off from Home loaded like that.
 - Each game keeps its own ship designs (#206). Designs you save belong to the game you made them in, and the ship editor and the shipyard list only that game's (and the built-in ones). Tick "Designs from all games" under the editor's Load list to see every game's designs (and those from before this change), in the shipyard too; it's remembered. Saving a design from another game makes this game's own copy and leaves the other alone.
 ## 0.9.0 (2026-12-05)
 
