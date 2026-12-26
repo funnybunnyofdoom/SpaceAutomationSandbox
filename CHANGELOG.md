@@ -2,8 +2,19 @@
 
 ## Unreleased
 
+- Cargo now controls each refinery recipe on your own craft, docked station or another craft you own and target. Automatic runs whenever possible. Reserve protects the specified tonnage of each input for that recipe. On demand starts full batches below the primary output target. Disabled stops new batches. Ammunition still follows station requests by default.
+- Mk4 parts use refined iridium in place of raw exotic ore alongside superconductors. Mine iridium ore on the inner rocky planet in other systems. Each tonne yields 200 kg of iridium and 800 kg of slag.
+
+## 0.9.1 (2026-12-26)
+
+- Damaged stations slowly recover when normal repairs stall. Robot bays take priority. Rebuilding a lost part still costs its materials.
+- Right-click your piloted colony ship to start a voyage or found a colony after landing.
+- Power shortage alarms sound at most once every 20 seconds.
+- Updated four achievement descriptions.
+
 - The ship editor shows thrust with a load (#207). A Load dropdown above the design's numbers (empty, 25%, 50%, 75% or 100% of its cargo capacity) changes the mass and the forward, reverse and strafe acceleration to match, and a warning says when the design is too weak to lift off from Home loaded like that.
 - Each game keeps its own ship designs (#206). Designs you save belong to the game you made them in, and the ship editor and the shipyard list only that game's (and the built-in ones). Tick "Designs from all games" under the editor's Load list to see every game's designs (and those from before this change), in the shipyard too; it's remembered. Saving a design from another game makes this game's own copy and leaves the other alone.
+
 ## 0.9.0 (2026-12-05)
 
 A test build: back from release candidates to content updates before the next release candidate for 1.0.

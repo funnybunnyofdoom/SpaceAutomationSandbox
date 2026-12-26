@@ -45,14 +45,24 @@ public sealed partial class SectorState
         craft.IntactDesign is { } intact ? intact.Cells.Count - craft.Design.Cells.Count : 0;
 
     /// <summary>The next repair: the first damaged part (row order), else the first missing part (blueprint order).</summary>
-    private static (DesignCell Cell, bool Missing)? NextRepair(CraftState craft)
+    private static (DesignCell Cell, bool Missing)? NextRepair(CraftState craft, PartCatalog? prioritizeRobotBays = null)
     {
         DesignCell? damaged = null;
         foreach (var pos in craft.HealthList.Keys)
         {
             if (craft.Design.IndexOf(pos) is var at && at < 0) continue;
             var cell = craft.Design.CellArray[at];
-            if (damaged is not { } d || cell.Pos.Y < d.Pos.Y || (cell.Pos.Y == d.Pos.Y && cell.Pos.X < d.Pos.X)) damaged = cell;
+            if (damaged is not { } d) { damaged = cell; continue; }
+            if (prioritizeRobotBays is not null)
+            {
+                var bay = prioritizeRobotBays.Get(cell.PartId).RobotCount > 0;
+                if (bay != (prioritizeRobotBays.Get(d.PartId).RobotCount > 0))
+                {
+                    if (bay) damaged = cell;
+                    continue;
+                }
+            }
+            if (cell.Pos.Y < d.Pos.Y || (cell.Pos.Y == d.Pos.Y && cell.Pos.X < d.Pos.X)) damaged = cell;
         }
         if (damaged is { } found) return (found, false);
         if (craft.IntactDesign is not { } intact) return null;
@@ -83,10 +93,12 @@ public sealed partial class SectorState
 
     /// <summary>One tick of repairs at every shipyard: itself first, then the craft docked at it (by id).</summary>
     private readonly HashSet<CraftId> _repairingYards = new();
+    private readonly HashSet<CraftId> _activeRepairs = new();
 
     private void StepRepairs()
     {
         _repairingYards.Clear();
+        _activeRepairs.Clear();
         foreach (var craft in _crafts) { craft.RepairStatus = null; craft.YardStatus = null; }
         if (Parts is null) return;
         List<CraftState>? removed = null;
@@ -117,6 +129,7 @@ public sealed partial class SectorState
                     patient.RepairStatus = $"repairs at {yard.Name} stopped: no power";
                     continue;
                 }
+                _activeRepairs.Add(patient.Id);
                 patient.RepairProgressKg = Math.Min(work,
                     patient.RepairProgressKg + FabricationRate(yard) * Tuning.FabricationRateMultiplier * Trait(yard, _building, CrewSkill.Building) * FixedStepClock.TickSeconds);
                 patient.RepairStatus = $"{verb} {part.Name} at {yard.Name} ({patient.RepairProgressKg / work * 100:0}%)";
@@ -129,6 +142,7 @@ public sealed partial class SectorState
                 continue;
             }
             if (!yard.Inventory.TryRemove(cost)) throw new InvalidOperationException("Inventory changed during a repair.");
+            _activeRepairs.Add(patient.Id);
             patient.RepairProgressKg = 0;
             if (next.Missing)
             {
@@ -144,6 +158,56 @@ public sealed partial class SectorState
         }
         // Craft dismantled or packed this tick leave after the loop (the list mustn't change while iterated).
         if (removed is not null) foreach (var craft in removed) RemoveCraft(craft);
+    }
+
+    // A damaged robot bay can disable the very workers needed to mend it. Restore one
+    // attached part at a time, using saved health rather than adding mass or repair credit.
+    private const int EmergencyRepairSeconds = 600;
+
+    private void StepStationRecovery()
+    {
+        if (Parts is null) return;
+        foreach (var station in _crafts)
+        {
+            if (!NeedsRepair(station) || station.IsWreck || !IsPlayers(station) || station.Transit is not null ||
+                _activeRepairs.Contains(station.Id)) continue;
+            if (!station.IsOnRails && (station.Stats.TotalThrustN > 0 || station.Stats.NonForwardThrustN > 0 ||
+                station.IntactDesign?.Cells.Any(c => Parts.Get(c.PartId).ThrustN > 0) == true)) continue;
+
+            if (station.HealthList.Count > 0)
+            {
+                station.RepairStatus = "Emergency self-repair" + (station.RepairStatus is { } reason ? $" — {reason}" : "");
+                if (Tick % FixedStepClock.TicksPerSecond != 0) continue;
+                if (NextRepair(station, Parts) is not { Missing: false } damaged) continue;
+                var cell = damaged.Cell;
+                var health = station.HealthList[cell.Pos] + 1.0 / EmergencyRepairSeconds;
+                if (health < 1 - 1e-9) station.HealthList[cell.Pos] = health;
+                else
+                {
+                    if (NextRepair(station)?.Cell.Pos == cell.Pos) station.RepairProgressKg = 0;
+                    station.HealthList.Remove(cell.Pos);
+                }
+                station.HealthChanged(Parts);
+                continue;
+            }
+
+            // Detached parts need real stock. Share the saved work counter with normal repairs.
+            if (NextRepair(station) is not { Missing: true } next) continue;
+            var cost = RepairCost(station, next.Cell, true);
+            var shortage = station.Inventory.Shortfall(cost);
+            var name = Parts.Get(next.Cell.PartId).Name;
+            if (shortage.Count > 0)
+            {
+                station.RepairStatus ??= $"Emergency rebuild of {name} needs {Describe(shortage)}";
+                continue;
+            }
+            var work = Math.Max(1, cost.Values.Sum());
+            station.RepairProgressKg += work * FixedStepClock.TickSeconds / EmergencyRepairSeconds;
+            station.RepairStatus = $"Emergency rebuild of {name} ({station.RepairProgressKg / work:P0})";
+            if (station.RepairProgressKg < work - 1e-9 || !station.Inventory.TryRemove(cost)) continue;
+            station.RepairProgressKg = 0;
+            Rebuild(station, next.Cell);
+        }
     }
 
     /// <summary>Puts a broken-off part back (its materials were just taken from the yard).</summary>

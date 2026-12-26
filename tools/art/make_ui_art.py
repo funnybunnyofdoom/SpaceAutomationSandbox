@@ -194,7 +194,7 @@ MENU = {"upgrade": upgrade, "undo": undo, "redo": redo, "mirror_h": mirror_h, "m
         "gas": gas, "ok": ok, "idle": idle, "work": work, "wait": wait}
 
 ORES = ["....AA...", "..AABBA..", ".ABBBAAA.", "AABBAAADD", "ABBAAAADD", "AAAADDAAD", ".AADDDAA.", "...AAAA.."]
-KIND = {"metal": "ingot", "superconductors": "ingot", "electronics": "chip", "composites": "sheet", "water": "drop", "fuel": "can",
+KIND = {"iridium": "ingot", "metal": "ingot", "superconductors": "ingot", "electronics": "chip", "composites": "sheet", "water": "drop", "fuel": "can",
         "hydrogen": "can", "oxygen": "can", "methane": "can", "deuterium": "can", "food": "food", "biomass": "food", "ice": "crystal",
         "methane_ice": "crystal", "exotic_ore": "crystal", "fuel_rods": "rod", "spent_fuel": "rod", "shells": "shell", "missiles": "shell",
         "antimatter": "core"}

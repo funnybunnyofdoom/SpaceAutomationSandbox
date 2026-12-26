@@ -48,6 +48,9 @@ public partial class CargoPanel : PanelContainer
     private CraftId _requestStation = CraftId.None;
     private double _sinceRefresh;
     private string _layoutKey = "";
+    private readonly VBoxContainer _refineries = new();
+    private (CraftState? Self, CraftState? Other) _shownRefineries;
+    public event Action? RefineryChanged;
 
     public CargoPanel(Func<SectorState> sector, Func<CraftState?> ship, MaterialCatalog materials)
     {
@@ -78,6 +81,7 @@ public partial class CargoPanel : PanelContainer
         box.AddChild(title);
         _hint = new Label { Modulate = Dim, AutowrapMode = TextServer.AutowrapMode.WordSmart, CustomMinimumSize = new Vector2(400, 0) };
         box.AddChild(_hint);
+        box.AddChild(_refineries);
         // Both craft with how full they are, then a row per material: bars to compare, arrows or dragging to move (#102).
         _sides = new HBoxContainer();
         box.AddChild(_sides);
@@ -149,6 +153,8 @@ public partial class CargoPanel : PanelContainer
         Visible = true;
         _layoutKey = "";
         _kitsKey = "";
+        _shownRefineries = default;
+        ClearRefineries();
         Refresh();
     }
 
@@ -188,6 +194,8 @@ public partial class CargoPanel : PanelContainer
         var self = _ship();
         if (self is null)
         {
+            ClearRefineries();
+            _shownRefineries = default;
             _crewRow.Visible = false;
             _hint.Text = "No craft.";
             _eject.Disabled = true;
@@ -204,6 +212,7 @@ public partial class CargoPanel : PanelContainer
             ? $"Leave {plan.LoadTotalKg / 1000.0:0.##} t (everything but fuel) behind in the kit '{kit.Name}', set up beside you. Dock with it to take it back."
             : $"Leave {plan.LoadTotalKg / 1000.0:0.##} t (everything but fuel) behind in a cargo pod built from {plan.BillKg.Values.Sum() / 1000.0:0.##} t of your stock. Dock with it to take it back.");
         var other = Other(sector, self);
+        ShowRefineries(sector, self, other);
         var docked = other is not null && DockedTogether(self, other);
         var link = other is not null && !docked ? sector.Teleport(self, other) : default; // #174: a teleporter on either
         var canMove = docked || other is not null && link.Blocker is null && link.By is not null;
@@ -423,6 +432,85 @@ public partial class CargoPanel : PanelContainer
                     has >= want ? Severity.Good : has + coming >= want ? Severity.Normal : Severity.Warning, has / (double)Math.Max(1, want),
                     Tip: $"Keep {want / 1000.0:0.0##} t here" + (auto ? $" (automatic: {SectorState.AutoSupplyHours:0} h for the crew)" : "") + $". Has {has / 1000.0:0.0} t, on the way {coming / 1000.0:0.0} t.");
             }).ToArray());
+    }
+
+    private void ClearRefineries()
+    {
+        foreach (var child in _refineries.GetChildren()) { _refineries.RemoveChild(child); child.QueueFree(); }
+    }
+
+    private void ShowRefineries(SectorState sector, CraftState self, CraftState? other)
+    {
+        static CraftState? Eligible(CraftState? c) =>
+            c is { IsWreck: false } && SectorState.IsPlayers(c) && c.Stats.RefiningRateKgPerS > 0 ? c : null;
+        var pair = (Eligible(self), Eligible(other));
+        if (_shownRefineries == pair) return;
+        _shownRefineries = pair;
+        ClearRefineries();
+        if (sector.Recipes.Recipes.Count == 0) return;
+        if (pair.Item1 != null) AddRefinery(sector, pair.Item1);
+        if (pair.Item2 != null) AddRefinery(sector, pair.Item2);
+    }
+
+    private void AddRefinery(SectorState sector, CraftState craft)
+    {
+        var recipes = sector.Recipes.Recipes;
+        var title = UiTheme.Header($"Refinery · {craft.Name}");
+        title.ClipText = true;
+        _refineries.AddChild(title);
+        var picker = new OptionButton { FocusMode = FocusModeEnum.None };
+        foreach (var recipe in recipes)
+            picker.AddIconItem(UiIcons.Material(recipe.OutputsKg!.First().Key), recipe.Name);
+        _refineries.AddChild(picker);
+        var row = new HBoxContainer();
+        _refineries.AddChild(row);
+        var mode = new OptionButton { FocusMode = FocusModeEnum.None };
+        var amount = new SpinBox { MinValue = 0.001, MaxValue = 1_000_000, Step = 0.001, Suffix = "t", Value = 1 };
+        var note = new Label { AutowrapMode = TextServer.AutowrapMode.WordSmart, ThemeTypeVariation = "HudText" };
+        row.AddChild(mode);
+        row.AddChild(amount);
+        void Explain()
+        {
+            var recipe = recipes[picker.Selected];
+            var choice = (RefineryMode)mode.GetSelectedId();
+            amount.Visible = choice is RefineryMode.Reserve or RefineryMode.OnDemand;
+            note.Text = choice switch
+            {
+                RefineryMode.Reserve => "Keep at least this much of each input: " + string.Join(", ", recipe.InputsKg!.Keys.Select(MaterialName)),
+                RefineryMode.OnDemand => $"Run full batches until {MaterialName(recipe.OutputsKg!.First().Key)} reaches the target.",
+                RefineryMode.Disabled => "Finish the current batch only.",
+                RefineryMode.StationRequests => "Use the station's requests.",
+                _ => "Run whenever inputs are available."
+            };
+        }
+        void LoadRule()
+        {
+            var recipe = recipes[picker.Selected];
+            var rule = craft.RefineryRules.GetValueOrDefault(recipe.Id, RefineryRule.Default(recipe));
+            mode.Clear();
+            mode.AddItem("Automatic", (int)RefineryMode.Automatic);
+            mode.AddItem("Reserve", (int)RefineryMode.Reserve);
+            mode.AddItem("On demand", (int)RefineryMode.OnDemand);
+            mode.AddItem("Disabled", (int)RefineryMode.Disabled);
+            if (recipe.OnRequest) mode.AddItem("Requests", (int)RefineryMode.StationRequests);
+            mode.Select(mode.GetItemIndex((int)rule.Mode));
+            amount.Value = rule.Kg > 0 ? rule.Kg / 1000.0 : 1;
+            Explain();
+        }
+        row.AddChild(MoveButton("Set", "Applies from the next batch", () =>
+        {
+            if (_sector() != sector || sector.CraftOrNull(craft.Id) != craft) return;
+            if (amount.GetLineEdit().HasFocus()) amount.Apply();
+            var result = sector.SetRefineryRule(craft.Id, recipes[picker.Selected].Id,
+                (RefineryMode)mode.GetSelectedId(), (long)Math.Round(amount.Value * 1000));
+            note.Text = result.Message;
+            if (result.Done) RefineryChanged?.Invoke();
+        }));
+        _refineries.AddChild(note);
+        picker.ItemSelected += _ => LoadRule();
+        mode.ItemSelected += _ => Explain();
+        picker.Select(0);
+        LoadRule();
     }
 
     private void SetRequest()

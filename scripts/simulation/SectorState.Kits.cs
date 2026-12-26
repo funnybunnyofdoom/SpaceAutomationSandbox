@@ -82,6 +82,7 @@ public sealed partial class SectorState
         var id = !kit.OriginalCraftId.IsNone && !_craftsById.ContainsKey(kit.OriginalCraftId) ? kit.OriginalCraftId : AllocateCraftId();
         var station = new CraftState(id, kit.Name, kit.Design, kit.Stats, carrier.Position, carrier.HeadingRad);
         AddCraft(station);
+        foreach (var rule in kit.RefineryRules) station.RefineryRules.Add(rule.Key, rule.Value);
         foreach (var (material, kg) in kit.Requests) station.RequestsList[material] = kg;
         carrier.KitsList.Remove(kit);
         if (carrier.IsLanded) PlaceOnSurface(GetBody(carrier.LandedOnBodyId), carrier, station, TimeS);

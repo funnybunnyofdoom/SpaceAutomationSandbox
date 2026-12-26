@@ -76,7 +76,7 @@ def make(base_part, tier, mk3):
             p[key] = value
     extra = {}
     if tier >= 3: extra["superconductors"] = round(mass * (0.05 if tier == 3 else 0.08))
-    if tier == 4: extra["exotic_ore"] = round(mass * 0.04)
+    if tier == 4: extra["iridium"] = round(mass * 0.04)
     rest = mass - sum(extra.values())
     base_bill = base_part["materialsKg"]
     total = sum(base_bill.values())

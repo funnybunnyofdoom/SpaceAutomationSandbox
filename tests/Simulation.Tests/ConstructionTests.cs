@@ -91,7 +91,8 @@ public class ConstructionTests
             var mk4 = catalog.Research.TechFor(chain[3].Id)!;
             Assert.Contains("superconductors", mk3.Requires!);
             Assert.True(mk4.Id == "exotic_engineering" || mk4.Requires!.Contains("exotic_engineering") && mk4.Requires.Contains(mk3.Id), $"{chain[3].Id}: {mk4.Id}");
-            Assert.True(chain[3].Bill.ToWholeKg().ContainsKey("exotic_ore"));
+            Assert.Contains("iridium", chain[3].Bill.ToWholeKg().Keys);
+            Assert.DoesNotContain("exotic_ore", chain[3].Bill.ToWholeKg().Keys);
         }
     }
 

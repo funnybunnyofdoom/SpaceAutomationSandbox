@@ -48,6 +48,7 @@ public sealed class ConstructionKit
 
     /// <summary>The packed station's standing requests (#1), restored when it's deployed again (#24).</summary>
     public IReadOnlyDictionary<string, long> Requests { get; init; } = new Dictionary<string, long>();
+    internal SortedDictionary<string, RefineryRule> RefineryRules { get; init; } = new(System.StringComparer.Ordinal);
 
     /// <summary>A fixed structure (foundation) can only be deployed while landed.</summary>
     public bool NeedsSurface => Stats.IsFixedStructure;

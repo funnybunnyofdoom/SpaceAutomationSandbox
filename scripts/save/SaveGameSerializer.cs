@@ -56,7 +56,7 @@ public static class SaveGameSerializer
     /// Older files are upgraded step by step by
     /// <see cref="SaveMigrations"/> before reading, so the loader below only reads the current format.
     /// </summary>
-    public const int SchemaVersion = 44;
+    public const int SchemaVersion = 45;
     public const int OldestReadableSchemaVersion = 1;
     public const string GameId = "SpaceAutomationSandbox";
 
@@ -396,6 +396,7 @@ public static class SaveGameSerializer
                         },
                         _ => null,
                     },
+                    RefineryRules = c.RefineryRules.Count > 0 ? c.RefineryRules : null,
                     RequestsKg = c.Requests.Count > 0
                         ? new SortedDictionary<string, long>(c.Requests.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal)
                         : null,
@@ -404,6 +405,7 @@ public static class SaveGameSerializer
                         {
                             Id = k.Id.Value, Name = k.Name, Design = DesignToDto(k.Design),
                             OriginalCraftId = k.OriginalCraftId.Value,
+                            RefineryRules = k.RefineryRules.Count > 0 ? k.RefineryRules : null,
                             RequestsKg = k.Requests.Count > 0 ? new SortedDictionary<string, long>(k.Requests.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal) : null,
                             MaterialsKg = new SortedDictionary<string, long>(k.MaterialsKg.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal),
                         }).ToList()
@@ -431,11 +433,12 @@ public static class SaveGameSerializer
     public static LoadedGame FromJson(string json, PartCatalog catalog)
     {
         SaveFile? file;
+        int version;
         try
         {
             if (JsonNode.Parse(json) is not JsonObject root) throw new FormatException("Save file is empty.");
             if (root["game"]?.GetValue<string>() is var game && game != GameId) throw new FormatException($"Not a {GameId} save (game '{game}').");
-            var version = root["schemaVersion"]?.GetValue<int>() ?? 0;
+            version = root["schemaVersion"]?.GetValue<int>() ?? 0;
             if (version < OldestReadableSchemaVersion || version > SchemaVersion)
                 throw new FormatException($"Save schemaVersion {version}; this build reads {OldestReadableSchemaVersion} to {SchemaVersion}.");
             SaveMigrations.Migrate(root, catalog); // older versions become the current format here
@@ -467,6 +470,16 @@ public static class SaveGameSerializer
                 sector.Tuning.FabricationRateMultiplier = t.FabricationRateMultiplier;
             }
             AddBodiesParentsFirst(sector, dto.Bodies ?? new List<BodyDto>());
+            // Backfill once, after restoring surface sites. Reclassify bulk rock, never respawn mined ore.
+            if (version < 45 && catalog.Materials.Contains("iridium_ore"))
+                foreach (var star in sector.Stars.Skip(1))
+                {
+                    var planet = sector.Bodies.Where(b => b.Orbit?.Parent == star.Id && b.Kind == BodyKind.Planet &&
+                        b.IsMineable && b.BulkMaterialId == CelestialBodyState.RockMaterial)
+                        .OrderBy(b => b.Orbit!.RadiusM).FirstOrDefault();
+                    if (planet != null && !planet.DepositsKg.ContainsKey("iridium_ore"))
+                        planet.AddDeposit("iridium_ore", Math.Min(300_000L, planet.BulkKg));
+                }
 
             foreach (var c in dto.Crafts ?? new List<CraftDto>())
             {
@@ -586,8 +599,11 @@ public static class SaveGameSerializer
                     {
                         OriginalCraftId = new CraftId(kitDto.OriginalCraftId), // a retired id: it doesn't exist now
                         Requests = kitRequests,
+                        RefineryRules = ReadRules(kitDto.RefineryRules, catalog),
                     });
                 }
+                if (c.RefineryRules != null)
+                    foreach (var rule in ReadRules(c.RefineryRules, catalog)) craft.RefineryRules.Add(rule.Key, rule.Value);
                 foreach (var (material, kg) in c.RequestsKg ?? new SortedDictionary<string, long>())
                 {
                     if (!catalog.Materials.Contains(material)) throw new FormatException($"Craft {c.Id} requests unknown material '{material}'.");
@@ -1048,6 +1064,21 @@ public static class SaveGameSerializer
 
     private static Vector2D ToVec(VecDto? v, string what) =>
         v is null ? throw new FormatException($"Craft is missing {what}.") : new Vector2D(v.X, v.Y);
+
+    private static SortedDictionary<string, RefineryRule> ReadRules(SortedDictionary<string, RefineryRule>? rules, PartCatalog catalog)
+    {
+        var result = new SortedDictionary<string, RefineryRule>(StringComparer.Ordinal);
+        if (rules is null) return result;
+        foreach (var (id, rule) in rules)
+        {
+            if (!catalog.Recipes.TryGet(id, out var recipe) || rule is null || !Enum.IsDefined(rule.Mode) ||
+                (rule.Mode == RefineryMode.StationRequests && !recipe.OnRequest) ||
+                (rule.Mode is RefineryMode.Reserve or RefineryMode.OnDemand ? rule.Kg <= 0 : rule.Kg != 0))
+                throw new FormatException($"Invalid refinery rule for '{id}'.");
+            result.Add(id, rule);
+        }
+        return result;
+    }
 
     // --- File shape (schema 10). Change only together with SchemaVersion and docs/08. ---
 
@@ -1731,6 +1762,8 @@ public static class SaveGameSerializer
         public List<OrderDto>? BuildQueue { get; set; }
         public List<KitDto>? Kits { get; set; }
         public SortedDictionary<string, long>? RequestsKg { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<string, RefineryRule>? RefineryRules { get; set; }
     }
 
     private sealed class CraterDto
@@ -1785,6 +1818,8 @@ public static class SaveGameSerializer
 
         [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public SortedDictionary<string, long>? RequestsKg { get; set; }
+        [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+        public SortedDictionary<string, RefineryRule>? RefineryRules { get; set; }
     }
 
     private sealed class TuningDto

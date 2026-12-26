@@ -5,6 +5,35 @@ using SpaceAutomationSandbox.Construction;
 
 namespace SpaceAutomationSandbox.Simulation;
 
+public enum RefineryMode { Automatic, Reserve, OnDemand, Disabled, StationRequests }
+
+/// <summary>Reserve protects each input in kg. OnDemand targets the recipe's first output.</summary>
+public sealed record RefineryRule(RefineryMode Mode, long Kg = 0)
+{
+    public static readonly RefineryRule Automatic = new(RefineryMode.Automatic);
+    public static readonly RefineryRule Requested = new(RefineryMode.StationRequests);
+
+    public static RefineryRule Default(RecipeDefinition recipe) => recipe.OnRequest ? Requested : Automatic;
+
+    public bool Allows(CraftState craft, RecipeDefinition recipe)
+    {
+        switch (Mode)
+        {
+            case RefineryMode.Automatic: return true;
+            case RefineryMode.Reserve:
+                foreach (var (id, cost) in recipe.InputsKg!)
+                    if (craft.Inventory[id] - cost < Kg) return false;
+                return true;
+            case RefineryMode.OnDemand: return craft.Inventory[recipe.OutputsKg!.First().Key] < Kg;
+            case RefineryMode.StationRequests:
+                foreach (var id in recipe.OutputsKg!.Keys)
+                    if (craft.Requests.TryGetValue(id, out var target) && craft.Inventory[id] < target) return true;
+                return false;
+            default: return false;
+        }
+    }
+}
+
 /// <summary>A refining batch in progress: its inputs are held here (out of the inventory) until outputs appear.</summary>
 public sealed class RefiningBatch
 {
@@ -36,6 +65,24 @@ public sealed partial class SectorState
 
     private PartDefinition? Catalog(string partId) => Parts is { } parts && parts.TryGet(partId, out var part) ? part : null;
 
+    public ActionResult SetRefineryRule(CraftId id, string recipeId, RefineryMode mode, long kg = 0)
+    {
+        var craft = GetCraft(id);
+        if (!IsPlayers(craft) || craft.IsWreck || craft.Stats.RefiningRateKgPerS <= 0)
+            return new(false, "No working refinery here.");
+        if (!Recipes.TryGet(recipeId, out var recipe) || !Enum.IsDefined(mode) ||
+            (mode == RefineryMode.StationRequests && !recipe.OnRequest)) return new(false, "Invalid recipe or mode.");
+        if (mode is RefineryMode.Reserve or RefineryMode.OnDemand)
+        {
+            if (kg <= 0) return new(false, "Choose a positive amount.");
+        }
+        else kg = 0;
+        var rule = new RefineryRule(mode, kg);
+        if (rule == RefineryRule.Default(recipe)) craft.RefineryRules.Remove(recipeId);
+        else craft.RefineryRules[recipeId] = rule;
+        return new(true, "Refinery updated.");
+    }
+
     private void StepRefining()
     {
         foreach (var craft in _crafts)
@@ -46,7 +93,7 @@ public sealed partial class SectorState
             {
                 foreach (var recipe in Recipes.Recipes)
                 {
-                    if (recipe.OnRequest && !recipe.OutputsKg!.Keys.Any(m => craft.RequestsList.TryGetValue(m, out var keep) && craft.Inventory[m] < keep)) continue; // #85
+                    if (!craft.RefineryRules.GetValueOrDefault(recipe.Id, RefineryRule.Default(recipe)).Allows(craft, recipe)) continue;
                     if (craft.Inventory.Shortfall(recipe.InputsKg!).Count > 0) continue;
                     craft.Inventory.TryRemove(recipe.InputsKg!);
                     craft.RefiningBatch = new RefiningBatch(recipe.Id, recipe.InputsKg!);
@@ -75,7 +122,7 @@ public sealed partial class SectorState
     public string RefiningStatus(CraftState craft)
     {
         if (craft.Stats.RefiningRateKgPerS <= 0) return "";
-        if (craft.RefiningBatch is not { } batch) return "refinery idle (no recipe inputs in stock)";
+        if (craft.RefiningBatch is not { } batch) return "refinery idle (no eligible batch)";
         var name = Recipes.TryGet(batch.RecipeId, out var r) ? r.Name : batch.RecipeId;
         var total = r?.BatchKg ?? 1;
         if (batch.ProgressKg >= total) return $"{name}: done, waiting for storage room";

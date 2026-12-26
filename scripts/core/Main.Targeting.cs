@@ -122,10 +122,11 @@ public partial class Main
     private readonly List<Action> _popupActions = new();
 
     /// <summary>What's drawn and can be targeted: where, and how big, in pixels from the centre.</summary>
-    private IEnumerable<(TargetRef Target, Vector2 At, float Radius)> Pickable()
+    private IEnumerable<(TargetRef Target, Vector2 At, float Radius)> Pickable(bool forMenu = false)
     {
         foreach (var (craft, at, radius) in _visibleCrafts)
-            if (craft != _player) yield return (TargetRef.Of(craft), at, radius);
+            if (craft != _player || (forMenu && (craft.Stats.GenerationDriveCount > 0 || craft.Stats.ColonyHubCount > 0)))
+                yield return (TargetRef.Of(craft), at, radius);
         var renderTimeS = RenderTimeS;
         var half = GetViewportRect().Size / 2;
         var view = new Rect2(-half, half * 2);
@@ -147,12 +148,12 @@ public partial class Main
     private Vector2 MouseFromCentre => (_devPointer ?? GetViewport().GetMousePosition()) - GetViewportRect().Size / 2;
 
     /// <summary>The things under a point, best first: an edge arrow, then the smallest.</summary>
-    private List<TargetRef> PickAt(Vector2 point)
+    private List<TargetRef> PickAt(Vector2 point, bool forMenu = false)
     {
         var slack = PickSlackPx * Mathf.Max(1, _uiRoot.Scale.X);
         var arrow = _arrowHits.Where(a => a.At.DistanceTo(point) < slack * 1.6f).OrderBy(a => a.At.DistanceTo(point)).Select(a => a.Target).FirstOrDefault(TargetRef.None);
         if (!arrow.IsNone) return new List<TargetRef> { arrow };
-        var hits = Pickable().Where(h => h.At.DistanceTo(point) <= Mathf.Max(h.Radius, 4) + (h.Radius < slack ? slack : 2))
+        var hits = Pickable(forMenu).Where(h => h.At.DistanceTo(point) <= Mathf.Max(h.Radius, 4) + (h.Radius < slack ? slack : 2))
             .OrderBy(h => h.Target.Craft.IsNone ? 1 : 0).ThenBy(h => Mathf.Max(h.Radius, slack)).ThenBy(h => h.At.DistanceTo(point)).ToList();
         // A craft big enough to point at precisely, with nothing smaller near it, is what was meant; so is one craft over a body.
         var crafts = hits.Where(h => !h.Target.Craft.IsNone).ToList();
@@ -244,7 +245,7 @@ public partial class Main
             return false;
         }
         if (_player is null) return false;
-        var hits = PickAt(point);
+        var hits = PickAt(point, forMenu: click.ButtonIndex == MouseButton.Right);
         if (click.ButtonIndex == MouseButton.Right) { OpenTargetMenu(hits); return true; }
         if (hits.Count == 1) ChooseTarget(hits[0]);
         else if (hits.Count > 1) OpenPickList(hits, ChooseTarget);
@@ -274,14 +275,17 @@ public partial class Main
         if (hits.Count == 1)
         {
             var target = hits[0];
-            items.Add(($"Target {TargetName(target)}", target != CurrentTarget, () => { if (_sector.Exists(target)) ChooseTarget(target); }));
-            var blocked = _sector.FlyToBlocker(_player!, target);
-            items.Add(($"Fly to {TargetName(target)}{(blocked is null ? "" : $"   ({blocked.TrimEnd('.')})")}", blocked is null, () =>
+            if (target.Craft != _player!.Id)
             {
-                if (_player is not { } p) return;
-                ShowStatus(_sector.FlyTo(p.Id, target).Message);
-                _changedSinceSave = true;
-            }));
+                items.Add(($"Target {TargetName(target)}", target != CurrentTarget, () => { if (_sector.Exists(target)) ChooseTarget(target); }));
+                var blocked = _sector.FlyToBlocker(_player, target);
+                items.Add(($"Fly to {TargetName(target)}{(blocked is null ? "" : $"   ({blocked.TrimEnd('.')})")}", blocked is null, () =>
+                {
+                    if (_player is not { } p) return;
+                    ShowStatus(_sector.FlyTo(p.Id, target).Message);
+                    _changedSinceSave = true;
+                }));
+            }
             // Take control of one of your own craft from where you see it (#158), as the fleet list's Fly does.
             if (!target.Craft.IsNone && _sector.CraftOrNull(target.Craft) is { } craft && SectorState.IsPlayers(craft) && !craft.IsWreck && craft.Id != _player!.Id)
                 items.Add(($"Take control of {craft.Name}", true, () =>

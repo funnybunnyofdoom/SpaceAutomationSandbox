@@ -24,9 +24,9 @@ public static class Milestones
         new("ships_10", "Ten ships", "Build a fleet.", s => Ships(s) >= 10),
         new("researched", "First technology", "Run a research lab and unlock something.", s => s.UnlockedTech.Count > 0),
         new("new_star", "Another star", "Jump through a warp gate.", s => s.Stars.Count >= 2),
-        new("stars_5", "Five star systems", "Open more gates.", s => s.Stars.Count >= 5),
-        new("contact", "First contact", "Meet a civilization.", s => s.Factions.Count > 0),
-        new("friend", "A friend among the stars", "Make a civilization friendly.", s => s.Factions.Any(f => f.Disposition == Disposition.Friendly)),
+        new("stars_5", "Five star systems", "Intergalactic Empire.", s => s.Stars.Count >= 5),
+        new("contact", "First contact", "Meet your first civilization.", s => s.Factions.Count > 0),
+        new("friend", "A friend among the stars", "Reach Friendly status with another Civilization.", s => s.Factions.Any(f => f.Disposition == Disposition.Friendly)),
         new("trade", "Traders", "Earn goodwill by trade or gifts.", s => s.Factions.Any(f => f.Goodwill > 0)),
         new("victory", "First victory", "Defeat an enemy ship.", s => s.Crafts.Any(c => c.IsWreck && !SectorState.IsPlayers(c))),
         new("life", "Life!", "Find a living world.", s => s.Bodies.Any(b => b.LifeFound)),
@@ -44,7 +44,7 @@ public static class Milestones
         new("garden", "A garden world", "Bring a colony's world to 80% habitability.", s => s.GardenWorld()),
         new("precursors", "Those who moved their star", "Follow the precursor trail to its end.", _ => false), // #198: noted when it happens
         // #189: later feats, so every big thing has its achievement.
-        new("nano_block", "Smaller inside", "Design a nano block.", s => s.NanoBlocks.Count > 0),
+        new("nano_block", "Smaller inside", "Design a nano block in the ship builder.", s => s.NanoBlocks.Count > 0),
         new("replicator", "Copies of copies", "Have a swarm build a copy of itself.", s => s.Swarms.Any(w => w.ReplicatedCount > 0)),
         new("captured", "Prize ship", "Board and capture an enemy ship.", _ => false), // noted when it happens
         new("lifeboat", "Back from the brink", "Get away in a lifeboat when your ship is lost.", _ => false), // noted when it happens

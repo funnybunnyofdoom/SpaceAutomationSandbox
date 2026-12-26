@@ -14,6 +14,73 @@ public class ServiceTests
     private static readonly GridPos Drill = new(0, -3);
     private static readonly GridPos LeftThruster = new(-1, 1);
 
+    private static (SectorState Sector, CraftState Station) RobotStation()
+    {
+        var sector = TestData.NewGame().Sector;
+        var cells = Enumerable.Range(0, 17).Select(i => new DesignCell(new GridPos(i, 0),
+            i switch { 0 => "fabricator", 1 => "robot_bay", 2 => "battery", 3 => "cargo", _ => "hull" })).ToArray();
+        var design = new ShipDesign("repair_test", "Station", cells);
+        var station = new CraftState(sector.AllocateCraftId(), "Station", design, design.ComputeStats(Catalog),
+            sector.GetPosition(sector.Stars[0].Id) + new Vector2D(0, -3_100_000), 0) { LegacyFreePower = true };
+        sector.AddCraft(station);
+        return (sector, station);
+    }
+
+    [Fact]
+    public void Stranded_station_recovers_robots_first_then_resumes_normal_repairs()
+    {
+        var (sector, station) = RobotStation();
+        var bay = new GridPos(1, 0);
+        sector.DebugDamagePart(station.Id, new GridPos(0, 0), 0.8);
+        sector.DebugDamagePart(station.Id, bay, 0.4);
+        sector.Step();
+        Assert.False(SectorState.Operational(station));
+        Assert.Contains("Emergency", station.RepairStatus);
+        Assert.True(RunUntil(sector, () => SectorState.Operational(station), 2 * TicksPerMinute));
+        Assert.Equal(0.8, station.PartHealth[new GridPos(0, 0)]);
+        Assert.InRange(station.PartHealth[bay], 0.49, 0.51);
+        Assert.True(station.RepairProgressKg > 0);
+        foreach (var id in new[] { "fabricator", "robot_bay" })
+            foreach (var (material, kg) in Catalog.Get(id).Bill.ToWholeKg()) station.Inventory.Add(material, kg);
+        var mass = sector.ComputeMassLedger().TotalKg;
+        Assert.True(RunUntil(sector, () => !SectorState.NeedsRepair(station), TicksPerMinute));
+        Assert.Equal(mass, sector.ComputeMassLedger().TotalKg);
+    }
+
+    [Fact]
+    public void Unpowered_station_mends_in_place_without_stock_but_a_ship_does_not()
+    {
+        var (sector, station) = RobotStation();
+        station.LegacyFreePower = false;
+        station.StoredEnergyKJ = 0;
+        var ship = sector.Crafts.First(c => c.Stats.TotalThrustN > 0 && !c.IsOnRails);
+        var hull = new GridPos(4, 0);
+        sector.DebugDamagePart(station.Id, hull, 0.99);
+        sector.DebugDamagePart(ship.Id, LeftThruster, 0.99);
+        var mass = sector.ComputeMassLedger().TotalKg;
+        Assert.True(RunUntil(sector, () => !SectorState.NeedsRepair(station), 7 * FixedStepClock.TicksPerSecond));
+        Assert.Equal(0.99, ship.PartHealth[LeftThruster]);
+        Assert.Equal(mass, sector.ComputeMassLedger().TotalKg);
+    }
+
+    [Fact]
+    public void Emergency_rebuild_requires_stock_and_survives_save_load()
+    {
+        var (sector, station) = RobotStation();
+        sector.DebugDamagePart(station.Id, new GridPos(1, 0), 0);
+        sector.Step();
+        Assert.Equal(0, station.RepairProgressKg);
+        foreach (var (material, kg) in Catalog.Get("robot_bay").Bill.ToWholeKg()) station.Inventory.Add(material, kg);
+        var mass = sector.ComputeMassLedger().TotalKg;
+        sector.Step();
+        Assert.True(station.RepairProgressKg > 0);
+        var loaded = SaveGameSerializer.FromJson(SaveGameSerializer.ToJson(sector, CraftId.None), Catalog).Sector;
+        var restored = loaded.GetCraft(station.Id);
+        Assert.Equal(station.RepairProgressKg, restored.RepairProgressKg);
+        Assert.True(RunUntil(loaded, () => !SectorState.NeedsRepair(restored), 11 * TicksPerMinute));
+        Assert.Equal(mass, loaded.ComputeMassLedger().TotalKg);
+    }
+
     private static (SectorState Sector, CraftState Ship, CraftState Yard) Docked()
     {
         var game = TestData.NewGame();

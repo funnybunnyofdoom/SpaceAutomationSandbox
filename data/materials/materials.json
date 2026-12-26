@@ -26,6 +26,8 @@
     { "id": "shells",      "name": "Shells",      "placeholderColor": "#a8783c", "value": 2.5 },
     { "id": "missiles",    "name": "Missiles",    "placeholderColor": "#d05a3c", "value": 4 },
     { "id": "biomass",     "name": "Biomass",     "placeholderColor": "#6fae3c", "value": 2, "found": "Native plants on living worlds." },
+    { "id": "iridium_ore", "name": "Iridium ore", "placeholderColor": "#598dad", "value": 9, "found": "Mine the innermost rocky planet in other star systems." },
+    { "id": "iridium", "name": "Iridium", "placeholderColor": "#9fe8fa", "value": 40 },
     { "id": "antimatter",  "name": "Antimatter",  "placeholderColor": "#e070ff" }
   ]
 }

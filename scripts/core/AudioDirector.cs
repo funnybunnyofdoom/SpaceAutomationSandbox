@@ -241,7 +241,10 @@ public partial class AudioDirector : Node
         if (pilot.Cruising && !_wasCruising) Effect("cruise_start");
         if (!pilot.Cruising && _wasCruising) Effect("cruise_stop");
         var stopped = pilot.CrewShortReason != null;
-        if ((pilot.PowerShort && !pilot.LegacyFreePower && !_wasPowerShort) || (stopped && !_wasStopped)) Effect("alarm");
+        // A trickle of recharge can repeatedly clear and retrigger a shortage under load.
+        if (stopped && !_wasStopped) Effect("alarm");
+        else if (pilot.PowerShort && !pilot.LegacyFreePower && !_wasPowerShort)
+            Effect("alarm", gapS: AlertGapS);
         if (pilot.PartsLost > _wasPartsLost) Effect("part_lost");
 
         // Crashes: the craft you fly, or anything close to it.

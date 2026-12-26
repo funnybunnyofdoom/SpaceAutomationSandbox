@@ -448,6 +448,7 @@ public sealed partial class SectorState
         {
             OriginalCraftId = craft.Id,
             Requests = new Dictionary<string, long>(craft.Requests),
+            RefineryRules = new(craft.RefineryRules, StringComparer.Ordinal),
         });
         (removed ??= new()).Add(craft);
         return true;

@@ -1,4 +1,4 @@
-# 08 — Save format (schema 43)
+# 08 — Save format (schema 45)
 
 The code is `scripts/save/SaveGameSerializer.cs` and `scripts/save/SaveStore.cs` (pure C#), and the tests are in `tests/Simulation.Tests/SaveLoadTests.cs` and `SaveStoreTests.cs`.
 
@@ -162,6 +162,7 @@ Older saves are upgraded by `scripts/save/SaveMigrations.cs` (#26): one step per
 | 43 | A body orbit's `move` (a move to a new circle under way: start and end, and the orbit it came from) and `sector.bodyMoves[]` (rock to throw and thrown so far) (#127). Older saves have none. |
 | 44 | No new fields: Mk3 and Mk4 research split into branch techs (`advanced_<branch>`, `exotic_<branch>`) | The migration adds every Mk3 branch to `unlockedTech` if it holds `superconductors`, and every Mk4 branch if it holds `exotic_engineering`, so a game keeps the tiers it had opened. |
 | 44 (later additions, optional) | Bodies may record `depositsOnly: true` (Home with starter ore, #173: only its deposits can be mined) | Older bodies have none: they can be mined as before. |
+| 45 | Craft and packed kits can store `refineryRules` keyed by recipe ID. Each rule has a mode (`Automatic`, `Reserve`, `OnDemand`, `Disabled`, `StationRequests`) and whole kg. | Missing rules use recipe defaults. After site restoration, older systems outside Home gain up to 300 t of iridium ore from the innermost mineable rocky planet's bulk. This runs once. |
 | 18 | Warp gates and further star systems: `gateLinkId`, `gateReadyTick`, `jumpRequestTick`, `jumps` per craft; `sector.discoveredKg` | An older save has one system and no gates; nothing changes. |
 | 17 (later additions, optional) | Kits record `originalCraftId` and `requestsKg` (a packed station comes back as itself, #24). Bodies record `originalMassKg` once mining has changed their mass, and `nextBodyId` is saved (#27); jobs may name bodies that are gone | Older kits are new kits: they deploy with a fresh id. Older bodies take their current mass as the starting mass. |
 | 17 | Refit, dismantle and pack orders (`yardOrder`, `yardProgressKg` per craft) and `sector.nextCraftId`. Jobs may now name craft that no longer exist (they were dismantled) | Nothing changes; the craft id counter follows from the craft. |

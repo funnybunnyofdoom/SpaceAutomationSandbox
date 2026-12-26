@@ -225,6 +225,7 @@ public partial class Main : Node2D
             _fleetPanel.SwarmsChosen += () => SwapPanel(_fleetPanel, _swarmPanel, () => _swarmPanel.Open()); // #100
             _swarmPanel.FleetChosen += () => SwapPanel(_swarmPanel, _fleetPanel, () => _fleetPanel.Open());
             _cargoPanel = new CargoPanel(() => _sector, () => _player, _catalog.Materials) { Visible = false };
+            _cargoPanel.RefineryChanged += () => _changedSinceSave = true;
             _uiRoot.AddChild(_cargoPanel);
             _jobPanel = new JobPanel(() => _sector, () => _player, _catalog.Materials) { Visible = false };
             _uiRoot.AddChild(_jobPanel);

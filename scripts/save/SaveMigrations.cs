@@ -63,6 +63,7 @@ public static class SaveMigrations
         [41] = ("v42 added megastructures: older games have none", (_, _) => { }),
         [42] = ("v43 added moving worlds: older games have none under way", (_, _) => { }),
         [43] = ("v44 split Mk3 and Mk4 research into branches: a game that had researched Superconductors or Exotic engineering keeps every tier it opened", GrantTierBranches),
+        [44] = ("v45 adds refinery rules and seeds iridium in visited systems after restoring sites", (_, _) => { }),
     };
 
     /// <summary>Versions this build can upgrade from, oldest first (for tests and docs).</summary>

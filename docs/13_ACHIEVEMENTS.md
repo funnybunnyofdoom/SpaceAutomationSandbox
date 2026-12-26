@@ -16,9 +16,9 @@ When it is first set, everything already earned is sent too.
 | `ACH_SHIPS_10` | Ten ships | Build a fleet. | `ships_10.png` |
 | `ACH_RESEARCHED` | First technology | Run a research lab and unlock something. | `researched.png` |
 | `ACH_NEW_STAR` | Another star | Jump through a warp gate. | `new_star.png` |
-| `ACH_STARS_5` | Five star systems | Open more gates. | `stars_5.png` |
-| `ACH_CONTACT` | First contact | Meet a civilization. | `contact.png` |
-| `ACH_FRIEND` | A friend among the stars | Make a civilization friendly. | `friend.png` |
+| `ACH_STARS_5` | Five star systems | Intergalactic Empire. | `stars_5.png` |
+| `ACH_CONTACT` | First contact | Meet your first civilization. | `contact.png` |
+| `ACH_FRIEND` | A friend among the stars | Reach Friendly status with another Civilization. | `friend.png` |
 | `ACH_TRADE` | Traders | Earn goodwill by trade or gifts. | `trade.png` |
 | `ACH_VICTORY` | First victory | Defeat an enemy ship. | `victory.png` |
 | `ACH_LIFE` | Life! | Find a living world. | `life.png` |
@@ -35,7 +35,7 @@ When it is first set, everything already earned is sent too.
 | `ACH_COLONY` | A new home | Found a colony. | `colony.png` |
 | `ACH_GARDEN` | A garden world | Bring a colony's world to 80% habitability. | `garden.png` |
 | `ACH_PRECURSORS` | Those who moved their star | Follow the precursor trail to its end. | `precursors.png` |
-| `ACH_NANO_BLOCK` | Smaller inside | Design a nano block. | `nano_block.png` |
+| `ACH_NANO_BLOCK` | Smaller inside | Design a nano block in the ship builder. | `nano_block.png` |
 | `ACH_REPLICATOR` | Copies of copies | Have a swarm build a copy of itself. | `replicator.png` |
 | `ACH_CAPTURED` | Prize ship | Board and capture an enemy ship. | `captured.png` |
 | `ACH_LIFEBOAT` | Back from the brink | Get away in a lifeboat when your ship is lost. | `lifeboat.png` |

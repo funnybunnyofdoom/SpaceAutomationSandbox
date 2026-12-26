@@ -473,6 +473,9 @@ public sealed class CraftState
         }
     }
 
+    /// <summary>Only overrides, keyed by the stable recipe ID.</summary>
+    internal SortedDictionary<string, RefineryRule> RefineryRules { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Station requests (#1): "keep at least this much here", by material (whole kg).</summary>
     internal SortedDictionary<string, long> RequestsList { get; } = new(StringComparer.Ordinal);
 
